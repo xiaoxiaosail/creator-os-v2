@@ -9,7 +9,7 @@ export const commands = {
 	/**
 	 * Temporary scaffold example command proving the Rust -> tauri-specta -> frontend path.
 	 * 
-	 * Non-frozen: W1-005 removes `app_ping` and regenerates the bindings without it.
+	 * Non-frozen: later cards replace or remove `app_ping` and regenerate the bindings.
 	 */
 	appPing: (options?: InvokeOptions) => __TAURI_INVOKE<string>("app_ping", undefined, options),
 };
