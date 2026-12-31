@@ -3,6 +3,7 @@ name = "creator-desktop"
 version = "0.1.0"
 edition = "2021"
 publish = false
+default-run = "creator-desktop"
 
 [lib]
 name = "creator_desktop_lib"
