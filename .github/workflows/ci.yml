@@ -54,6 +54,12 @@ jobs:
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Frontend lint
+        run: pnpm lint
+
+      - name: Dependency audit
+        run: pnpm audit -P --audit-level high
+
       - name: Rust fmt
         run: cargo fmt --check
 
@@ -104,6 +110,9 @@ jobs:
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Frontend lint
+        run: pnpm lint
+
       - name: Rust fmt
         run: cargo fmt --check
 
@@ -124,3 +133,13 @@ jobs:
 
       - name: Tauri build and bundle
         run: pnpm tauri:build
+
+      - name: Upload Windows bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: creator-os-windows-bundle
+          path: |
+            target/release/creator-desktop.exe
+            target/release/bundle/**
+          if-no-files-found: error
+          retention-days: 14
