@@ -54,6 +54,12 @@ jobs:
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Frontend lint
+        run: pnpm lint
+
+      - name: Dependency audit
+        run: pnpm audit --audit-level high
+
       - name: Rust fmt
         run: cargo fmt --check
 
@@ -103,6 +109,9 @@ jobs:
 
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Frontend lint
+        run: pnpm lint
 
       - name: Rust fmt
         run: cargo fmt --check
