@@ -64,9 +64,7 @@ name = "application"
 version = "0.1.0"
 dependencies = [
  "domain",
- "serde",
  "shared",
- "specta",
 ]
 
 [[package]]
@@ -1610,7 +1608,6 @@ dependencies = [
 name = "infra-sqlite"
 version = "0.1.0"
 dependencies = [
- "domain",
  "shared",
  "sqlx",
  "thiserror 2.0.28",
@@ -2829,7 +2826,7 @@ dependencies = [
  "serde",
  "serde_json",
  "specta",
- "thiserror 2.0.28",
+ "specta-typescript",
  "uuid",
 ]
 
@@ -2919,6 +2916,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7cb57d61f80110ade88b7d59744684d51ffa01689a6192c5282b8ed6ad79924b"
 dependencies = [
  "rustc_version",
+ "serde_json",
  "specta-macros",
 ]
 
