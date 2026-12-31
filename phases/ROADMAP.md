@@ -11,6 +11,7 @@
 - **开发环境**：所有代码编辑/部署/运行准备在本地 Ubuntu Server（`ssh ubuntu-server`，`dev@192.168.250.2`，`~/projects/creator-os-v2`）进行；开发环境已就绪，缺工具/依赖就在本地服务器安装补齐；编译/类型检查/单测/E2E/打包只在 GitHub Actions。
 - **严丝合缝对文档**：卡内要点不替代原文；发现卡与 docs 条款不一致立即停并报 W0，不得按记忆或旧库做法执行。
 - **真机实测验证（W0-2027-01-01-01）**：凡需 Windows 11 实机 / GUI / 安装包安装与启动冒烟 / 签名校验 / WebView2 / 凭据管理器等真机验证，一律由执行窗口或 W8 的 agent 在本地 Windows 11 环境（WIN-SD5S8ATO9FV）**自动化执行并取证**：运行 GitHub Actions 构建产物（artifact）→ 自动截图 + 保存日志 → 记录版本号与 commit SHA/CI run id → 证据随验收报告入库 `team/W8-测试与质量工程师/reports/evidence/`；**不要求用户配合或到场，任何窗口不得以等用户为由停等**；用户只验收最终软件交付物。真机验证仍不改变「本地不编译、编译只在 GitHub Actions」红线。
+- **按需唤醒（W0-2027-01-01-05）**：窗口完成当前卡（push + PR + 核对 CI + 更新固定 commit/反馈）后**立即结束本轮进入空闲等待**，禁止自行循环轮询 CI/收件箱或空转等待；CI 转绿/失败需修复、审核意见需返工、下一张卡放行，均由主控（W0/OrganizerAgent）确认后主动唤醒对应窗口；已通过审核合并的窗口只保留结果不再唤醒；本轮内确需等 CI 只允许一次性阻塞等待（`gh run watch <run-id>`）或单次 `gh pr checks`，等不到即结束本轮并回报 HEAD/run id；主控自身也不高频轮询，状态以 `gh pr checks`/`gh pr view`/`gh run view` 确定性检查为准。
 
 ## 里程碑与出口门禁
 
