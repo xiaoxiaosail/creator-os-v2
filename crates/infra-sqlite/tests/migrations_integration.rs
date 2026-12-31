@@ -78,7 +78,7 @@ async fn success_row_count(pool: &SqlitePool) -> i64 {
 
 fn cleanup(path: &Path) {
     for suffix in ["", "-wal", "-shm"] {
-        let mut file = path.clone();
+        let mut file = path.to_path_buf();
         file.set_extension(format!("db{}", suffix));
         let _ = std::fs::remove_file(file);
     }
