@@ -63,9 +63,10 @@ creator-os/
 ```bash
 corepack enable
 pnpm install --frozen-lockfile
-pnpm dev                  # 启动前端 Vite（http://localhost:1420）
-pnpm --filter @creator-os/desktop tauri dev   # 启动 Tauri 桌面应用（需要 Rust 工具链与 WebView2）
+pnpm --filter @creator-os/desktop tauri dev   # 启动 Tauri 桌面应用（需要 Rust 工具链与 WebView2；自动启动前端 Vite http://localhost:1420）
 ```
+
+> `apps/desktop/src-tauri/tauri.conf.json` 的 `beforeDevCommand`（`pnpm dev`）会随 `tauri dev` 自动启动 Vite（`devUrl` 为 `http://localhost:1420`）；`apps/desktop/vite.config.ts` 固定 `port: 1420` 且 `strictPort: true`，因此**不要先单独执行 `pnpm dev` 再执行 `tauri dev`**（端口 1420 被占用会导致第二次 Vite 启动失败）。仅需调试纯前端页面时，可在另一个终端单独运行 `pnpm dev`（`http://localhost:1420`），**不要与 `tauri dev` 同时执行**。
 
 ### 测试与构建命令
 
