@@ -37,7 +37,7 @@
 - 分支/PR 规范：从 main 新开 `w11/{slug}` 专属分支，只推自己分支、不碰 main；PR 标题 `[主题] 一句话（W11）`，正文 7 行：放行令/任务卡/W0 批准文件/基准 commit/固定 commit/白名单核对/转交对象；一次一卡一 PR；审核只认固定 commit SHA，修复后交新 SHA。
 - 转交卡（《全角色链路与推送规则》§2）：`【转交卡】窗口→对象｜放行令｜任务卡｜分支/PR｜固定 commit｜我做了什么｜验证结果｜需要对方做什么｜下一棒提示词`，经用户转发。
 - 前后手：前手 W9（送审）；后手 W9（PASS→W13；修改→W14；升级→W15/W0）。
-- 开发/构建环境红线：代码只在本地 Ubuntu Server（`ssh ubuntu-server`，`~/projects/creator-os`）写并推 GitHub；编译/构建/检查/打包只在 GitHub Actions；本地不编译、不以其为证据、PR 无构建产物。
+- 开发/构建环境红线：代码只在本地 Ubuntu Server（`ssh ubuntu-server`，`~/projects/creator-os-v2`）写并推 GitHub；编译/构建/检查/打包只在 GitHub Actions；本地不编译、不以其为证据、PR 无构建产物。
 
 ## 7. 交付物、提交对象、停止条件
 - 交付：任务包前置评审意见、PR Review 结论、走查清单、修改意见单与固定 commit SHA。
@@ -49,7 +49,7 @@
 
 ## 开发环境要求（所有任务通用）
 
-- **所有代码编辑、部署、调试与运行准备都在本地 Ubuntu Server 上进行**：`ssh ubuntu-server`（`dev@192.168.250.2`），仓库目录 `~/projects/creator-os`。不要在本机（Windows/云主机）改代码或搭环境。
+- **所有代码编辑、部署、调试与运行准备都在本地 Ubuntu Server 上进行**：`ssh ubuntu-server`（`dev@192.168.250.2`），仓库目录 `~/projects/creator-os-v2`。不要在本机（Windows/云主机）改代码或搭环境。
 - 本地开发环境已经准备好（Rust、Node、pnpm、SQLite、FFmpeg 等）；若执行中发现缺少工具/依赖，**直接在本地服务器安装补齐**后再继续，并在反馈中记录安装项，不要停下来等用户准备环境。
 - **编译、类型检查、单测/E2E、打包只在 GitHub Actions**，本地不编译、不把本地结果当证据、不提交构建产物。
 - 每次领到新任务卡：先重读本窗口 `prompt.md` 与 `guide.md`，再读任务卡和卡内点名的 `docs/` 条款原文，确认基线哈希与放行令后再开工；缺件或冲突回复 `[拒绝开工]`。

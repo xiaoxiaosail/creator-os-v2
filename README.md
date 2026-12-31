@@ -56,7 +56,7 @@ creator-os/
 
 ## 启动、测试与构建
 
-> 环境硬规则：所有代码只在本地 Ubuntu Server（`ssh ubuntu-server`，`dev@192.168.250.2`，`~/projects/creator-os`）编写并 push 到 GitHub；编译、类型检查、单测/E2E、打包只在 GitHub Actions 执行，本地不编译、不以本地输出作为验收依据。
+> 环境硬规则：所有代码只在本地 Ubuntu Server（`ssh ubuntu-server`，`dev@192.168.250.2`，`~/projects/creator-os-v2`）编写并 push 到 GitHub；编译、类型检查、单测/E2E、打包只在 GitHub Actions 执行，本地不编译、不以本地输出作为验收依据。
 
 ### 本地启动（Windows 11 开发/验收环境）
 
