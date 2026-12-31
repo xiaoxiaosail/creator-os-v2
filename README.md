@@ -49,7 +49,7 @@ creator-os/
 
 | 项 | 锁定值 | 文件 |
 |-|-|-|
-| Node.js | `22.24.0` | `.nvmrc` |
+| Node.js | `26.15.1`（LTS "Lithium"；`engines.node >= 26.15.1`，已停支的 Node ≤ 22 不再支持） | `.nvmrc` |
 | pnpm | `12.31.0`（`packageManager: "pnpm@12.31.0"`） | 根 `package.json`、`pnpm-lock.yaml` |
 | Rust | `1.101.0`（含 `rustfmt`、`clippy`，edition 2021） | `rust-toolchain.toml`、`Cargo.lock` |
 | Tauri crate | `creator-desktop`（库 `creator_desktop_lib`） | `apps/desktop/src-tauri/Cargo.toml` |
@@ -123,6 +123,6 @@ pnpm --filter @creator-os/desktop tauri dev   # 启动 Tauri 桌面应用（需�
 ### 前端（`apps/desktop`）
 
 - 运行依赖：`react` `19.3.1`、`react-dom` `19.3.1`、`@tauri-apps/api` `2.13.0`、`lucide-react` `1.98.0`、`react-router-dom` `7.18.8`、`@tanstack/react-query` `5.109.0`、`zod` `4.6.7`、`react-hook-form` `7.94.0`、`@hookform/resolvers` `7.1.2`、`@radix-ui/react-slot` `1.5.6`、`class-variance-authority` `0.7.1`、`clsx` `2.1.1`、`tailwind-merge` `3.7.3`。
-- 开发依赖：`@tauri-apps/cli` `2.13.1`、`typescript` `5.9.3`、`vite` `6.4.6`、`@vitejs/plugin-react` `4.7.0`、`tailwindcss` `3.4.19`、`tailwindcss-animate` `1.0.7`、`postcss` `8.5.35`、`autoprefixer` `10.7.1`、`vitest` `3.2.7`、`@testing-library/react` `16.3.3`、`@testing-library/user-event` `14.6.15`、`@testing-library/jest-dom` `6.10.0`、`jsdom` `26.1.0`、`playwright` `1.66.1`、`@types/node` `22.20.8`、`@types/react` `19.3.4`、`@types/react-dom` `19.3.0`。
+- 开发依赖：`@tauri-apps/cli` `2.13.1`、`typescript` `5.9.3`、`vite` `6.4.6`、`@vitejs/plugin-react` `4.7.0`、`tailwindcss` `3.4.19`、`tailwindcss-animate` `1.0.7`、`postcss` `8.5.35`、`autoprefixer` `10.7.1`、`vitest` `3.2.7`、`@testing-library/react` `16.3.3`、`@testing-library/user-event` `14.6.15`、`@testing-library/jest-dom` `6.10.0`、`jsdom` `26.1.0`、`playwright` `1.66.1`、`@types/node` `26.6.12`、`@types/react` `19.3.4`、`@types/react-dom` `19.3.0`。
 
 > 后续 W1-02/W1-03 将按规范引入 SQLx、Tokio、tracing 等依赖；本卡仅建立脚手架与贯通链路，不引入未批准基础设施。
