@@ -159,7 +159,7 @@ impl MigrationRunner {
         let started = Instant::now();
         let mut tx = pool.begin().await?;
 
-        sqlx::raw_sql(migration.sql.as_str())
+        sqlx::raw_sql(migration.sql.clone())
             .execute(&mut *tx)
             .await?;
 
