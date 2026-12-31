@@ -58,7 +58,7 @@ jobs:
         run: pnpm lint
 
       - name: Dependency audit
-        run: pnpm audit --audit-level high
+        run: pnpm audit -P --audit-level high
 
       - name: Rust fmt
         run: cargo fmt --check

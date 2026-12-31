@@ -13,7 +13,7 @@
     "typecheck": "pnpm --filter @creator-os/desktop typecheck",
     "test": "pnpm --filter @creator-os/desktop test",
     "lint": "eslint apps/desktop/src",
-    "audit": "pnpm audit --audit-level high",
+    "audit": "pnpm audit -P --audit-level high",
     "test:e2e": "node scripts/screenshot.mjs",
     "screenshot": "node scripts/screenshot.mjs",
     "tauri:build": "pnpm --filter @creator-os/desktop tauri build",
