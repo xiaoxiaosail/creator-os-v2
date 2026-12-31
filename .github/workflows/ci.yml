@@ -133,3 +133,13 @@ jobs:
 
       - name: Tauri build and bundle
         run: pnpm tauri:build
+
+      - name: Upload Windows bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: creator-os-windows-bundle
+          path: |
+            target/release/creator-desktop.exe
+            target/release/bundle/**
+          if-no-files-found: error
+          retention-days: 14
