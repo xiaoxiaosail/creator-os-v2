@@ -7,28 +7,58 @@ use std::path::Path;
 use std::time::Duration;
 
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode};
-use sqlx::SqlitePool;
+use sqlx::{SqlitePool, SqlitePoolOptions};
 
 use crate::error::SqliteError;
 
-/// 忙等待超时（毫秒）：docs/04 §3.3 默认值，V1.2.14 标注“压测后调整”，M0 先固定 5000。
-pub const BUSY_TIMEOUT_MS: u64 = 5000;
+/// 连接初始参数。
+///
+/// 注意（M0-N-12 / 04 V1.2.14、06 §6.2）：`busy_timeout`、连接池上限等并发参数
+/// 仅为 M0 可配置初始值，必须在真实 Windows 工作站压测后定值；本基座卡不写死未测数字。
+#[derive(Debug, Clone)]
+pub struct ConnectConfig {
+    /// 忙等待超时（毫秒）。04 §3.3 默认初始值 5000ms，待真实工作站压测后调整。
+    pub busy_timeout_ms: u64,
+    /// 连接池最大连接数。SQLite 单写者，M0 初始值 1，待真实工作站压测后调整。
+    pub max_connections: u32,
+}
 
-/// 打开（不存在则创建）SQLite 数据库并完成启动参数初始化。
+impl Default for ConnectConfig {
+    fn default() -> Self {
+        Self {
+            busy_timeout_ms: 5000,
+            max_connections: 1,
+        }
+    }
+}
+
+/// 打开（不存在则创建）SQLite 数据库并完成启动参数初始化（使用默认配置）。
 ///
 /// - journal_mode = WAL
 /// - foreign_keys = ON
-/// - busy_timeout = 5000ms
+/// - busy_timeout = [`ConnectConfig::default().busy_timeout_ms`]
 /// - 启动时校验 FTS5 编译可用
 pub async fn connect<P: AsRef<Path>>(path: P) -> Result<SqlitePool, SqliteError> {
+    connect_with_config(path, ConnectConfig::default()).await
+}
+
+/// 以自定义配置打开 SQLite 数据库，完成启动参数初始化与 FTS5 校验。
+pub async fn connect_with_config<P: AsRef<Path>>(
+    path: P,
+    config: ConnectConfig,
+) -> Result<SqlitePool, SqliteError> {
     let options = SqliteConnectOptions::new()
         .filename(path.as_ref())
         .create_if_missing(true)
         .journal_mode(SqliteJournalMode::Wal)
         .foreign_keys(true)
-        .busy_timeout(Duration::from_millis(BUSY_TIMEOUT_MS));
+        .busy_timeout(Duration::from_millis(config.busy_timeout_ms));
 
-    let pool = SqlitePool::connect_with(options).await?;
+    let pool = SqlitePoolOptions::new()
+        .max_connections(config.max_connections)
+        .connect_with(options)
+        .await?;
+
     ensure_fts5(&pool).await?;
     Ok(pool)
 }

@@ -11,10 +11,15 @@ use infra_sqlite::connection::connect;
 use infra_sqlite::migrations::MigrationRunner;
 use infra_sqlite::SqliteError;
 
-/// 本卡迁移应创建的全部表（docs/04 §5.14、§5.13、§13.2、V1.2.8）。
+/// 本卡迁移应创建的全部表。
+///
+/// 清单按 W0 裁决 W0-2027-01-01-03 冻结的 M0 P0 集合（docs/04 V1.2.8 / V1.2.19）：
+/// 恰好以下 10 张；workflow 定义/运行表归 W3 号段 0200–0299，RBAC 表归 P1，
+/// 均不在本卡创建。
 const EXPECTED_TABLES: &[&str] = &[
     "database_migrations",
     "system_settings",
+    "database_connections",
     "system_logs",
     "audit_logs",
     "backup_records",
@@ -22,14 +27,6 @@ const EXPECTED_TABLES: &[&str] = &[
     "idempotency_keys",
     "outbox_events",
     "background_jobs",
-    "workflow_definitions",
-    "workflow_runs",
-    "workflow_step_runs",
-    "users",
-    "roles",
-    "permissions",
-    "user_roles",
-    "role_permissions",
 ];
 
 fn temp_db_path() -> PathBuf {
