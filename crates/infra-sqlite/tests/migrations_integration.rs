@@ -2,7 +2,7 @@
 //!
 //! 覆盖任务卡 §6：空库升级、重复升级幂等、checksum 不匹配拒绝。
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use sqlx::SqlitePool;
 use uuid::Uuid;
@@ -38,7 +38,7 @@ fn temp_db_path() -> PathBuf {
     path
 }
 
-async fn apply_all(path: &PathBuf) -> SqlitePool {
+async fn apply_all(path: &Path) -> SqlitePool {
     let pool = connect(path).await.expect("open temporary sqlite database");
     let runner = MigrationRunner::new("0.0.0-test");
     runner
@@ -76,7 +76,7 @@ async fn success_row_count(pool: &SqlitePool) -> i64 {
     count
 }
 
-fn cleanup(path: &PathBuf) {
+fn cleanup(path: &Path) {
     for suffix in ["", "-wal", "-shm"] {
         let mut file = path.clone();
         file.set_extension(format!("db{}", suffix));
