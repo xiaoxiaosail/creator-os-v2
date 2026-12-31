@@ -6,7 +6,7 @@
 
 - 流程总依据：[团队角色架构与业务流程](../docs/角色架构与业务流程.md)（§七已固化开工先查 main、分支命名、PR 7 行正文、标准转交卡、开发与构建环境红线与违规处理）。
 - 文档基线：[文档基线索引](../docs/基线索引.md) 与 [文档通读核对报告](../docs/文档通读核对报告.md)；冻结文档校验清单 [BASELINE-SHA256.txt](../docs/BASELINE-SHA256.txt)。
-- 代码环境：所有程序代码只在本地 Ubuntu Server（`ssh ubuntu-server`，`dev@192.168.250.2`，`~/projects/creator-os`）编写并 push 到 GitHub；编译、构建、类型检查、打包只在 GitHub Actions，本地不编译。
+- 代码环境：所有程序代码只在本地 Ubuntu Server（`ssh ubuntu-server`，`dev@192.168.250.2`，`~/projects/creator-os-v2`）编写并 push 到 GitHub；编译、构建、类型检查、打包只在 GitHub Actions，本地不编译。
 - 审核路由：W9 产出 → W0 初审并签发 R03 放行令 → 专业前置评审（后端 W10 / 前端 W11 / 界面 W12，未开并入 W11；跨线全部）→ W0 终审批准 → 用户派发；开发交付 PR+固定 SHA → W9 路由专业审核 → 不通过走 W14 修改意见单 → 原审核复审；PASS → W13 合并；W8 独立验收 → W0 阶段验收。
 
 **硬规则速记：** 文档/规则/报告任务分支 `w{n}/{主题slug}`，开发任务卡分支 `w{n}/{task_id}`，W14 修复在原 PR 分支追加 commit；PR 正文固定 7 行；所有交接用标准转交卡并经用户转发；每次只推自己分支、不碰 main。
@@ -76,7 +76,7 @@ W16 不常驻：P0 默认不启用；P1 的评分/预测/运营分析模块进�
 - 全阶段路线图：`../phases/ROADMAP.md`；全部任务总表：`../phases/全部任务总表.md`。
 - 每个窗口的任务卡在 `W{n}-角色/tasks/`，先看该目录 `README.md` 的顺序，再逐张打开卡执行。
 - **每次领卡必须先读**：本窗口 `prompt.md` + `guide.md` → 任务卡全文（含“开工前必读”点名的 `docs/` 文档与章节原文） → 核对 `docs/BASELINE-SHA256.txt` 与 W0 放行令/固定 commit；在开工复述中列出已读材料与理解，缺件/冲突回复 `[拒绝开工]`。
-- **开发环境**：只在本地 Ubuntu Server（`ssh ubuntu-server`，`dev@192.168.250.2`，`~/projects/creator-os`）编辑/部署；开发环境已备好，缺工具/依赖直接在本地服务器补齐；编译/测试/打包只在 GitHub Actions。
+- **开发环境**：只在本地 Ubuntu Server（`ssh ubuntu-server`，`dev@192.168.250.2`，`~/projects/creator-os-v2`）编辑/部署；开发环境已备好，缺工具/依赖直接在本地服务器补齐；编译/测试/打包只在 GitHub Actions。
 - **W9 定位**：W9 只协助 W0；任务卡编制/校订、看板、路由、文档修订由 W0 直接做或按 W0 指派给 W9，不强制经 W9。
 - **完成后必须回答三项**：① 下一步做什么；② 下一步的提示词给谁（窗口编号/角色 + 可直接转发的短提示词）；③ 用户是否需要等待。每张任务卡第 8 节与交付反馈模板都已固化。
 - **每次开工前必须读完**：自己的初始提示词 `prompt.md`、岗位规则 `guide.md`、`docs/角色架构与业务流程.md` 相关章节、`tasks/README.md`、当前任务卡全文、卡内点名的 `docs/` 原文条款，并复述已读材料。
