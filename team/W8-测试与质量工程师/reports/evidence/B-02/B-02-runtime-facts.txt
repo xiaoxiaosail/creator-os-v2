@@ -1,0 +1,25 @@
+=== B-02 实机取证运行时事实（agent 自动化） ===
+采集时间: 2027-01-01 01:15:31 +08:00
+主机: WIN-SD5S8ATO9FV
+OS: Microsoft Windows 11 专业版 | Version 10.0.26200 | Build 26200 | DisplayVersion 25H2 | UBR 10251
+WebView2 Runtime: 159.0.4402.78
+Node(仅记录主机环境): v22.23.2
+
+--- 被验产物 ---
+exe: C:\Users\Administrator\creator-os-work\B-02\artifact-d1c5fd6\creator-desktop.exe
+exe size: 8891392 bytes
+exe SHA256: BF5AB350ED9226A93C1A42F38A6A4B85A3C28818E66E9CB526D706E1A75C818D
+FileVersion: 0.1.0 | ProductVersion: 0.1.0 | ProductName: Creator OS
+NSIS 安装包: Creator OS_0.1.0_x64-setup.exe | 2572897 | SHA256=0BFEAAE5E5BB59A6C4AA5818F0B7E0AC97B2F5E7036C5B05460A403B978CDEEB
+
+--- 运行中进程 ---
+ProcessId      : 38200
+ExecutablePath : C:\Users\Administrator\creator-os-work\B-02\artifact-d1c5fd6\creator-desktop.exe
+CommandLine    : "C:\Users\Administrator\creator-os-work\B-02\artifact-d1c5fd6\creator-desktop.exe" 
+CreationDate   : 2027/1/1 1:14:53
+Id StartTime        MainWindowTitle WorkingSetMB
+   -- ---------        --------------- ------------
+38200 2027/1/1 1:14:53 Creator OS             31.10
+
+--- 应用数据目录探测 ---
+C:\Users\Administrator\AppData\Local\com.creatoros.desktop
