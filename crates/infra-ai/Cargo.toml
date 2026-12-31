@@ -1,0 +1,15 @@
+[package]
+name = "infra-ai"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "infra_ai"
+
+[lints]
+workspace = true
+
+[dependencies]
+domain = { path = "../domain" }
+shared = { path = "../shared" }

@@ -1,0 +1,40 @@
+# Rust / Tauri
+target/
+**/target/
+*.pdb
+*.rlib
+*.rmeta
+apps/desktop/src-tauri/gen/
+
+# Node / frontend
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+screenshots/
+playwright-report/
+test-results/
+
+# Local environment / secrets
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+
+# Database & local runtime artifacts
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite-shm
+*.sqlite-wal
+runtimes/
+runtime/
+logs/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

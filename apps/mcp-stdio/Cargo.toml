@@ -1,0 +1,12 @@
+[package]
+name = "creator-mcp-stdio"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
