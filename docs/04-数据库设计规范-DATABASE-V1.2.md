@@ -1,6 +1,6 @@
 # Creator OS 数据库设计规范 DATABASE V1.2
 
-**文档版本：** V1.2  
+**文档版本：** V1.2（2026-12-31 补全 V1.1 遗留空章节：4.1、15.1、第十七章；V1.2 修订层未改）  
 **对应产品：** Creator OS  
 **关联文档：** PRD V1.1、UI/UX 规范 V1.0  
 **当前数据库：** SQLite  
@@ -338,11 +338,25 @@ PostgreSQL 使用 JSONB。
 
 ## 4.1 业务模块划分
 
-**AI 协作与模型管理模块**
+按数据归属与业务边界划分为以下模块，各模块表清单见第五章对应小节（以 V1.2 修订层为准）：
 
-负责管理外部 AI 接入、MCP 工具、AI Provider、模型目录、API 凭据引用、模型调用记录、Token 用量和成本统计。
+| 序号 | 模块 | 主要数据表 / 范围 |
+|-|-|-|
+| 1 | 用户与账号 | users、platforms、creator_accounts、account_metrics、account_platform_settings |
+| 2 | 内容项目 | content_projects、project_tags、project_stages、project_tasks、project_relations、project_notes |
+| 3 | 选题与灵感 | inspirations、topics、topic_sources、topic_projects、topic_evaluations、inspiration_topic_links |
+| 4 | 素材与存储 | assets、storage_roots、asset_locations、asset_tags、project_assets、asset_metadata、file_import_jobs、asset_derivatives、asset_hashes |
+| 5 | 研究 | research_tasks、research_sources、research_claims、research_evidence、claim_evidence_links、research_reports、research_report_versions |
+| 6 | 文案、分镜与制作 | scripts、script_versions、storyboard_versions、storyboard_shots、shot_assets、production_records、production_versions |
+| 7 | 评分 | scoring_models 及其版本、维度、运行、明细、证据关联、模型实验 |
+| 8 | 预测 | prediction_models 及其版本、特征、运行、结果、特征快照、误差、校准、基线、人群分段 |
+| 9 | 发布与运营 | publish_records、publish_snapshots、performance_metrics、performance_observations、analytics_reports 及其版本 |
+| 10 | 创作实验 | experiments、experiment_variants、experiment_projects、experiment_metrics、experiment_results |
+| 11 | 商业经营 | customers、leads、deals、business_transactions、business_costs、attribution_records 及 V1.2 增补表 |
+| 12 | 知识库 | 知识文档、版本、标签与关联表 |
+| 13 | AI 协作与模型管理 | ai_clients、mcp_servers、mcp_tools、skills、ai_tasks、ai_task_runs、ai_task_artifacts、ai_task_approvals、ai_approvals、workflow_*、ai_providers、ai_provider_models、ai_credentials_refs、ai_model_routes、ai_usage_records 等 |
 
-注意：API Key 本身不能进入数据库，只能保存安全存储中的凭据引用。
+**AI 协作与模型管理模块说明：** 负责管理外部 AI 接入、MCP 工具、AI Provider、模型目录、API 凭据引用、模型调用记录、Token 用量和成本统计。API Key 本身不能进入数据库，只能保存安全存储中的凭据引用。
 
 ## 4.2 数据表命名规则
 
@@ -2839,6 +2853,11 @@ SQLite 第一阶段采用 WAL 模式。
 
 ## 15.1 技术选型建议
 
+- 数据库引擎：第一阶段 SQLite（WAL、foreign_keys=ON、busy_timeout、FTS5），未来按 06 ARCHITECTURE 迁移 PostgreSQL；迁移路径与约束见第三章及 V1.2 正式修订层。
+- 访问方式：Rust 核心服务经 Repository 接口与数据库适配层访问，业务层不写 SQLite 专属 SQL；具体驱动/连接池参数以 06 ARCHITECTURE 与 M0 冻结版本为准。
+- 迁移管理：SQLx migrations 编号递增、已执行迁移不可修改，由迁移 checksum 校验；编号号段见 `docs/22-开发实施计划-V1.6.md` 附录 D。
+- 检索：SQLite FTS5 经统一 Search Service 暴露，业务层不直接依赖 FTS 表结构。
+
 ## 15.2 代码结构建议
 
 ```Plaintext
@@ -2945,6 +2964,8 @@ src/
 ---
 
 # 第十七章：待确认事项
+
+V1.1 起草阶段的待确认事项已在 V1.2 正式修订层与 06 ARCHITECTURE 中处理；仍需在物理设计阶段确定的参数统一记录在 V1.2.22，并按要求以 ADR 留痕，不在本逻辑规范中另行维护。
 
 ---
 
