@@ -1,0 +1,15 @@
+[package]
+name = "infra-security"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "infra_security"
+
+[lints]
+workspace = true
+
+[dependencies]
+domain = { path = "../domain" }
+shared = { path = "../shared" }

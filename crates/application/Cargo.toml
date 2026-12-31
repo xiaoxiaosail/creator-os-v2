@@ -1,0 +1,14 @@
+[package]
+name = "application"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+domain = { path = "../domain" }
+serde = { workspace = true }
+shared = { path = "../shared" }
+specta = { workspace = true }

@@ -1,0 +1,33 @@
+[package]
+name = "creator-desktop"
+version = "0.1.0"
+edition = "2021"
+publish = false
+default-run = "creator-desktop"
+
+[lib]
+name = "creator_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[lints]
+workspace = true
+
+[build-dependencies]
+tauri-build = { workspace = true }
+
+[dependencies]
+application = { path = "../../../crates/application" }
+domain = { path = "../../../crates/domain" }
+infra-ai = { path = "../../../crates/infra-ai" }
+infra-security = { path = "../../../crates/infra-security" }
+infra-sqlite = { path = "../../../crates/infra-sqlite" }
+infra-storage = { path = "../../../crates/infra-storage" }
+mcp-server = { path = "../../../crates/mcp-server" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+shared = { path = "../../../crates/shared" }
+specta = { workspace = true }
+specta-typescript = { workspace = true }
+tauri = { workspace = true }
+tauri-specta = { workspace = true }
+worker = { path = "../../../crates/worker" }

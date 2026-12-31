@@ -1,44 +1,128 @@
-# Creator OS（creator-os-v2 重启基线）
+# Creator OS
 
-Creator OS 的**产品规范文档 + 窗口启动提示词 + 交付模板**基线仓库。旧仓库 `xiaoxiaosail/creator-os` 的全部过程产物（放行令、任务卡、合并记录、board 等）不迁入，本仓库从干净的规范基线重新开始。
+Creator OS 是面向内容团队的创作操作系统。当前仓库处于 **M0（契约冻结与工程脚手架）** 阶段：已建立可编译、可启动、可跑测试并带 Linux + Windows CI 门禁的 Monorepo 脚手架，以及贯通前后端的示例命令 `app_ping`。
 
-## 仓库内容
+## 仓库地图（团队协作与规范）
 
-| 路径 | 内容 |
+| 路径 | 一句话说明 |
 |-|-|
-| `docs/01`–`docs/22` | 原始冻结规范，**原样未改**；`docs/BASELINE-SHA256.txt` 锁定每份文档哈希 |
-| `docs/基线索引.md` | 生效优先级与冻结文档列表 |
-| `docs/角色架构与业务流程.md` | 现行团队角色、链路与硬规则（流程冲突以它为准） |
-| `docs/文档通读核对报告.md` | 22 份文档逐份通读后的基线事实、已知缺口与冲突 |
-| `team/W0`–`W16/{prompt.md,guide.md}` | 17 个窗口的启动提示词与岗位参考卡 |
-| `phases/ROADMAP.md` | 全阶段（M0–M6）路线图、出口门禁与按角色任务清单 |
-| `phases/全部任务总表.md` | 94 张任务卡总表（卡号/角色/里程碑/依赖/开工必读） |
-| `team/W{n}/tasks/` | 每个窗口的任务卡（`{ID}.md`）与本窗口任务顺序表 `README.md` |
-| `templates/` | 阶段任务书、任务卡、变更单、缺陷单、验收报告等 8 份模板 |
+| `docs/` | **冻结规范（只读）**：`docs/01`–`22` 产品/技术规范，哈希由 `docs/BASELINE-SHA256.txt` 锁定 |
+| `phases/` | **阶段任务书**：`phases/M0.md`、`ROADMAP.md`、`全部任务总表.md` |
+| `team/` | **角色窗口**：17 个窗口各一个文件夹，含 `prompt.md`、`guide.md`、`tasks/`、`feedback/`、`notes/` |
+| `templates/` | 阶段任务书、任务卡、变更单、缺陷单、验收报告、反馈等统一模板 |
 
-## 唯一事实源与防遗漏规则
+### 窗口分工入口
 
-1. **需求只认 `docs/`**：任何任务卡、代码、提示词与 `docs/` 冲突时以 `docs/` 为准；`team/`、`templates/`、聊天转述、旧库历史都不算依据。
-2. **原文不擅改**：`docs/01`–`docs/22` 的哈希由 `docs/BASELINE-SHA256.txt` 锁定；变更必须走 `templates/change-request.md`，W0 批准后原位更新并同步哈希。`sha256sum -c docs/BASELINE-SHA256.txt` 可随时校验。
-3. **任务卡必须可追溯**：每张任务卡的每条要求都要写明“文档编号 + 版本 + 章节/条款 + 原文摘录”，并与验收条目、测试证据一一对应；摘录与原文不符或查不到条款的任务卡无效。
-4. **文档缺口不得补全**：通读核对报告列出的缺口（如 03 的飞书表格未导出、04 V1.1/V1.2 并存、22 残留旧流程）遇到时停止并报 W0 裁决，不自行猜测。
-5. **一次只做一张卡**：每个窗口一次只持有一张未合并任务卡，整条链路（开发→PR→审核→合并入 main）走完再领下一张。
-7. **开工先读原文**：每次领卡先重读本窗口 `prompt.md`、`guide.md`、任务卡，再打开卡内点名的 `docs/` 章节读原文，复述已读材料后才开工。
-8. **开发环境**：所有代码编辑/部署/运行准备只在本地 Ubuntu Server（`ssh ubuntu-server`，`dev@192.168.250.2`，`~/projects/creator-os-v2`），环境缺件就在本地服务器装齐；编译/测试/打包只在 GitHub Actions。
-9. **W9 定位**：W9 是协助 W0 的项目秘书；任务卡编制、路由、看板、文档修订可由 W0 直接完成或按需指派 W9，不强制经 W9。
-6. **过程产物不跨库继承**：旧库的放行令、批准文件、任务卡状态全部作废；新基线从零生成新的阶段任务书、任务卡与放行令。
+- W0 项目经理：`team/W0-项目经理/`
+- W1 平台底座工程师：`team/W1-平台底座工程师/`（脚手架、Cargo workspace、迁移、安全基础、系统健康后端）
+- W2 核心内容域后端工程师、W3 AI 与 MCP 平台工程师：`team/W2-*`、`team/W3-*`
+- W4 前端基础与系统线工程师：`team/W4-前端基础与系统线工程师/`（AppShell、设计系统、IPC 客户端、系统管理）
+- W5 前端创作线工程师：`team/W5-前端创作线工程师/`
+- W8 测试与质量工程师、W9 项目秘书、W10–W13 审核/合并、W14–W16 按需窗口：见 `team/README.md`
+- 统一流程与硬规则：`docs/角色架构与业务流程.md`
 
-## 开工前自检
+## 工程结构（Monorepo）
 
-```bash
-git fetch origin main
-sha256sum -c docs/BASELINE-SHA256.txt
+```text
+creator-os/
+├─ apps/
+│  ├─ desktop/              # Tauri 2 桌面应用：src/（React + TS）、src-tauri/（Rust 壳与组合根）
+│  └─ mcp-stdio/            # MCP STDIO sidecar 可执行程序骨架
+├─ crates/
+│  ├─ shared/               # 公共类型、错误、ID、时间
+│  ├─ domain/               # 纯领域模型、规则、端口 trait（无基础设施依赖）
+│  ├─ application/          # 应用服务、用例编排、DTO 映射
+│  ├─ infra-sqlite/         # SQLite / SQLx 仓储、迁移
+│  ├─ infra-storage/        # 本地/NAS 文件存储与媒体处理
+│  ├─ infra-ai/             # AI Provider 适配器
+│  ├─ infra-security/       # 凭据管理与脱敏
+│  ├─ mcp-server/           # MCP 工具、资源、提示词
+│  └─ worker/               # 后台任务与 Outbox 分发
+├─ scripts/                 # 开发脚本（截图占位等）
+├─ .github/workflows/       # CI：Linux 静态检查/单测 + Windows 测试/Tauri 构建打包
+└─ README.md
 ```
 
-自检不通过（文档哈希变化且无 W0 批准）或缺放行令/批准文件时，只能回复 `[拒绝开工]` 并列出缺失项。
+依赖方向：`apps/*` → `application` → `domain`；`infra-*` 实现 `domain` / `application` 定义的端口；`domain` 不依赖 `sqlx`/`tokio`/`tauri`/`reqwest`/`keyring`/`rmcp`。`apps/desktop/src-tauri` 是组合根，`apps/desktop/src/ipc` 是前端唯一 invoke 入口。
 
-## 窗口启动
+## 工具链与版本锁定
 
-1. 新建独立窗口，把 `team/W{n}-角色/prompt.md` 的代码块整段作为第一条消息；
-2. 发送 `team/README.md` 中的入岗确认指令；
-3. 等待用户转发 W0 阶段任务书/放行令与 W9 任务卡后再开工。
+| 项 | 锁定值 | 文件 |
+|-|-|-|
+| Node.js | `22.24.0` | `.nvmrc` |
+| pnpm | `12.31.0`（`packageManager: "pnpm@12.31.0"`） | 根 `package.json`、`pnpm-lock.yaml` |
+| Rust | `1.101.0`（含 `rustfmt`、`clippy`，edition 2021） | `rust-toolchain.toml`、`Cargo.lock` |
+| Tauri crate | `creator-desktop`（库 `creator_desktop_lib`） | `apps/desktop/src-tauri/Cargo.toml` |
+
+## 启动、测试与构建
+
+> 环境硬规则：所有代码只在本地 Ubuntu Server（`ssh ubuntu-server`，`dev@192.168.250.2`，`~/projects/creator-os-v2`）编写并 push 到 GitHub；编译、类型检查、单测/E2E、打包只在 GitHub Actions 执行，本地不编译、不以本地输出作为验收依据。
+
+### 本地启动（Windows 11 开发/验收环境）
+
+```bash
+corepack enable
+pnpm install --frozen-lockfile
+pnpm --filter @creator-os/desktop tauri dev   # 启动 Tauri 桌面应用（需要 Rust 工具链与 WebView2；自动启动前端 Vite http://localhost:1420）
+```
+
+> `apps/desktop/src-tauri/tauri.conf.json` 的 `beforeDevCommand`（`pnpm dev`）会随 `tauri dev` 自动启动 Vite（`devUrl` 为 `http://localhost:1420`）；`apps/desktop/vite.config.ts` 固定 `port: 1420` 且 `strictPort: true`，因此**不要先单独执行 `pnpm dev` 再执行 `tauri dev`**（端口 1420 被占用会导致第二次 Vite 启动失败）。仅需调试纯前端页面时，可在另一个终端单独运行 `pnpm dev`（`http://localhost:1420`），**不要与 `tauri dev` 同时执行**。
+
+### 测试与构建命令
+
+| 命令 | 说明 |
+|-|-|
+| `pnpm typecheck` | 前端 TypeScript 类型检查（`tsconfig.json` + `tsconfig.node.json`） |
+| `pnpm test` | 前端单测（Vitest + jsdom） |
+| `pnpm build` | 前端生产构建（输出 `apps/desktop/dist`） |
+| `cargo fmt --check` | Rust 格式检查 |
+| `cargo clippy --workspace --all-targets -- -D warnings` | Rust lint |
+| `cargo test --workspace` | Rust workspace 单测 |
+| `pnpm tauri:build` | Windows Tauri 构建与 NSIS 安装包打包 |
+| `pnpm test:e2e` / `pnpm screenshot` | Playwright 截图占位脚本（环境变量 `baseURL`，输出 1280×720 与 1440×900 到 `screenshots/`） |
+| `pnpm bindings:generate` | 运行 `export_bindings`，生成 `apps/desktop/src/ipc/bindings.ts` |
+| `pnpm bindings:check` | 重新生成绑定并校验 `git diff --exit-code -- apps/desktop/src/ipc/bindings.ts` |
+
+### CI 门禁（`.github/workflows/ci.yml`，PR 与 main 均触发）
+
+- `linux-check`：`pnpm install --frozen-lockfile`、`cargo fmt --check`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo test --workspace`、`pnpm typecheck`、`pnpm test`、`pnpm build`。
+- `windows-build`：同上前端/Rust 检查 + `pnpm tauri:build`（Tauri 构建与 Windows 安装包打包）。
+- 不提交构建产物、数据库文件、密钥、`.env`；`Cargo.lock` 与 `pnpm-lock.yaml` 必须入库。
+
+## 命令注册与 tauri-specta 绑定约定
+
+- `apps/desktop/src-tauri/src/lib.rs` 只做一次 Builder 装配并调用 `commands::register(builder)`；`commands/mod.rs` 集中注册命令；`state.rs` 预留 `AppState` 注入点。
+- 临时示例命令 `app_ping` 位于 `commands/system.rs`（非冻结命令，后续卡替换/删除并重生成绑定）。
+- `apps/desktop/src-tauri/src/bin/export_bindings.rs` 导出绑定到固定路径 `apps/desktop/src/ipc/bindings.ts`；该文件只允许由 `pnpm bindings:generate` 写入，禁止手改。
+- 前端 `apps/desktop/src/App.tsx` 当前为脚手架临时示例，通过 `commands.appPing()` 展示返回值，不直接调用 `@tauri-apps/api/core` 的 `invoke`、不 mock；后续由 W4 页面任务替换/移除。
+
+## 分支与提交约定
+
+- 一卡一分支一 PR：开发卡分支 `w{n}/{task_id}`（本卡 `w1/W1-01`）；只推自己分支，不直接 push `main`。
+- 提交信息：`{type}({scope}): {summary}`（`feat` / `fix` / `test` / `docs` / `refactor` / `chore`），例如 `feat(scaffold): initialize monorepo workspace`。
+- PR 正文固定 7 行：放行令 / 任务卡 / W0 批准文件 / 基准 commit / 固定 commit / 改动白名单核对 / 转交；交接使用标准转交卡并经用户转发。
+- 审核只认固定 commit SHA；修复在提交新 SHA 后复审。
+
+## 依赖清单（直接依赖）
+
+### Rust（Cargo workspace，版本统一在根 `Cargo.toml` 声明）
+
+| 名称 | 版本 | 用途 | 所在 crate |
+|-|-|-|-|
+| `tauri` | `=2.13.1`（features 含 `specta`） | Tauri 2 桌面应用框架 | `apps/desktop/src-tauri` |
+| `tauri-build` | `=2.8.1` | Tauri 构建脚本 | `apps/desktop/src-tauri` |
+| `tauri-specta` | `=2.0.0`（features: `derive`, `typescript`） | 命令绑定生成 | `apps/desktop/src-tauri` |
+| `specta-typescript` | `=0.1.0` | TypeScript 绑定导出器 | `apps/desktop/src-tauri` |
+| `specta` | `=2.0.0`（features: `derive`） | 类型元数据 / DTO derive（`collect_commands!` 展开需要） | `crates/shared`、`crates/application`、`apps/desktop/src-tauri` |
+| `serde` | `=1.0.230`（features: `derive`） | 序列化/反序列化 | `crates/shared`、`crates/application`、`apps/desktop/src-tauri`、`apps/mcp-stdio` |
+| `serde_json` | `=1.0.158` | JSON 处理 | `crates/shared`、`apps/desktop/src-tauri`、`apps/mcp-stdio` |
+| `uuid` | `=1.30.1`（features: `v4`, `serde`） | ID 生成（UUID v4） | `crates/shared` |
+| `chrono` | `=0.4.46`（features: `serde`） | UTC 时间处理 | `crates/shared` |
+| `thiserror` | `=2.0.28` | 错误类型 derive | `crates/shared` |
+
+### 前端（`apps/desktop`）
+
+- 运行依赖：`react` `19.3.1`、`react-dom` `19.3.1`、`@tauri-apps/api` `2.13.0`、`lucide-react` `1.98.0`、`react-router-dom` `7.18.8`、`@tanstack/react-query` `5.109.0`、`zod` `4.6.7`、`react-hook-form` `7.94.0`、`@hookform/resolvers` `7.1.2`、`@radix-ui/react-slot` `1.5.6`、`class-variance-authority` `0.7.1`、`clsx` `2.1.1`、`tailwind-merge` `3.7.3`。
+- 开发依赖：`@tauri-apps/cli` `2.13.1`、`typescript` `5.9.3`、`vite` `6.4.6`、`@vitejs/plugin-react` `4.7.0`、`tailwindcss` `3.4.19`、`tailwindcss-animate` `1.0.7`、`postcss` `8.5.35`、`autoprefixer` `10.7.1`、`vitest` `3.2.7`、`@testing-library/react` `16.3.3`、`@testing-library/user-event` `14.6.15`、`@testing-library/jest-dom` `6.10.0`、`jsdom` `26.1.0`、`playwright` `1.66.1`、`@types/node` `22.20.8`、`@types/react` `19.3.4`、`@types/react-dom` `19.3.0`。
+
+> 后续 W1-02/W1-03 将按规范引入 SQLx、Tokio、tracing 等依赖；本卡仅建立脚手架与贯通链路，不引入未批准基础设施。

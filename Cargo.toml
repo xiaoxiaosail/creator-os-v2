@@ -1,0 +1,31 @@
+[workspace]
+resolver = "2"
+members = [
+    "apps/desktop/src-tauri",
+    "apps/mcp-stdio",
+    "crates/application",
+    "crates/domain",
+    "crates/infra-ai",
+    "crates/infra-security",
+    "crates/infra-sqlite",
+    "crates/infra-storage",
+    "crates/mcp-server",
+    "crates/shared",
+    "crates/worker",
+]
+
+[workspace.lints.cargo]
+# Dependencies are pre-provisioned for upcoming M0/M1 cards; each crate only uses a subset.
+unused_dependencies = "allow"
+
+[workspace.dependencies]
+chrono = { version = "=0.4.46", features = ["serde"] }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.158"
+specta = { version = "=2.0.0", features = ["derive"] }
+specta-typescript = "=0.1.0"
+tauri = { version = "=2.13.1", features = ["specta"] }
+tauri-build = "=2.8.1"
+tauri-specta = { version = "=2.0.0", features = ["derive", "typescript"] }
+thiserror = "=2.0.28"
+uuid = { version = "=1.30.1", features = ["v4", "serde"] }
