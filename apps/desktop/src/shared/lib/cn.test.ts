@@ -3,7 +3,8 @@ import { cn } from "./cn";
 
 describe("cn", () => {
   it("merges conditional class names", () => {
-    expect(cn("px-2", false && "hidden", "text-sm")).toBe("px-2 text-sm");
+    const hidden = false;
+    expect(cn("px-2", hidden && "hidden", "text-sm")).toBe("px-2 text-sm");
   });
 
   it("resolves conflicting Tailwind utilities", () => {
