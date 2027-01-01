@@ -7,9 +7,14 @@
 
 use std::sync::Arc;
 
-use application::{BackupRestoreService, CreatorAccountService, PlatformService, SystemService};
+use application::{
+    BackupRestoreService, CreatorAccountService, PlatformService, ProjectService, SystemService,
+};
 use infra_sqlite::account::{SqliteCreatorAccountRepository, SqlitePlatformRepository};
 use infra_sqlite::audit::SqliteAuditRepository;
+use infra_sqlite::project::{
+    SqliteProjectNoteRepository, SqliteProjectRepository, SqliteProjectTaskRepository,
+};
 use infra_sqlite::repository::{
     SqliteAuditLogRepository, SqliteBackupRepository, SqliteMigrationRepository,
     SqliteNotificationRepository, SqliteSettingsRepository, SqliteSystemLogRepository,
@@ -56,6 +61,41 @@ pub(crate) fn not_ready(trace: &TraceId) -> AppError {
     )
 }
 
+/// 项目域已装配的服务句柄（仓储 + 审计适配器已绑定连接池）。
+pub struct ProjectHandles {
+    pub project: ProjectService<
+        SqliteProjectRepository,
+        SqliteProjectTaskRepository,
+        SqliteProjectNoteRepository,
+        SqliteAuditRepository,
+    >,
+}
+
+impl ProjectHandles {
+    /// 由连接池组装项目域服务句柄（组合根唯一装配点；`lib.rs` setup 与可达性测试共用此构造）。
+    ///
+    /// 构造顺序：项目 / 任务 / 备注仓储 → 审计适配器 → 项目服务。
+    /// 仓储构造本身不触库，不会因数据库状态失败；连接打开与迁移失败已在 setup 前置处理。
+    pub fn assemble(pool: Arc<SqlitePool>) -> Self {
+        let project_repo = SqliteProjectRepository::new(pool.as_ref().clone());
+        let task_repo = SqliteProjectTaskRepository::new(pool.as_ref().clone());
+        let note_repo = SqliteProjectNoteRepository::new(pool.as_ref().clone());
+        let audit_repo = SqliteAuditRepository::new(pool.as_ref().clone());
+        Self {
+            project: ProjectService::new(project_repo, task_repo, note_repo, audit_repo),
+        }
+    }
+}
+
+pub(crate) fn project_not_ready(trace: &TraceId) -> AppError {
+    AppError::new(
+        ErrorCode::INTERNAL_ERROR,
+        "项目服务尚未初始化",
+        None,
+        trace.clone(),
+    )
+}
+
 /// 解析账号域句柄；组合根未装配时返回 `INTERNAL_ERROR` 安全错误。
 pub(crate) fn resolve_handles<'a>(
     state: &'a AppState,
@@ -65,6 +105,17 @@ pub(crate) fn resolve_handles<'a>(
         .account_handles
         .as_ref()
         .ok_or_else(|| not_ready(trace))
+}
+
+/// 解析项目域句柄；组合根未装配时返回 `INTERNAL_ERROR` 安全错误。
+pub(crate) fn resolve_project_handles<'a>(
+    state: &'a AppState,
+    trace: &TraceId,
+) -> Result<&'a ProjectHandles, AppError> {
+    state
+        .project_handles
+        .as_ref()
+        .ok_or_else(|| project_not_ready(trace))
 }
 
 /// Concrete system service type shared by the system commands.
@@ -89,6 +140,7 @@ pub struct AppState {
     pub account_handles: Option<AccountHandles>,
     /// 健康检查服务（W1-06）；app_health_get 使用，未装配时命令返回安全错误。
     pub health: Option<Arc<crate::health::HealthService>>,
+    pub project_handles: Option<ProjectHandles>,
 }
 
 #[cfg(test)]
@@ -146,6 +198,7 @@ mod tests {
             backup_service: None,
             account_handles: Some(handles),
             health: None,
+            project_handles: None,
         };
 
         // 句柄解析（与命令层 `resolve_handles` 同一取值路径）。
@@ -248,11 +301,175 @@ mod tests {
             backup_service: None,
             account_handles: None,
             health: None,
+            project_handles: None,
         };
         let trace = TraceId::generate();
         match resolve_handles(&state, &trace) {
             Ok(_) => panic!("未装配句柄时必须返回错误"),
             Err(err) => assert_eq!(err.code, "INTERNAL_ERROR"),
         }
+        match resolve_project_handles(&state, &trace) {
+            Ok(_) => panic!("未装配项目句柄时必须返回错误"),
+            Err(err) => assert_eq!(err.code, "INTERNAL_ERROR"),
+        }
+    }
+
+    /// 装配可达性证据：组合根构造出的项目句柄必须为 `Some`，且项目服务能经真实临时
+    /// SQLite 库完成 happy path（创建项目 → 阶段推进 → 建任务 / 备注 → 审计落库）。
+    #[test]
+    fn assembled_project_handles_are_reachable_and_succeed_happy_path() {
+        let path = temp_db_path();
+        let pool = tauri::async_runtime::block_on(async {
+            let pool = connect(&path)
+                .await
+                .expect("open temporary sqlite database");
+            MigrationRunner::new("0.0.0-test")
+                .run(&pool)
+                .await
+                .expect("apply migrations on empty database");
+            pool
+        });
+        let pool = Arc::new(pool);
+
+        let handles = ProjectHandles::assemble(pool.clone());
+        let state = AppState {
+            service: None,
+            backup_service: None,
+            account_handles: None,
+            project_handles: Some(handles),
+            health: None,
+        };
+        let resolved = state
+            .project_handles
+            .as_ref()
+            .expect("project_handles 装配后必须为 Some");
+
+        // 种子平台与账号（直接写临时库，仅测试夹具）。
+        tauri::async_runtime::block_on(async {
+            sqlx::query(
+                "INSERT INTO platforms (id, platform_code, platform_name, platform_type, status)
+                 VALUES (?, ?, ?, 'video', 'active')",
+            )
+            .bind("plat-1")
+            .bind("douyin")
+            .bind("抖音")
+            .execute(&*pool)
+            .await
+            .expect("seed active platform");
+            sqlx::query(
+                "INSERT INTO creator_accounts (id, name, platform_id, status)
+                 VALUES (?, ?, ?, 'active')",
+            )
+            .bind("acc-1")
+            .bind("我的账号")
+            .bind("plat-1")
+            .execute(&*pool)
+            .await
+            .expect("seed creator account");
+        });
+
+        let trace = TraceId::generate();
+        let created = tauri::async_runtime::block_on(async {
+            resolved
+                .project
+                .create(
+                    application::CreateProjectInput {
+                        project_name: "第一条视频".to_owned(),
+                        creator_account_id: "acc-1".to_owned(),
+                        platform_id: "plat-1".to_owned(),
+                        description: None,
+                        content_type: Some("video".to_owned()),
+                        primary_goal: None,
+                        target_audience: None,
+                        planned_publish_at: None,
+                    },
+                    &trace,
+                )
+                .await
+        })
+        .expect("create project via assembled service");
+        assert_eq!(
+            created.project_status,
+            domain::project::ProjectStatus::Inspiration
+        );
+        assert_eq!(
+            created.current_stage,
+            domain::project::ProjectStage::Overview
+        );
+        assert_eq!(created.revision, 1);
+
+        let advanced = tauri::async_runtime::block_on(async {
+            resolved
+                .project
+                .advance_stage(
+                    application::AdvanceStageInput {
+                        id: created.id.clone(),
+                        expected_revision: 1,
+                        target_stage: None,
+                    },
+                    &trace,
+                )
+                .await
+        })
+        .expect("advance project stage");
+        assert_eq!(
+            advanced.current_stage,
+            domain::project::ProjectStage::Topics
+        );
+        assert_eq!(advanced.revision, 2);
+
+        let task = tauri::async_runtime::block_on(async {
+            resolved
+                .project
+                .create_task(
+                    application::CreateTaskInput {
+                        project_id: created.id.clone(),
+                        task_name: "写大纲".to_owned(),
+                        task_type: None,
+                        priority: Some("high".to_owned()),
+                        due_at: None,
+                        assigned_to: None,
+                    },
+                    &trace,
+                )
+                .await
+        })
+        .expect("create project task");
+        let note = tauri::async_runtime::block_on(async {
+            resolved
+                .project
+                .create_note(
+                    application::CreateNoteInput {
+                        project_id: created.id.clone(),
+                        content: "选题灵感".to_owned(),
+                        note_type: None,
+                    },
+                    &trace,
+                )
+                .await
+        })
+        .expect("create project note");
+
+        let tasks = tauri::async_runtime::block_on(resolved.project.list_tasks(&created.id))
+            .expect("list tasks");
+        assert_eq!(tasks.len(), 1);
+        assert_eq!(tasks[0].id, task.id);
+        let notes = tauri::async_runtime::block_on(resolved.project.list_notes(&created.id))
+            .expect("list notes");
+        assert_eq!(notes.len(), 1);
+        assert_eq!(notes[0].id, note.id);
+
+        // 项目创建审计行必须落库，且 trace 与命令层生成的 trace 一致。
+        let persisted_trace: Option<String> = tauri::async_runtime::block_on(async {
+            sqlx::query_scalar("SELECT trace_id FROM audit_logs WHERE resource_id = ?")
+                .bind(&created.id)
+                .fetch_optional(&*pool)
+                .await
+                .expect("query audit trace")
+        });
+        assert_eq!(persisted_trace.as_deref(), Some(trace.as_str()));
+
+        drop(pool);
+        cleanup(&path);
     }
 }

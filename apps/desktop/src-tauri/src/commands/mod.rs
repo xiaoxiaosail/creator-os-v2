@@ -2,6 +2,7 @@
 
 pub mod account;
 pub mod backup;
+pub mod project;
 pub mod system;
 
 use tauri::Wry;
@@ -32,5 +33,16 @@ pub fn register(builder: Builder<Wry>) -> Builder<Wry> {
         account::account_create,
         account::account_update,
         account::account_archive,
+        project::project_list,
+        project::project_get,
+        project::project_create,
+        project::project_update,
+        project::project_archive,
+        project::project_stage_advance,
+        project::project_task_list,
+        project::project_task_create,
+        project::project_task_update,
+        project::project_note_list,
+        project::project_note_create,
     ])
 }

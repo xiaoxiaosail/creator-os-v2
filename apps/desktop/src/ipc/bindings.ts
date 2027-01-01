@@ -62,6 +62,28 @@ export const commands = {
 	accountUpdate: (payload: UpdateAccountPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<AccountDto_Serialize>("account_update", { payload }, options),
 	/** 归档账号。 */
 	accountArchive: (payload: ArchiveAccountPayload, options?: InvokeOptions) => __TAURI_INVOKE<AccountDto_Serialize>("account_archive", { payload }, options),
+	/** 分页查询项目。 */
+	projectList: (query: ListProjectsQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PageResult<ProjectDto_Serialize>>("project_list", { query }, options),
+	/** 按 id 读取项目。 */
+	projectGet: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ProjectDto_Serialize>("project_get", { id }, options),
+	/** 创建项目。 */
+	projectCreate: (payload: CreateProjectPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ProjectDto_Serialize>("project_create", { payload }, options),
+	/** 编辑项目。 */
+	projectUpdate: (payload: UpdateProjectPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ProjectDto_Serialize>("project_update", { payload }, options),
+	/** 归档项目。 */
+	projectArchive: (payload: ArchiveProjectPayload, options?: InvokeOptions) => __TAURI_INVOKE<ProjectDto_Serialize>("project_archive", { payload }, options),
+	/** 推进项目阶段。 */
+	projectStageAdvance: (payload: AdvanceStagePayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ProjectDto_Serialize>("project_stage_advance", { payload }, options),
+	/** 列出项目任务。 */
+	projectTaskList: (projectId: string, options?: InvokeOptions) => __TAURI_INVOKE<ProjectTaskDto_Serialize[]>("project_task_list", { projectId }, options),
+	/** 创建项目任务。 */
+	projectTaskCreate: (payload: CreateTaskPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ProjectTaskDto_Serialize>("project_task_create", { payload }, options),
+	/** 编辑项目任务。 */
+	projectTaskUpdate: (payload: UpdateTaskPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ProjectTaskDto_Serialize>("project_task_update", { payload }, options),
+	/** 列出项目备注。 */
+	projectNoteList: (projectId: string, options?: InvokeOptions) => __TAURI_INVOKE<ProjectNoteDto_Serialize[]>("project_note_list", { projectId }, options),
+	/** 创建项目备注。 */
+	projectNoteCreate: (payload: CreateNotePayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ProjectNoteDto_Serialize>("project_note_create", { payload }, options),
 };
 
 /** Built-in Tauri events */
@@ -150,6 +172,23 @@ export type AccountDto_Serialize = {
 	updated_at: string,
 };
 
+/**  阶段推进入参。 */
+export type AdvanceStagePayload = AdvanceStagePayload_Serialize | AdvanceStagePayload_Deserialize;
+
+/**  阶段推进入参。 */
+export type AdvanceStagePayload_Deserialize = {
+	id: string,
+	expected_revision: number,
+	target_stage?: string | null,
+};
+
+/**  阶段推进入参。 */
+export type AdvanceStagePayload_Serialize = {
+	id: string,
+	expected_revision: number,
+	target_stage: string | null,
+};
+
 /**  Unified error envelope returned over IPC / MCP (docs/17 §3.2). */
 export type AppError = AppError_Serialize | AppError_Deserialize;
 
@@ -177,6 +216,12 @@ export type AppError_Serialize = {
 
 /**  归档账号入参。 */
 export type ArchiveAccountPayload = {
+	id: string,
+	expected_revision: number,
+};
+
+/**  归档项目入参。 */
+export type ArchiveProjectPayload = {
 	id: string,
 	expected_revision: number,
 };
@@ -384,6 +429,73 @@ export type CreateAccountPayload_Serialize = {
 	note: string | null,
 };
 
+/**  创建项目备注入参。 */
+export type CreateNotePayload = CreateNotePayload_Serialize | CreateNotePayload_Deserialize;
+
+/**  创建项目备注入参。 */
+export type CreateNotePayload_Deserialize = {
+	project_id: string,
+	content: string,
+	note_type?: string | null,
+};
+
+/**  创建项目备注入参。 */
+export type CreateNotePayload_Serialize = {
+	project_id: string,
+	content: string,
+	note_type: string | null,
+};
+
+/**  创建项目入参。 */
+export type CreateProjectPayload = CreateProjectPayload_Serialize | CreateProjectPayload_Deserialize;
+
+/**  创建项目入参。 */
+export type CreateProjectPayload_Deserialize = {
+	project_name: string,
+	creator_account_id: string,
+	platform_id: string,
+	description?: string | null,
+	content_type?: string | null,
+	primary_goal?: string | null,
+	target_audience?: string | null,
+	planned_publish_at?: string | null,
+};
+
+/**  创建项目入参。 */
+export type CreateProjectPayload_Serialize = {
+	project_name: string,
+	creator_account_id: string,
+	platform_id: string,
+	description: string | null,
+	content_type: string | null,
+	primary_goal: string | null,
+	target_audience: string | null,
+	planned_publish_at: string | null,
+};
+
+/**  创建项目任务入参。 */
+export type CreateTaskPayload = CreateTaskPayload_Serialize | CreateTaskPayload_Deserialize;
+
+/**  创建项目任务入参。 */
+export type CreateTaskPayload_Deserialize = {
+	project_id: string,
+	task_name: string,
+	task_type?: string | null,
+	priority?: string | null,
+	due_at?: string | null,
+	assigned_to?: string | null,
+};
+
+/**  创建项目任务入参。 */
+export type CreateTaskPayload_Serialize = {
+	project_id: string,
+	task_name: string,
+	task_type: string | null,
+	priority: string | null,
+	due_at: string | null,
+	assigned_to: string | null,
+};
+
 /**
  *  Read-only database status summary (docs/17 §5.5 `database_status_get`).
  * 
@@ -471,6 +583,33 @@ export type ListAccountsQuery_Deserialize = {
 export type ListAccountsQuery_Serialize = {
 	platform_id: string | null,
 	status: string | null,
+	page: number | null,
+	page_size: number | null,
+	sort_by: string | null,
+	sort_order: SortOrder | null,
+};
+
+/**  项目列表查询入参。 */
+export type ListProjectsQuery = ListProjectsQuery_Serialize | ListProjectsQuery_Deserialize;
+
+/**  项目列表查询入参。 */
+export type ListProjectsQuery_Deserialize = {
+	creator_account_id?: string | null,
+	platform_id?: string | null,
+	project_status?: string | null,
+	stage?: string | null,
+	page?: number | null,
+	page_size?: number | null,
+	sort_by?: string | null,
+	sort_order?: SortOrder | null,
+};
+
+/**  项目列表查询入参。 */
+export type ListProjectsQuery_Serialize = {
+	creator_account_id: string | null,
+	platform_id: string | null,
+	project_status: string | null,
+	stage: string | null,
 	page: number | null,
 	page_size: number | null,
 	sort_by: string | null,
@@ -566,6 +705,103 @@ export type PlatformDto = {
 export type PongPayload = {
 	message: string,
 	trace_id: string,
+};
+
+/**  项目 DTO（不暴露软删除时间戳）。 */
+export type ProjectDto = ProjectDto_Serialize | ProjectDto_Deserialize;
+
+/**  项目 DTO（不暴露软删除时间戳）。 */
+export type ProjectDto_Deserialize = {
+	id: string,
+	project_code: string,
+	project_name: string,
+	creator_account_id: string,
+	platform_id: string,
+	description?: string | null,
+	content_type?: string | null,
+	primary_goal?: string | null,
+	target_audience?: string | null,
+	project_status: string,
+	current_stage: string,
+	planned_publish_at?: string | null,
+	actual_publish_at?: string | null,
+	revision: number,
+	created_at: string,
+	updated_at: string,
+	archived_at?: string | null,
+};
+
+/**  项目 DTO（不暴露软删除时间戳）。 */
+export type ProjectDto_Serialize = {
+	id: string,
+	project_code: string,
+	project_name: string,
+	creator_account_id: string,
+	platform_id: string,
+	description: string | null,
+	content_type: string | null,
+	primary_goal: string | null,
+	target_audience: string | null,
+	project_status: string,
+	current_stage: string,
+	planned_publish_at: string | null,
+	actual_publish_at: string | null,
+	revision: number,
+	created_at: string,
+	updated_at: string,
+	archived_at: string | null,
+};
+
+/**  项目备注 DTO。 */
+export type ProjectNoteDto = ProjectNoteDto_Serialize | ProjectNoteDto_Deserialize;
+
+/**  项目备注 DTO。 */
+export type ProjectNoteDto_Deserialize = {
+	id: string,
+	project_id: string,
+	content: string,
+	note_type?: string | null,
+	created_at: string,
+};
+
+/**  项目备注 DTO。 */
+export type ProjectNoteDto_Serialize = {
+	id: string,
+	project_id: string,
+	content: string,
+	note_type: string | null,
+	created_at: string,
+};
+
+/**  项目任务 DTO。 */
+export type ProjectTaskDto = ProjectTaskDto_Serialize | ProjectTaskDto_Deserialize;
+
+/**  项目任务 DTO。 */
+export type ProjectTaskDto_Deserialize = {
+	id: string,
+	project_id: string,
+	task_name: string,
+	task_type?: string | null,
+	task_status: string,
+	priority?: string | null,
+	due_at?: string | null,
+	assigned_to?: string | null,
+	created_at: string,
+	updated_at: string,
+};
+
+/**  项目任务 DTO。 */
+export type ProjectTaskDto_Serialize = {
+	id: string,
+	project_id: string,
+	task_name: string,
+	task_type: string | null,
+	task_status: string,
+	priority: string | null,
+	due_at: string | null,
+	assigned_to: string | null,
+	created_at: string,
+	updated_at: string,
 };
 
 /**  Result payload for `restore_execute`. */
@@ -732,6 +968,56 @@ export type UpdateAccountPayload_Serialize = {
 	update_frequency: string | null,
 	description: string | null,
 	note: string | null,
+};
+
+/**  编辑项目入参。 */
+export type UpdateProjectPayload = UpdateProjectPayload_Serialize | UpdateProjectPayload_Deserialize;
+
+/**  编辑项目入参。 */
+export type UpdateProjectPayload_Deserialize = {
+	id: string,
+	expected_revision: number,
+	project_name?: string | null,
+	description?: string | null,
+	content_type?: string | null,
+	primary_goal?: string | null,
+	target_audience?: string | null,
+	planned_publish_at?: string | null,
+};
+
+/**  编辑项目入参。 */
+export type UpdateProjectPayload_Serialize = {
+	id: string,
+	expected_revision: number,
+	project_name: string | null,
+	description: string | null,
+	content_type: string | null,
+	primary_goal: string | null,
+	target_audience: string | null,
+	planned_publish_at: string | null,
+};
+
+/**  编辑项目任务入参。 */
+export type UpdateTaskPayload = UpdateTaskPayload_Serialize | UpdateTaskPayload_Deserialize;
+
+/**  编辑项目任务入参。 */
+export type UpdateTaskPayload_Deserialize = {
+	id: string,
+	task_name?: string | null,
+	task_status?: string | null,
+	priority?: string | null,
+	due_at?: string | null,
+	assigned_to?: string | null,
+};
+
+/**  编辑项目任务入参。 */
+export type UpdateTaskPayload_Serialize = {
+	id: string,
+	task_name: string | null,
+	task_status: string | null,
+	priority: string | null,
+	due_at: string | null,
+	assigned_to: string | null,
 };
 
 /* Tauri Specta runtime */
