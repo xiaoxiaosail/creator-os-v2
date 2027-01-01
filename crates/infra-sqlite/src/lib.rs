@@ -17,6 +17,7 @@ pub mod migrations;
 pub mod project;
 pub mod repository;
 pub mod research;
+pub mod script;
 pub mod topic;
 
 pub use backup_ops::{BackupPaths, SqliteBackupOperations};

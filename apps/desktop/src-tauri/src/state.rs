@@ -12,7 +12,7 @@ use application::{
     BackupRestoreService, ClaimEvidenceLinkService, CreatorAccountService, InspirationService,
     PlatformService, ProjectService, ResearchClaimService, ResearchEvidenceService,
     ResearchLinkService, ResearchReportService, ResearchSourceService, ResearchTaskService,
-    SystemService, TopicService,
+    ScriptService, SystemService, TopicService,
 };
 use infra_sqlite::account::{SqliteCreatorAccountRepository, SqlitePlatformRepository};
 use infra_sqlite::asset::{
@@ -32,6 +32,7 @@ use infra_sqlite::research::{
     SqliteResearchSourceRepository, SqliteResearchTaskRepository,
     SqliteTopicResearchLinkRepository,
 };
+use infra_sqlite::script::SqliteScriptRepository;
 use infra_sqlite::topic::{SqliteInspirationRepository, SqliteTopicRepository};
 use infra_sqlite::SqliteBackupOperations;
 use infra_storage::LocalFsAdapter;
@@ -260,6 +261,47 @@ pub(crate) fn research_not_ready(trace: &TraceId) -> AppError {
     )
 }
 
+/// 文案域已装配的服务句柄（仓储 + 审计适配器已绑定连接池）。
+pub struct ScriptHandles {
+    pub script:
+        ScriptService<SqliteScriptRepository, SqliteProjectRepository, SqliteAuditRepository>,
+}
+
+impl ScriptHandles {
+    /// 由连接池组装文案域服务句柄（组合根唯一装配点；`lib.rs` setup 与可达性测试共用此构造）。
+    ///
+    /// 构造顺序：文案仓储 → 项目仓储 → 审计适配器 → 文案服务。仓储构造本身不触库，
+    /// 不会因数据库状态失败；连接打开与迁移失败已在 setup 前置处理。
+    pub fn assemble(pool: Arc<SqlitePool>) -> Self {
+        let script_repo = SqliteScriptRepository::new(pool.as_ref().clone());
+        let project_repo = SqliteProjectRepository::new(pool.as_ref().clone());
+        let audit_repo = SqliteAuditRepository::new(pool.as_ref().clone());
+        Self {
+            script: ScriptService::new(script_repo, project_repo, audit_repo),
+        }
+    }
+}
+
+pub(crate) fn script_not_ready(trace: &TraceId) -> AppError {
+    AppError::new(
+        ErrorCode::INTERNAL_ERROR,
+        "文案服务尚未初始化",
+        None,
+        trace.clone(),
+    )
+}
+
+/// 解析文案域句柄；组合根未装配时返回 `INTERNAL_ERROR` 安全错误。
+pub(crate) fn resolve_script_handles<'a>(
+    state: &'a AppState,
+    trace: &TraceId,
+) -> Result<&'a ScriptHandles, AppError> {
+    state
+        .script_handles
+        .as_ref()
+        .ok_or_else(|| script_not_ready(trace))
+}
+
 /// 解析账号域句柄；组合根未装配时返回 `INTERNAL_ERROR` 安全错误。
 pub(crate) fn resolve_handles<'a>(
     state: &'a AppState,
@@ -374,6 +416,7 @@ pub struct AppState {
     pub topic_handles: Option<TopicHandles>,
     pub research_handles: Option<ResearchHandles>,
     pub asset_handles: Option<AssetHandles>,
+    pub script_handles: Option<ScriptHandles>,
 }
 
 #[cfg(test)]
@@ -438,6 +481,7 @@ mod tests {
             topic_handles: None,
             research_handles: None,
             asset_handles: None,
+            script_handles: None,
         };
 
         // 句柄解析（与命令层 `resolve_handles` 同一取值路径）。
@@ -544,6 +588,7 @@ mod tests {
             topic_handles: None,
             research_handles: None,
             asset_handles: None,
+            script_handles: None,
         };
         let trace = TraceId::generate();
         match resolve_handles(&state, &trace) {
@@ -583,6 +628,7 @@ mod tests {
             topic_handles: None,
             research_handles: None,
             asset_handles: None,
+            script_handles: None,
         };
         let resolved = state
             .project_handles
@@ -745,6 +791,7 @@ mod tests {
             topic_handles: Some(handles),
             research_handles: None,
             asset_handles: None,
+            script_handles: None,
         };
         let resolved = state
             .topic_handles
@@ -833,6 +880,7 @@ mod tests {
             topic_handles: None,
             research_handles: Some(handles),
             asset_handles: None,
+            script_handles: None,
         };
         let resolved = state
             .research_handles
@@ -1086,6 +1134,226 @@ mod tests {
                 .await
         });
         assert!(ai_evidence.is_err());
+
+        drop(pool);
+        cleanup(&path);
+    }
+
+    /// 装配可达性证据：组合根构造出的文案句柄必须为 `Some`，且经真实临时 SQLite
+    /// 完成 创建文案（版本 1）→ 追加版本 → 对比 → 恢复为新版本 链路。
+    #[test]
+    fn assembled_script_handles_are_reachable_and_succeed_happy_path() {
+        let path = temp_db_path();
+        let pool = tauri::async_runtime::block_on(async {
+            let pool = connect(&path)
+                .await
+                .expect("open temporary sqlite database");
+            MigrationRunner::new("0.0.0-test")
+                .run(&pool)
+                .await
+                .expect("apply migrations on empty database");
+            pool
+        });
+        let pool = Arc::new(pool);
+
+        let handles = ScriptHandles::assemble(pool.clone());
+        let state = AppState {
+            service: None,
+            backup_service: None,
+            account_handles: None,
+            health: None,
+            project_handles: None,
+            topic_handles: None,
+            research_handles: None,
+            asset_handles: None,
+            script_handles: Some(handles),
+        };
+        let resolved = state
+            .script_handles
+            .as_ref()
+            .expect("script_handles 装配后必须为 Some");
+
+        // 种子平台 / 账号 / 项目（直接写临时库，仅测试夹具）。
+        tauri::async_runtime::block_on(async {
+            sqlx::query(
+                "INSERT INTO platforms (id, platform_code, platform_name, platform_type, status)
+                 VALUES (?, ?, ?, 'video', 'active')",
+            )
+            .bind("plat-1")
+            .bind("douyin")
+            .bind("抖音")
+            .execute(&*pool)
+            .await
+            .expect("seed active platform");
+            sqlx::query(
+                "INSERT INTO creator_accounts (id, name, platform_id, status)
+                 VALUES (?, ?, ?, 'active')",
+            )
+            .bind("acc-1")
+            .bind("我的账号")
+            .bind("plat-1")
+            .execute(&*pool)
+            .await
+            .expect("seed creator account");
+            sqlx::query(
+                "INSERT INTO content_projects (id, project_code, project_name, creator_account_id, platform_id, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+            )
+            .bind("proj-1")
+            .bind("P-1")
+            .bind("第一条视频")
+            .bind("acc-1")
+            .bind("plat-1")
+            .execute(&*pool)
+            .await
+            .expect("seed content project");
+        });
+
+        let trace = TraceId::generate();
+        let opening = r#"{"schema_version":1,"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"开场三句话"}]}]}"#;
+
+        let script = tauri::async_runtime::block_on(async {
+            resolved
+                .script
+                .create(
+                    application::CreateScriptInput {
+                        project_id: "proj-1".to_owned(),
+                        title: "首版文案".to_owned(),
+                        opening: opening.to_owned(),
+                        body: String::new(),
+                        ending: String::new(),
+                        call_to_action: String::new(),
+                        publish_caption: String::new(),
+                        hashtags: vec!["施工过程".to_owned()],
+                        change_summary: None,
+                        version_source: domain::script::ScriptVersionSource::Manual,
+                    },
+                    &trace,
+                )
+                .await
+        })
+        .expect("create script via assembled service");
+        assert_eq!(script.revision, 1);
+
+        let versions = tauri::async_runtime::block_on(resolved.script.list_versions(&script.id))
+            .expect("list script versions");
+        assert_eq!(versions.len(), 1);
+        assert_eq!(versions[0].version_number, 1);
+        assert!(!versions[0].plain_text.is_empty());
+
+        let v2 = tauri::async_runtime::block_on(async {
+            resolved
+                .script
+                .add_version(
+                    application::AddScriptVersionInput {
+                        script_id: script.id.clone(),
+                        expected_revision: 1,
+                        title: None,
+                        opening: opening.to_owned(),
+                        body: String::new(),
+                        ending: String::new(),
+                        call_to_action: String::new(),
+                        publish_caption: String::new(),
+                        hashtags: Vec::new(),
+                        change_summary: Some("第二次编辑".to_owned()),
+                        version_source: domain::script::ScriptVersionSource::Ai,
+                    },
+                    &trace,
+                )
+                .await
+        })
+        .expect("add second version");
+        assert_eq!(v2.version_number, 2);
+
+        let (source, target) = tauri::async_runtime::block_on(async {
+            resolved
+                .script
+                .compare(&script.id, &versions[0].id, &v2.id, &trace)
+                .await
+        })
+        .expect("compare two versions");
+        assert_eq!(source.id, versions[0].id);
+        assert_eq!(target.id, v2.id);
+
+        let restored = tauri::async_runtime::block_on(async {
+            resolved
+                .script
+                .restore_version(
+                    application::RestoreScriptVersionInput {
+                        id: script.id.clone(),
+                        source_version_id: versions[0].id.clone(),
+                        created_by: None,
+                    },
+                    &trace,
+                )
+                .await
+        })
+        .expect("restore as new version");
+        assert_eq!(restored.version_number, 3);
+        assert_eq!(
+            restored.restored_from_version_id,
+            Some(versions[0].id.clone())
+        );
+        assert_eq!(
+            restored.version_source,
+            domain::script::ScriptVersionSource::Restore
+        );
+
+        // 乐观锁冲突：revision 已推进到 3，再用旧 revision 追加版本必须返回
+        // OPTIMISTIC_LOCK_FAILED，且历史版本不被覆盖。
+        let conflict = tauri::async_runtime::block_on(async {
+            resolved
+                .script
+                .add_version(
+                    application::AddScriptVersionInput {
+                        script_id: script.id.clone(),
+                        expected_revision: 1,
+                        title: None,
+                        opening: String::new(),
+                        body: String::new(),
+                        ending: String::new(),
+                        call_to_action: String::new(),
+                        publish_caption: String::new(),
+                        hashtags: Vec::new(),
+                        change_summary: None,
+                        version_source: domain::script::ScriptVersionSource::Manual,
+                    },
+                    &trace,
+                )
+                .await
+        });
+        assert!(conflict.is_err());
+        assert_eq!(
+            conflict.expect_err("conflict must fail").code,
+            "OPTIMISTIC_LOCK_FAILED"
+        );
+
+        // 富文本清洗：未清洗 HTML（<script>）入库前必须被服务端拒绝。
+        let dirty = tauri::async_runtime::block_on(async {
+            resolved
+                .script
+                .create(
+                    application::CreateScriptInput {
+                        project_id: "proj-1".to_owned(),
+                        title: "脏 HTML 文案".to_owned(),
+                        opening: r#"{"schema_version":1,"type":"doc","content":[{"type":"text","text":"<script>alert(1)</script>"}]}"#.to_owned(),
+                        body: String::new(),
+                        ending: String::new(),
+                        call_to_action: String::new(),
+                        publish_caption: String::new(),
+                        hashtags: Vec::new(),
+                        change_summary: None,
+                        version_source: domain::script::ScriptVersionSource::Manual,
+                    },
+                    &trace,
+                )
+                .await
+        });
+        assert!(dirty.is_err());
+        assert_eq!(
+            dirty.expect_err("dirty html must fail").code,
+            "VALIDATION_FAILED"
+        );
 
         drop(pool);
         cleanup(&path);
