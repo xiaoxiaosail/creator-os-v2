@@ -163,7 +163,7 @@ mod tests {
             "\n",
             r#"{"jsonrpc":"2.0","id":3,"method":"tools/list"}"#,
             "\n",
-            r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":["project_query",{}]}"#,
+            r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":123,"arguments":{}}}"#,
             "\n",
             r#"{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"project_query","arguments":{}}}"#,
             "\n",

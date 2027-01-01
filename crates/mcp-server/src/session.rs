@@ -450,9 +450,8 @@ mod tests {
         let init = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}"#;
         session.handle_frame(init).expect("ok");
 
-        // `params` is an array, not the tools/call object: frame-local -32602.
-        let bad_call =
-            r#"{"jsonrpc":"2.0","id":11,"method":"tools/call","params":["project_query",{}]}"#;
+        // `params.name` has the wrong type (number, not string): frame-local -32602.
+        let bad_call = r#"{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":123,"arguments":{}}}"#;
         let line = session
             .handle_frame(bad_call)
             .expect("ok")
