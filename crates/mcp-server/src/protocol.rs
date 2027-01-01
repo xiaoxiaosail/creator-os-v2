@@ -166,10 +166,7 @@ mod tests {
 
     #[test]
     fn success_response_serializes_result_only() {
-        let resp = RpcResponse::success(
-            Some(Value::from(1)),
-            Value::String("ok".to_string()),
-        );
+        let resp = RpcResponse::success(Some(Value::from(1)), Value::String("ok".to_string()));
         let value = serde_json::to_value(&resp).expect("serialize");
         assert_eq!(value["jsonrpc"], JSONRPC_VERSION);
         assert_eq!(value["id"], Value::from(1));
@@ -204,10 +201,7 @@ mod tests {
     fn initialize_params_renames_snake_case_fields() {
         let raw = r#"{"protocolVersion":"2025-03-26","clientInfo":{"name":"doubao"}}"#;
         let params: InitializeParams = serde_json::from_str(raw).expect("parse");
-        assert_eq!(
-            params.protocol_version.as_deref(),
-            Some("2025-03-26")
-        );
+        assert_eq!(params.protocol_version.as_deref(), Some("2025-03-26"));
         assert!(params.client_info.is_some());
     }
 }

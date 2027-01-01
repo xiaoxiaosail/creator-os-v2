@@ -44,10 +44,8 @@ impl BridgeDescriptor {
     /// Returns [`BridgeError::descriptor_invalid`] when a required field is
     /// missing, empty or out of range.
     pub fn from_value(value: &Value) -> Result<Self, BridgeError> {
-        let descriptor: BridgeDescriptor =
-            serde_json::from_value(value.clone()).map_err(|_| {
-                BridgeError::descriptor_invalid("桥接描述文件结构不合法")
-            })?;
+        let descriptor: BridgeDescriptor = serde_json::from_value(value.clone())
+            .map_err(|_| BridgeError::descriptor_invalid("桥接描述文件结构不合法"))?;
         if descriptor.pid <= 0 {
             return Err(BridgeError::descriptor_invalid("pid 非法"));
         }
@@ -191,7 +189,10 @@ mod tests {
     fn accepts_valid_descriptor() {
         let descriptor = BridgeDescriptor::from_value(&valid_value()).expect("valid");
         assert_eq!(descriptor.pid, 12345);
-        assert_eq!(descriptor.loopback_endpoint(), format!("{LOOPBACK_HOST}:47100"));
+        assert_eq!(
+            descriptor.loopback_endpoint(),
+            format!("{LOOPBACK_HOST}:47100")
+        );
         assert!(descriptor.ensure_version_compatible().is_ok());
     }
 
@@ -224,7 +225,9 @@ mod tests {
         let mut value = valid_value();
         value["protocol_version"] = Value::String("2024-01-01".to_string());
         let descriptor = BridgeDescriptor::from_value(&value).expect("parses");
-        let err = descriptor.ensure_version_compatible().expect_err("mismatch");
+        let err = descriptor
+            .ensure_version_compatible()
+            .expect_err("mismatch");
         assert_eq!(err.code, BridgeCode::ProtocolVersionMismatch);
     }
 

@@ -11,10 +11,9 @@ use shared::trace::TraceId;
 
 use crate::bridge::{BridgeError, SUPPORTED_PROTOCOL_VERSION};
 use crate::protocol::{
-    CallToolParams, CallToolResult, ContentItem, InitializeParams, InitializeResult,
-    RpcRequest, RpcResponse, ServerCapabilities, ServerInfo, ToolsCapability,
-    CODE_INVALID_PARAMS, CODE_INVALID_REQUEST, CODE_METHOD_NOT_FOUND, CODE_PARSE_ERROR,
-    JSONRPC_VERSION, SCHEMA_VERSION,
+    CallToolParams, CallToolResult, ContentItem, InitializeParams, InitializeResult, RpcRequest,
+    RpcResponse, ServerCapabilities, ServerInfo, ToolsCapability, CODE_INVALID_PARAMS,
+    CODE_INVALID_REQUEST, CODE_METHOD_NOT_FOUND, CODE_PARSE_ERROR, JSONRPC_VERSION, SCHEMA_VERSION,
 };
 use crate::registry::{EmptyRegistry, ToolRegistry};
 
@@ -126,7 +125,9 @@ impl<R: ToolRegistry> McpSession<R> {
         let result = InitializeResult {
             protocol_version: SUPPORTED_PROTOCOL_VERSION.to_string(),
             capabilities: ServerCapabilities {
-                tools: ToolsCapability { list_changed: Some(false) },
+                tools: ToolsCapability {
+                    list_changed: Some(false),
+                },
             },
             server_info: ServerInfo {
                 name: "creator-os-mcp".to_string(),
@@ -256,13 +257,13 @@ mod tests {
     fn initialize_answers_handshake_and_declares_tools_only() {
         let mut session = McpSession::default();
         let raw = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","clientInfo":{"name":"doubao"}}}"#;
-        let line = session
-            .handle_frame(raw)
-            .expect("ok")
-            .expect("response");
+        let line = session.handle_frame(raw).expect("ok").expect("response");
         let resp = parse_line(&line);
         let result = resp.result.expect("initialize has result");
-        assert_eq!(result["protocolVersion"], Value::from(SUPPORTED_PROTOCOL_VERSION));
+        assert_eq!(
+            result["protocolVersion"],
+            Value::from(SUPPORTED_PROTOCOL_VERSION)
+        );
         assert!(result["capabilities"].get("tools").is_some());
         assert!(result["capabilities"].get("resources").is_none());
         assert!(result["capabilities"].get("prompts").is_none());
@@ -277,7 +278,10 @@ mod tests {
         let resp = parse_line(&line);
         let error = resp.error.expect("error response");
         let envelope = error.data.expect("envelope");
-        assert_eq!(envelope["error"]["code"], Value::from("PROTOCOL_VERSION_MISMATCH"));
+        assert_eq!(
+            envelope["error"]["code"],
+            Value::from("PROTOCOL_VERSION_MISMATCH")
+        );
     }
 
     #[test]
@@ -337,7 +341,10 @@ mod tests {
     #[test]
     fn malformed_json_is_parse_error() {
         let mut session = McpSession::default();
-        let line = session.handle_frame("{not json").expect("ok").expect("response");
+        let line = session
+            .handle_frame("{not json")
+            .expect("ok")
+            .expect("response");
         let resp = parse_line(&line);
         let error = resp.error.expect("error");
         assert_eq!(error.code, Value::from(CODE_PARSE_ERROR));

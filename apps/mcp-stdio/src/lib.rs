@@ -37,9 +37,8 @@ fn load_descriptor(path: &Path) -> Result<BridgeDescriptor, BridgeError> {
     let text = std::fs::read_to_string(path).map_err(|_| {
         BridgeError::core_unavailable("无法读取运行时桥接描述文件，核心服务可能未启动")
     })?;
-    let value: serde_json::Value = serde_json::from_str(&text).map_err(|_| {
-        BridgeError::core_unavailable("运行时桥接描述文件不是合法 JSON")
-    })?;
+    let value: serde_json::Value = serde_json::from_str(&text)
+        .map_err(|_| BridgeError::core_unavailable("运行时桥接描述文件不是合法 JSON"))?;
     let descriptor = BridgeDescriptor::from_value(&value)?;
     descriptor.ensure_version_compatible()?;
     Ok(descriptor)
@@ -83,8 +82,8 @@ where
             Ok(None) => {}
             Err(bridge) => {
                 let envelope = bridge.to_envelope();
-                let envelope_line = serde_json::to_string(&envelope)
-                    .unwrap_or_else(|_| String::from("{}"));
+                let envelope_line =
+                    serde_json::to_string(&envelope).unwrap_or_else(|_| String::from("{}"));
                 let _ = writeln!(writer, "{envelope_line}");
                 return Err(bridge);
             }
@@ -108,15 +107,22 @@ mod tests {
             "protocol_version": protocol_version,
             "started_at": "2027-01-01T08:00:00Z",
         });
-        std::fs::write(&path, serde_json::to_string(&descriptor).expect("serialize"))
-            .expect("write descriptor");
+        std::fs::write(
+            &path,
+            serde_json::to_string(&descriptor).expect("serialize"),
+        )
+        .expect("write descriptor");
         path
     }
 
     #[test]
     fn stdio_round_trip_initialize_and_tools_list() {
         let dir = std::env::temp_dir();
-        let path = write_descriptor(&dir, "mcp-bridge-roundtrip.json", SUPPORTED_PROTOCOL_VERSION);
+        let path = write_descriptor(
+            &dir,
+            "mcp-bridge-roundtrip.json",
+            SUPPORTED_PROTOCOL_VERSION,
+        );
         let input = concat!(
             r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}"#,
             "\n",
@@ -140,7 +146,10 @@ mod tests {
             responses[0]["result"]["protocolVersion"],
             serde_json::Value::from(SUPPORTED_PROTOCOL_VERSION)
         );
-        assert!(responses[1]["result"]["tools"].as_array().expect("tools").is_empty());
+        assert!(responses[1]["result"]["tools"]
+            .as_array()
+            .expect("tools")
+            .is_empty());
     }
 
     #[test]
@@ -158,8 +167,8 @@ mod tests {
         let dir = std::env::temp_dir();
         let path = write_descriptor(&dir, "mcp-bridge-mismatch.json", "2024-01-01");
         let mut output = Vec::new();
-        let err = run_session(EmptyRegistry, &[][..], &mut output, &path)
-            .expect_err("mismatch fails");
+        let err =
+            run_session(EmptyRegistry, &[][..], &mut output, &path).expect_err("mismatch fails");
         assert_eq!(err.code, mcp_server::BridgeCode::ProtocolVersionMismatch);
         let _ = std::fs::remove_file(&path);
     }
