@@ -1,6 +1,7 @@
 //! IPC command modules and central command registration.
 
 pub mod account;
+pub mod asset;
 pub mod backup;
 pub mod project;
 pub mod research;
@@ -73,5 +74,15 @@ pub fn register(builder: Builder<Wry>) -> Builder<Wry> {
         research::research_report_create,
         research::research_report_review,
         research::topic_link_research,
+        asset::storage_root_list,
+        asset::storage_root_create,
+        asset::storage_root_update,
+        asset::storage_root_test,
+        asset::asset_list,
+        asset::asset_get,
+        asset::asset_update_tags,
+        asset::asset_archive,
+        asset::asset_location_list,
+        asset::asset_verify,
     ])
 }

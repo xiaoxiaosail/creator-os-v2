@@ -1,0 +1,442 @@
+//! 存储根与素材 IPC 命令（docs/17 §5.3；W0 裁决 W0-2027-01-01-W2-04）。
+//!
+//! 命令层只做：反序列化 → 取调用上下文 → 调 application 服务 → 转 DTO；
+//! 业务规则与错误码由服务层返回，错误统一走 `AppError` 信封。
+
+use application::{parse_media_type, parse_storage_status, parse_storage_type};
+use domain::asset::AssetListQuery;
+use serde::{Deserialize, Serialize};
+use shared::error::AppError;
+use shared::pagination::{PageRequest, PageResult};
+use shared::trace::TraceId;
+use specta::Type;
+
+use crate::state::{resolve_asset_handles, AssetHandles};
+
+fn i32_bound(value: i64) -> i32 {
+    i32::try_from(value).unwrap_or(i32::MAX)
+}
+
+/// 存储根 DTO（字段与 docs/04 §5.4 storage_roots 同名 snake_case）。
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct StorageRootDto {
+    pub id: String,
+    pub storage_name: String,
+    pub storage_type: String,
+    pub root_path: String,
+    pub priority: i32,
+    pub status: String,
+    pub last_checked_at: Option<String>,
+    pub last_error: Option<String>,
+    pub capabilities_json: Option<String>,
+    pub is_default: bool,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+impl From<domain::asset::StorageRoot> for StorageRootDto {
+    fn from(root: domain::asset::StorageRoot) -> Self {
+        Self {
+            id: root.id,
+            storage_name: root.storage_name,
+            storage_type: root.storage_type.as_str().to_owned(),
+            root_path: root.root_path,
+            priority: root.priority,
+            status: root.status.as_str().to_owned(),
+            last_checked_at: root.last_checked_at,
+            last_error: root.last_error,
+            capabilities_json: root.capabilities_json,
+            is_default: root.is_default,
+            created_at: root.created_at,
+            updated_at: root.updated_at,
+        }
+    }
+}
+
+/// 素材 DTO（字段与 docs/04 §5.4 assets 同名 snake_case）。
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct AssetDto {
+    pub id: String,
+    pub file_name: String,
+    pub original_file_name: String,
+    pub file_extension: Option<String>,
+    pub mime_type: Option<String>,
+    pub file_size: i32,
+    pub sha256: Option<String>,
+    pub media_type: String,
+    pub duration_ms: Option<i32>,
+    pub width: Option<i32>,
+    pub height: Option<i32>,
+    pub storage_status: String,
+    pub archived_at: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+impl From<domain::asset::Asset> for AssetDto {
+    fn from(asset: domain::asset::Asset) -> Self {
+        Self {
+            id: asset.id,
+            file_name: asset.file_name,
+            original_file_name: asset.original_file_name,
+            file_extension: asset.file_extension,
+            mime_type: asset.mime_type,
+            file_size: i32_bound(asset.file_size),
+            sha256: asset.sha256,
+            media_type: asset.media_type.as_str().to_owned(),
+            duration_ms: asset.duration_ms.map(i32_bound),
+            width: asset.width,
+            height: asset.height,
+            storage_status: asset.storage_status.as_str().to_owned(),
+            archived_at: asset.archived_at,
+            created_at: asset.created_at,
+            updated_at: asset.updated_at,
+        }
+    }
+}
+
+/// 标签 DTO（docs/04 V1.2.9 tags）。
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct TagDto {
+    pub id: String,
+    pub tag_code: String,
+    pub tag_name: String,
+    pub tag_category: Option<String>,
+    pub description: Option<String>,
+    pub status: String,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+impl From<domain::asset::Tag> for TagDto {
+    fn from(tag: domain::asset::Tag) -> Self {
+        Self {
+            id: tag.id,
+            tag_code: tag.tag_code,
+            tag_name: tag.tag_name,
+            tag_category: tag.tag_category,
+            description: tag.description,
+            status: tag.status.as_str().to_owned(),
+            created_at: tag.created_at,
+            updated_at: tag.updated_at,
+        }
+    }
+}
+
+/// 素材 + 标签聚合返回。
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct AssetWithTagsDto {
+    #[serde(flatten)]
+    pub asset: AssetDto,
+    pub tags: Vec<TagDto>,
+}
+
+/// 物理位置 DTO（字段与 docs/04 §5.4 asset_locations 同名 snake_case）。
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct AssetLocationDto {
+    pub id: String,
+    pub asset_id: String,
+    pub storage_root_id: String,
+    pub relative_path: String,
+    pub availability_status: String,
+    pub last_checked_at: Option<String>,
+    pub created_at: String,
+}
+
+impl From<domain::asset::AssetLocation> for AssetLocationDto {
+    fn from(loc: domain::asset::AssetLocation) -> Self {
+        Self {
+            id: loc.id,
+            asset_id: loc.asset_id,
+            storage_root_id: loc.storage_root_id,
+            relative_path: loc.relative_path,
+            availability_status: loc.availability_status.as_str().to_owned(),
+            last_checked_at: loc.last_checked_at,
+            created_at: loc.created_at,
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 入参
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Deserialize, Type)]
+pub struct ListStorageRootsQuery {
+    pub page: Option<u32>,
+    pub page_size: Option<u32>,
+    pub sort_by: Option<String>,
+    pub sort_order: Option<shared::pagination::SortOrder>,
+}
+
+#[derive(Debug, Deserialize, Type)]
+pub struct CreateStorageRootPayload {
+    pub storage_name: String,
+    pub storage_type: String,
+    pub root_path: String,
+    pub priority: Option<i32>,
+    pub is_default: Option<bool>,
+    pub capabilities_json: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Type)]
+pub struct UpdateStorageRootPayload {
+    pub id: String,
+    pub storage_name: Option<String>,
+    pub storage_type: Option<String>,
+    pub root_path: Option<String>,
+    pub priority: Option<i32>,
+    pub is_default: Option<bool>,
+    pub capabilities_json: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Type)]
+pub struct IdPayload {
+    pub id: String,
+}
+
+#[derive(Debug, Deserialize, Type)]
+pub struct AssetIdPayload {
+    pub asset_id: String,
+}
+
+#[derive(Debug, Deserialize, Type)]
+pub struct AssetLocationIdPayload {
+    pub asset_location_id: String,
+}
+
+#[derive(Debug, Deserialize, Type)]
+pub struct ListAssetsQuery {
+    pub page: Option<u32>,
+    pub page_size: Option<u32>,
+    pub sort_by: Option<String>,
+    pub sort_order: Option<shared::pagination::SortOrder>,
+    pub keyword: Option<String>,
+    pub media_type: Option<String>,
+    pub storage_status: Option<String>,
+    pub tag_id: Option<String>,
+    pub project_id: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Type)]
+pub struct UpdateAssetTagsPayload {
+    pub asset_id: String,
+    pub tag_ids: Vec<String>,
+}
+
+fn handles<'a>(
+    state: &'a tauri::State<'_, crate::state::AppState>,
+    trace: &TraceId,
+) -> Result<&'a AssetHandles, AppError> {
+    resolve_asset_handles(state, trace)
+}
+
+/// 存储根分页列表（`storage_root_list`）。
+#[tauri::command]
+pub async fn storage_root_list(
+    state: tauri::State<'_, crate::state::AppState>,
+    query: ListStorageRootsQuery,
+) -> Result<PageResult<StorageRootDto>, AppError> {
+    let trace = TraceId::generate();
+    let handles = handles(&state, &trace)?;
+    let page = PageRequest {
+        page: query.page,
+        page_size: query.page_size,
+        sort_by: query.sort_by,
+        sort_order: query.sort_order,
+    }
+    .validated(&trace)?;
+    let result = handles.asset.list_storage_roots(&page, &trace).await?;
+    Ok(PageResult {
+        items: result.items.into_iter().map(StorageRootDto::from).collect(),
+        total: result.total,
+        page: result.page,
+        page_size: result.page_size,
+    })
+}
+
+/// 创建存储根（`storage_root_create`）。
+#[tauri::command]
+pub async fn storage_root_create(
+    state: tauri::State<'_, crate::state::AppState>,
+    payload: CreateStorageRootPayload,
+) -> Result<StorageRootDto, AppError> {
+    let trace = TraceId::generate();
+    let handles = handles(&state, &trace)?;
+    let root = handles
+        .asset
+        .create_storage_root(
+            payload.storage_name,
+            parse_storage_type(&payload.storage_type, &trace)?,
+            payload.root_path,
+            payload.priority.unwrap_or(0),
+            payload.is_default.unwrap_or(false),
+            payload.capabilities_json,
+            &trace,
+        )
+        .await?;
+    Ok(StorageRootDto::from(root))
+}
+
+/// 更新存储根（`storage_root_update`）。
+#[tauri::command]
+pub async fn storage_root_update(
+    state: tauri::State<'_, crate::state::AppState>,
+    payload: UpdateStorageRootPayload,
+) -> Result<StorageRootDto, AppError> {
+    let trace = TraceId::generate();
+    let handles = handles(&state, &trace)?;
+    let storage_type = payload
+        .storage_type
+        .as_deref()
+        .map(|v| parse_storage_type(v, &trace))
+        .transpose()?;
+    let root = handles
+        .asset
+        .update_storage_root(
+            &payload.id,
+            payload.storage_name,
+            storage_type,
+            payload.root_path,
+            payload.priority,
+            payload.is_default,
+            payload.capabilities_json,
+            &trace,
+        )
+        .await?;
+    Ok(StorageRootDto::from(root))
+}
+
+/// 存储根连接测试（`storage_root_test`；成功 online，失败 offline + last_error）。
+#[tauri::command]
+pub async fn storage_root_test(
+    state: tauri::State<'_, crate::state::AppState>,
+    payload: IdPayload,
+) -> Result<StorageRootDto, AppError> {
+    let trace = TraceId::generate();
+    let handles = handles(&state, &trace)?;
+    let root = handles.asset.test_storage_root(&payload.id, &trace).await?;
+    Ok(StorageRootDto::from(root))
+}
+
+/// 素材分页列表（`asset_list`）。
+#[tauri::command]
+pub async fn asset_list(
+    state: tauri::State<'_, crate::state::AppState>,
+    query: ListAssetsQuery,
+) -> Result<PageResult<AssetDto>, AppError> {
+    let trace = TraceId::generate();
+    let handles = handles(&state, &trace)?;
+    let page = PageRequest {
+        page: query.page,
+        page_size: query.page_size,
+        sort_by: query.sort_by,
+        sort_order: query.sort_order,
+    }
+    .validated(&trace)?;
+    let media_type = query
+        .media_type
+        .as_deref()
+        .map(|v| parse_media_type(v, &trace))
+        .transpose()?;
+    let storage_status = query
+        .storage_status
+        .as_deref()
+        .map(|v| parse_storage_status(v, &trace))
+        .transpose()?;
+    let result = handles
+        .asset
+        .list_assets(
+            &AssetListQuery {
+                keyword: query.keyword,
+                media_type,
+                storage_status,
+                tag_id: query.tag_id,
+                project_id: query.project_id,
+            },
+            &page,
+            &trace,
+        )
+        .await?;
+    Ok(PageResult {
+        items: result.items.into_iter().map(AssetDto::from).collect(),
+        total: result.total,
+        page: result.page,
+        page_size: result.page_size,
+    })
+}
+
+/// 素材详情（`asset_get`）。
+#[tauri::command]
+pub async fn asset_get(
+    state: tauri::State<'_, crate::state::AppState>,
+    payload: IdPayload,
+) -> Result<AssetWithTagsDto, AppError> {
+    let trace = TraceId::generate();
+    let handles = handles(&state, &trace)?;
+    let (asset, tags) = handles.asset.get_asset(&payload.id, &trace).await?;
+    Ok(AssetWithTagsDto {
+        asset: AssetDto::from(asset),
+        tags: tags.into_iter().map(TagDto::from).collect(),
+    })
+}
+
+/// 整体替换素材标签（`asset_update_tags`）。
+#[tauri::command]
+pub async fn asset_update_tags(
+    state: tauri::State<'_, crate::state::AppState>,
+    payload: UpdateAssetTagsPayload,
+) -> Result<AssetWithTagsDto, AppError> {
+    let trace = TraceId::generate();
+    let handles = handles(&state, &trace)?;
+    let (asset, tags) = handles
+        .asset
+        .update_asset_tags(&payload.asset_id, &payload.tag_ids, &trace)
+        .await?;
+    Ok(AssetWithTagsDto {
+        asset: AssetDto::from(asset),
+        tags: tags.into_iter().map(TagDto::from).collect(),
+    })
+}
+
+/// 归档素材（`asset_archive`；不物理删除）。
+#[tauri::command]
+pub async fn asset_archive(
+    state: tauri::State<'_, crate::state::AppState>,
+    payload: IdPayload,
+) -> Result<AssetDto, AppError> {
+    let trace = TraceId::generate();
+    let handles = handles(&state, &trace)?;
+    let asset = handles.asset.archive_asset(&payload.id, &trace).await?;
+    Ok(AssetDto::from(asset))
+}
+
+/// 查看物理位置列表（`asset_location_list`）。
+#[tauri::command]
+pub async fn asset_location_list(
+    state: tauri::State<'_, crate::state::AppState>,
+    payload: AssetIdPayload,
+) -> Result<Vec<AssetLocationDto>, AppError> {
+    let trace = TraceId::generate();
+    let handles = handles(&state, &trace)?;
+    let locations = handles
+        .asset
+        .list_asset_locations(&payload.asset_id, &trace)
+        .await?;
+    Ok(locations.into_iter().map(AssetLocationDto::from).collect())
+}
+
+/// 校验物理位置与哈希并联动资产状态（`asset_verify`）。
+#[tauri::command]
+pub async fn asset_verify(
+    state: tauri::State<'_, crate::state::AppState>,
+    payload: AssetLocationIdPayload,
+) -> Result<AssetLocationDto, AppError> {
+    let trace = TraceId::generate();
+    let handles = handles(&state, &trace)?;
+    let location = handles
+        .asset
+        .verify_asset_location(&payload.asset_location_id, &trace)
+        .await?;
+    Ok(AssetLocationDto::from(location))
+}

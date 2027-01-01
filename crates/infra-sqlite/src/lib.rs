@@ -8,6 +8,7 @@
 //! W3-01：0200–0299 号段 AI/MCP/Skills/工作流域表与核心聚合仓储适配器。
 
 pub mod account;
+pub mod asset;
 pub mod audit;
 pub mod backup_ops;
 pub mod connection;

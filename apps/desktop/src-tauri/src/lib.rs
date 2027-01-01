@@ -14,7 +14,9 @@ use infra_sqlite::repository::{
     SqliteNotificationRepository, SqliteSettingsRepository, SqliteSystemLogRepository,
 };
 use infra_sqlite::{BackupPaths, SqliteBackupOperations};
-use state::{AccountHandles, AppState, ProjectHandles, ResearchHandles, TopicHandles};
+use state::{
+    AccountHandles, AppState, AssetHandles, ProjectHandles, ResearchHandles, TopicHandles,
+};
 use tauri::Manager;
 use tauri_specta::Builder;
 
@@ -66,7 +68,9 @@ pub fn run() {
             // 选题 / 灵感域句柄：同上装配路径。
             let topic_handles = TopicHandles::assemble(pool.clone());
             // 研究域句柄：同上装配路径。
-            let research_handles = ResearchHandles::assemble(pool);
+            let research_handles = ResearchHandles::assemble(pool.clone());
+            // 存储根 / 素材域句柄：同上装配路径。
+            let asset_handles = AssetHandles::assemble(pool);
             app.manage(AppState {
                 service: Some(service),
                 backup_service: Some(backup_service),
@@ -75,6 +79,7 @@ pub fn run() {
                 project_handles: Some(project_handles),
                 topic_handles: Some(topic_handles),
                 research_handles: Some(research_handles),
+                asset_handles: Some(asset_handles),
             });
             Ok(())
         })

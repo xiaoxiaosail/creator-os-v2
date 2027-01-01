@@ -4,6 +4,7 @@
 //! infrastructure crates (docs/06 §5.1, M0-N-08).
 
 pub mod account;
+pub mod asset;
 pub mod port;
 pub mod project;
 pub mod repository;
