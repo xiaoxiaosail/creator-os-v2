@@ -4,3 +4,5 @@
 //! infrastructure crates (docs/06 §5.1, M0-N-08).
 
 pub mod port;
+pub mod repository;
+pub mod status;
