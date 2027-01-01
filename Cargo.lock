@@ -457,6 +457,7 @@ dependencies = [
  "shared",
  "specta",
  "specta-typescript",
+ "sqlx",
  "tauri",
  "tauri-build",
  "tauri-specta",
@@ -716,6 +717,7 @@ dependencies = [
 name = "domain"
 version = "0.1.0"
 dependencies = [
+ "serde",
  "shared",
 ]
 

@@ -1,5 +1,6 @@
 //! IPC command modules and central command registration.
 
+pub mod account;
 pub mod system;
 
 use tauri::Wry;
@@ -19,5 +20,11 @@ pub fn register(builder: Builder<Wry>) -> Builder<Wry> {
         system::notification_list,
         system::notification_mark_read,
         system::notification_mark_all_read,
+        account::platform_list,
+        account::account_list,
+        account::account_get,
+        account::account_create,
+        account::account_update,
+        account::account_archive,
     ])
 }
