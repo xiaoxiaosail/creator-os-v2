@@ -13,6 +13,7 @@ pub mod backup_ops;
 pub mod connection;
 pub mod error;
 pub mod migrations;
+pub mod project;
 pub mod repository;
 
 pub use backup_ops::{BackupPaths, SqliteBackupOperations};

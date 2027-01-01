@@ -5,6 +5,7 @@ pub mod account_service;
 pub mod audit_service;
 pub mod backup_restore_service;
 pub mod platform_service;
+pub mod project_service;
 pub mod system_service;
 
 pub use account_service::{
@@ -13,4 +14,8 @@ pub use account_service::{
 pub use audit_service::AuditService;
 pub use backup_restore_service::BackupRestoreService;
 pub use platform_service::PlatformService;
+pub use project_service::{
+    AdvanceStageInput, ArchiveProjectInput, CreateNoteInput, CreateProjectInput, CreateTaskInput,
+    ProjectService, UpdateProjectInput, UpdateTaskInput,
+};
 pub use system_service::SystemService;
