@@ -7,5 +7,6 @@ pub mod account;
 pub mod port;
 pub mod project;
 pub mod repository;
+pub mod research;
 pub mod status;
 pub mod topic;
