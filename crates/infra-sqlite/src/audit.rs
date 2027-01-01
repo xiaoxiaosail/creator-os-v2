@@ -7,6 +7,7 @@ use sqlx::SqlitePool;
 
 use domain::account::AccountAuditPort;
 use domain::project::ProjectAuditPort;
+use domain::research::ResearchAuditPort;
 use domain::topic::TopicAuditPort;
 use shared::audit::AuditEntry;
 use shared::error::{AppError, ErrorCode};
@@ -41,6 +42,12 @@ impl ProjectAuditPort for SqliteAuditRepository {
 }
 
 impl TopicAuditPort for SqliteAuditRepository {
+    async fn record(&self, entry: AuditEntry) -> Result<(), AppError> {
+        self.insert(entry).await
+    }
+}
+
+impl ResearchAuditPort for SqliteAuditRepository {
     async fn record(&self, entry: AuditEntry) -> Result<(), AppError> {
         self.insert(entry).await
     }
