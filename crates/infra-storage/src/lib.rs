@@ -5,7 +5,7 @@
 
 use std::fs::File;
 use std::io::Read;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
 use domain::asset::{is_safe_relative_path, StorageProbePort, StorageProbeResult, StorageRoot};
 use shared::error::{AppError, ErrorCode};
@@ -20,7 +20,13 @@ impl LocalFsAdapter {
         Self
     }
 
-    /// 将相对路径解析到 root 规范化范围内；拒绝绝对路径、盘符、UNC 与 `..` 穿越。
+    /// 将相对路径解析到 root 规范化范围内；拒绝绝对路径、盘符、UNC 与 `..` 穿越，
+    /// 并拒绝经 root 内符号链接 / 目录联接逃逸到 root 之外的路径（docs/06 §12.4、
+    /// W0 裁决 W0-2027-01-01-12 §二；real-path 收口模式参照 W1-05 `join_checked`）。
+    ///
+    /// 词法成分由 [`is_safe_relative_path`] 拦截；符号链接逃逸在适配器边界收口：
+    /// 对最近存在的祖先做 `canonicalize`，其 real-path 必须落在规范化后的 root 之内，
+    /// 越界路径不会再交给 `metadata()` / `File::open()` 跟随打开。
     pub fn resolve_within_root(
         root_path: &str,
         relative_path: &str,
@@ -42,13 +48,27 @@ impl LocalFsAdapter {
                 trace.clone(),
             ));
         }
-        let mut resolved = root_canon.clone();
-        for component in Path::new(relative_path).components() {
-            match component {
-                Component::Normal(part) => resolved.push(part),
-                Component::CurDir => {}
-                // 前缀、根目录与父目录已经在 is_safe_relative_path 中拒绝。
-                _ => {
+        let joined = root_canon.join(relative_path);
+
+        // 向上找到最近存在的祖先做 real-path 规范化：任一组件是指向 root 外的
+        // 符号链接 / 联接，规范化结果都会落到 root_canon 之外，在此拒绝。
+        let mut probe = joined.clone();
+        loop {
+            if probe.exists() {
+                let canonical_probe = probe.canonicalize().map_err(|_| {
+                    AppError::from_code(ErrorCode::VALIDATION_FAILED, trace.clone())
+                })?;
+                if !canonical_probe.starts_with(&root_canon) {
+                    return Err(AppError::from_code(
+                        ErrorCode::VALIDATION_FAILED,
+                        trace.clone(),
+                    ));
+                }
+                break;
+            }
+            match probe.parent() {
+                Some(parent) => probe = parent.to_path_buf(),
+                None => {
                     return Err(AppError::from_code(
                         ErrorCode::VALIDATION_FAILED,
                         trace.clone(),
@@ -56,13 +76,7 @@ impl LocalFsAdapter {
                 }
             }
         }
-        if !resolved.starts_with(&root_canon) {
-            return Err(AppError::from_code(
-                ErrorCode::VALIDATION_FAILED,
-                trace.clone(),
-            ));
-        }
-        Ok(resolved)
+        Ok(joined)
     }
 }
 
@@ -282,10 +296,107 @@ mod tests {
         );
     }
 
+    fn unique_temp(label: &str) -> PathBuf {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        std::env::temp_dir().join(format!(
+            "creator-os-w2-04-{}-{}-{}",
+            label,
+            std::process::id(),
+            nanos
+        ))
+    }
+
     #[test]
     fn rejects_unsafe_relative_paths() {
         let trace = TraceId::generate();
-        assert!(LocalFsAdapter::resolve_within_root("/tmp", "../etc/passwd", &trace).is_err());
-        assert!(LocalFsAdapter::resolve_within_root("/tmp", "/etc/passwd", &trace).is_err());
+        let root = unique_temp("lexical-root");
+        std::fs::create_dir_all(&root).expect("create temp root");
+        let root_str = root.to_string_lossy().into_owned();
+        for bad in [
+            "../etc/passwd",
+            "/etc/passwd",
+            "..\\windows\\system32",
+            "C:\\Windows",
+            "//etc/passwd",
+        ] {
+            let err = LocalFsAdapter::resolve_within_root(&root_str, bad, &trace)
+                .expect_err("lexical traversal rejected");
+            assert_eq!(err.code, "VALIDATION_FAILED", "should reject: {bad}");
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn allows_valid_relative_path_inside_root() {
+        let trace = TraceId::generate();
+        let root = unique_temp("happy-root");
+        let sub = root.join("notes");
+        std::fs::create_dir_all(&sub).expect("create subdir");
+        let file = sub.join("intro.txt");
+        std::fs::write(&file, b"hello").expect("write fixture");
+
+        let resolved =
+            LocalFsAdapter::resolve_within_root(&root.to_string_lossy(), "notes/intro.txt", &trace)
+                .expect("valid relative path resolved");
+        let root_canon = root.canonicalize().expect("canonical root");
+        assert!(resolved.starts_with(&root_canon));
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rejects_symlink_escape_to_external_file() {
+        let trace = TraceId::generate();
+        let root = unique_temp("symlink-file-root");
+        let outside = unique_temp("symlink-file-outside");
+        std::fs::create_dir_all(&root).expect("create root");
+        std::fs::create_dir_all(&outside).expect("create outside dir");
+        let secret = outside.join("secret.txt");
+        std::fs::write(&secret, b"top-secret").expect("write outside secret");
+
+        let link = root.join("secret-link");
+        std::os::unix::fs::symlink(&secret, &link).expect("create escaping symlink");
+
+        let err =
+            LocalFsAdapter::resolve_within_root(&root.to_string_lossy(), "secret-link", &trace)
+                .expect_err("symlink to external file rejected");
+        assert_eq!(err.code, "VALIDATION_FAILED");
+        // 越界路径未被跟随：根外密文仍在，根内未产生副本或逃逸产物。
+        assert!(secret.exists());
+        assert!(!root.join("secret-copy").exists());
+
+        let _ = std::fs::remove_dir_all(&root);
+        let _ = std::fs::remove_dir_all(&outside);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rejects_symlink_escape_to_external_dir() {
+        let trace = TraceId::generate();
+        let root = unique_temp("symlink-dir-root");
+        let outside = unique_temp("symlink-dir-outside");
+        std::fs::create_dir_all(&root).expect("create root");
+        std::fs::create_dir_all(&outside).expect("create outside dir");
+        let nested = outside.join("nested.txt");
+        std::fs::write(&nested, b"outside").expect("write outside file");
+
+        let link_dir = root.join("evil-dir");
+        std::os::unix::fs::symlink(&outside, &link_dir).expect("create escaping dir symlink");
+
+        let err = LocalFsAdapter::resolve_within_root(
+            &root.to_string_lossy(),
+            "evil-dir/nested.txt",
+            &trace,
+        )
+        .expect_err("symlink dir escape rejected");
+        assert_eq!(err.code, "VALIDATION_FAILED");
+        assert!(nested.exists());
+
+        let _ = std::fs::remove_dir_all(&root);
+        let _ = std::fs::remove_dir_all(&outside);
     }
 }
