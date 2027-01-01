@@ -10,7 +10,8 @@ use std::path::Path;
 use creator_mcp_stdio::{EmptyRegistry, SidecarError};
 
 fn run() -> Result<(), SidecarError> {
-    let bridge_path = Path::new(&creator_mcp_stdio::resolve_bridge_path());
+    let bridge_path_str = creator_mcp_stdio::resolve_bridge_path();
+    let bridge_path = Path::new(&bridge_path_str);
     let stdin = io::stdin();
     let stdout = io::stdout();
     let mut input = stdin.lock();

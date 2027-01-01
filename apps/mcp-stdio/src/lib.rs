@@ -6,7 +6,7 @@
 //! database and contains no business logic (docs/06 §2.3, §10.3; docs/07 §1.3,
 //! §2.4). The concrete loopback dial to the core MCP bridge lands with W3-06.
 
-use std::io::{Read, Write};
+use std::io::{BufRead, Read, Write};
 use std::path::Path;
 
 use mcp_server::{BridgeDescriptor, BridgeError, McpSession, ToolRegistry};

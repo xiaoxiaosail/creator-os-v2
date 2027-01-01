@@ -105,7 +105,7 @@ impl BridgeCode {
         }
     }
 
-    fn default_message(self) -> &'static str {
+    pub fn default_message(self) -> &'static str {
         match self {
             Self::CoreUnavailable => "无法连接 Creator OS 核心服务，请先启动应用",
             Self::InvalidToken => "桥接令牌无效",

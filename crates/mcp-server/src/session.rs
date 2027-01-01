@@ -249,7 +249,7 @@ mod tests {
     use super::*;
     use crate::protocol::CODE_METHOD_NOT_FOUND;
 
-    fn parse_line(line: &str) -> RpcResponse {
+    fn parse_line(line: &str) -> Value {
         serde_json::from_str(line).expect("response is valid JSON")
     }
 
@@ -259,7 +259,7 @@ mod tests {
         let raw = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","clientInfo":{"name":"doubao"}}}"#;
         let line = session.handle_frame(raw).expect("ok").expect("response");
         let resp = parse_line(&line);
-        let result = resp.result.expect("initialize has result");
+        let result = resp["result"].clone();
         assert_eq!(
             result["protocolVersion"],
             Value::from(SUPPORTED_PROTOCOL_VERSION)
@@ -276,8 +276,8 @@ mod tests {
         let raw = r#"{"jsonrpc":"2.0","id":2,"method":"initialize","params":{"protocolVersion":"2024-01-01"}}"#;
         let line = session.handle_frame(raw).expect("ok").expect("response");
         let resp = parse_line(&line);
-        let error = resp.error.expect("error response");
-        let envelope = error.data.expect("envelope");
+        let error = resp["error"].clone();
+        let envelope = error["data"].clone();
         assert_eq!(
             envelope["error"]["code"],
             Value::from("PROTOCOL_VERSION_MISMATCH")
@@ -297,7 +297,7 @@ mod tests {
         let raw = r#"{"jsonrpc":"2.0","id":3,"method":"tools/list"}"#;
         let line = session.handle_frame(raw).expect("ok").expect("response");
         let resp = parse_line(&line);
-        assert!(resp.error.is_some());
+        assert!(!resp["error"].is_null());
     }
 
     #[test]
@@ -308,7 +308,7 @@ mod tests {
         let raw = r#"{"jsonrpc":"2.0","id":4,"method":"tools/list"}"#;
         let line = session.handle_frame(raw).expect("ok").expect("response");
         let resp = parse_line(&line);
-        let tools = resp.result.expect("result")["tools"].clone();
+        let tools = resp["result"]["tools"].clone();
         assert!(tools.as_array().expect("tools array").is_empty());
     }
 
@@ -320,7 +320,7 @@ mod tests {
         let raw = r#"{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"project_query","arguments":{}}}"#;
         let line = session.handle_frame(raw).expect("ok").expect("response");
         let resp = parse_line(&line);
-        let result = resp.result.expect("call result");
+        let result = resp["result"].clone();
         assert_eq!(result["isError"], Value::Bool(true));
         let structured = result["structuredContent"].clone();
         assert_eq!(structured["ok"], Value::Bool(false));
@@ -334,8 +334,8 @@ mod tests {
         let raw = r#"{"jsonrpc":"2.0","id":6,"method":"resources/list"}"#;
         let line = session.handle_frame(raw).expect("ok").expect("response");
         let resp = parse_line(&line);
-        let error = resp.error.expect("error");
-        assert_eq!(error.code, Value::from(CODE_METHOD_NOT_FOUND));
+        let error = resp["error"].clone();
+        assert_eq!(error["code"], Value::from(CODE_METHOD_NOT_FOUND));
     }
 
     #[test]
@@ -346,8 +346,8 @@ mod tests {
             .expect("ok")
             .expect("response");
         let resp = parse_line(&line);
-        let error = resp.error.expect("error");
-        assert_eq!(error.code, Value::from(CODE_PARSE_ERROR));
+        let error = resp["error"].clone();
+        assert_eq!(error["code"], Value::from(CODE_PARSE_ERROR));
     }
 
     #[test]
@@ -358,7 +358,7 @@ mod tests {
         let raw = r#"{"jsonrpc":"2.0","id":7,"method":"tools/call"}"#;
         let line = session.handle_frame(raw).expect("ok").expect("response");
         let resp = parse_line(&line);
-        let error = resp.error.expect("error");
-        assert_eq!(error.code, Value::from(CODE_INVALID_PARAMS));
+        let error = resp["error"].clone();
+        assert_eq!(error["code"], Value::from(CODE_INVALID_PARAMS));
     }
 }
