@@ -7,6 +7,15 @@ pub fn current_timestamp_iso() -> String {
     Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true)
 }
 
+/// Returns an RFC 3339 UTC timestamp `days` after the current time (used for backup
+/// retention deadlines).
+pub fn timestamp_after_days(days: u32) -> String {
+    Utc::now()
+        .checked_add_signed(chrono::Duration::days(days as i64))
+        .unwrap_or_else(Utc::now)
+        .to_rfc3339_opts(SecondsFormat::Millis, true)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

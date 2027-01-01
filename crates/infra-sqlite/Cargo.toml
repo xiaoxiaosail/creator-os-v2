@@ -12,10 +12,17 @@ workspace = true
 
 [dependencies]
 domain = { path = "../domain" }
-serde_json = { workspace = true }
 shared = { path = "../shared" }
+hex = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
 sqlx = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }
 uuid = { workspace = true }
+
+[dev-dependencies]
+# Test-only: wire the application service over the real SQLite adapters in the
+# backup/restore integration test (prod code paths stay behind the domain ports).
+application = { path = "../application" }

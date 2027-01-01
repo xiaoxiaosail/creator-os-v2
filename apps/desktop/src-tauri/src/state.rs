@@ -7,16 +7,19 @@
 
 use std::sync::Arc;
 
-use application::{CreatorAccountService, PlatformService, ProjectService, SystemService};
+use application::{
+    BackupRestoreService, CreatorAccountService, PlatformService, ProjectService, SystemService,
+};
 use infra_sqlite::account::{SqliteCreatorAccountRepository, SqlitePlatformRepository};
 use infra_sqlite::audit::SqliteAuditRepository;
 use infra_sqlite::project::{
     SqliteProjectNoteRepository, SqliteProjectRepository, SqliteProjectTaskRepository,
 };
 use infra_sqlite::repository::{
-    SqliteAuditLogRepository, SqliteMigrationRepository, SqliteNotificationRepository,
-    SqliteSettingsRepository, SqliteSystemLogRepository,
+    SqliteAuditLogRepository, SqliteBackupRepository, SqliteMigrationRepository,
+    SqliteNotificationRepository, SqliteSettingsRepository, SqliteSystemLogRepository,
 };
+use infra_sqlite::SqliteBackupOperations;
 use shared::error::{AppError, ErrorCode};
 use shared::trace::TraceId;
 use sqlx::SqlitePool;
@@ -124,11 +127,16 @@ pub type AppSystemService = SystemService<
     SqliteMigrationRepository,
 >;
 
+/// Concrete backup/restore service type shared by the backup commands.
+pub type AppBackupService = BackupRestoreService<SqliteBackupRepository, SqliteBackupOperations>;
+
 /// Shared application state managed by Tauri.
 #[derive(Default)]
 pub struct AppState {
     /// Initialized during startup setup; commands read it via [`tauri::State`].
     pub service: Option<Arc<AppSystemService>>,
+    /// Backup / restore service; initialized alongside the system service.
+    pub backup_service: Option<Arc<AppBackupService>>,
     pub account_handles: Option<AccountHandles>,
     pub project_handles: Option<ProjectHandles>,
 }
@@ -185,6 +193,7 @@ mod tests {
         let handles = AccountHandles::assemble(pool.clone());
         let state = AppState {
             service: None,
+            backup_service: None,
             account_handles: Some(handles),
             project_handles: None,
         };
@@ -286,6 +295,7 @@ mod tests {
     fn missing_handles_resolve_to_internal_error() {
         let state = AppState {
             service: None,
+            backup_service: None,
             account_handles: None,
             project_handles: None,
         };
@@ -320,6 +330,7 @@ mod tests {
         let handles = ProjectHandles::assemble(pool.clone());
         let state = AppState {
             service: None,
+            backup_service: None,
             account_handles: None,
             project_handles: Some(handles),
         };

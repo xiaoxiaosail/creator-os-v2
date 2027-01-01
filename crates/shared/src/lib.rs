@@ -7,6 +7,7 @@
 //! `infra-*` crate, nor on `sqlx`/`tokio`/`tauri`/`reqwest`/`keyring`/`rmcp`.
 
 pub mod audit;
+pub mod backup;
 pub mod error;
 pub mod event;
 pub mod id;
@@ -17,6 +18,11 @@ pub mod time;
 pub mod trace;
 
 pub use audit::{ActorType, AuditEntry, OperationStatus};
+pub use backup::{
+    AssetBackupEntry, BackupCreateInput, BackupCreateResult, BackupManifest, BackupRecordEntry,
+    DbSnapshotEntry, NewBackupRecord, NewRestoreRecord, RestoreExecuteResult, RestoreObject,
+    RestorePreviewResult, RestoreRecordEntry,
+};
 pub use error::{AppError, ErrorCode, ErrorLayer, Retryable};
 pub use event::EventEnvelope;
 pub use pagination::{PageRequest, PageResult, SortOrder};
