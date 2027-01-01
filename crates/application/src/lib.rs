@@ -2,6 +2,7 @@
 //! mapping. SQL belongs to infra-* crates, never here (docs/06 §5.3).
 
 pub mod account_service;
+pub mod ai_review_service;
 pub mod ai_task_service;
 pub mod approval_service;
 pub mod asset_service;
@@ -17,6 +18,7 @@ pub mod project_service;
 pub mod research_service;
 pub mod rich_text;
 pub mod script_service;
+pub mod script_writeback;
 pub mod storyboard_service;
 pub mod system_service;
 pub mod topic_service;
@@ -25,6 +27,7 @@ pub mod workflow_service;
 pub use account_service::{
     ArchiveAccountInput, CreateAccountInput, CreatorAccountService, UpdateAccountInput,
 };
+pub use ai_review_service::{AiReviewService, ReviewDecisionInput, ReviewDecisionOutcome};
 pub use ai_task_service::{
     AiTaskService, ClaimOutcome, ClaimTaskInput, CreateAiTaskInput, SubmissionOutcome,
     SubmitArtifactInput, SubmitResultInput,
@@ -59,6 +62,7 @@ pub use research_service::{
 pub use script_service::{
     AddScriptVersionInput, CreateScriptInput, RestoreScriptVersionInput, ScriptService,
 };
+pub use script_writeback::ScriptWritebackAdapter;
 pub use storyboard_service::{
     AddShotInput, CreateStoryboardInput, LinkAssetInput, NewStoryboardVersionInput,
     ReorderShotsInput, ShotAssetInput, ShotDraft, StoryboardService, UpdateShotInput,

@@ -14,7 +14,8 @@ use shared::pagination::{PageResult, ValidatedPage};
 
 use crate::status::{
     AiTaskRunStatus, AiTaskStatus, ApprovalStatus, ArtifactReviewStatus, BackgroundJobStatus,
-    IdempotencyStatus, OutboxEventStatus, WorkflowDefinitionStatus, WorkflowRunStatus,
+    IdempotencyStatus, OutboxEventStatus, TaskApprovalStatus, WorkflowDefinitionStatus,
+    WorkflowRunStatus,
 };
 
 /// 新建 AI 任务命令。
@@ -126,6 +127,29 @@ pub struct AiTaskArtifactRecord {
     pub target_object_type: Option<String>,
     pub target_object_id: Option<String>,
     pub review_status: ArtifactReviewStatus,
+    pub created_at: String,
+}
+
+/// 新建产出物审核结论命令（docs/12 §5；docs/04 V1.2.5 `ai_task_approvals`）。
+#[derive(Debug, Clone)]
+pub struct NewTaskApproval {
+    pub id: String,
+    pub ai_task_run_id: String,
+    pub reviewer_id: Option<String>,
+    pub approval_status: TaskApprovalStatus,
+    pub review_comment: Option<String>,
+    pub reviewed_at: String,
+}
+
+/// 产出物审核结论持久化记录。
+#[derive(Debug, Clone, Serialize)]
+pub struct TaskApprovalRecord {
+    pub id: String,
+    pub ai_task_run_id: String,
+    pub reviewer_id: Option<String>,
+    pub approval_status: TaskApprovalStatus,
+    pub review_comment: Option<String>,
+    pub reviewed_at: Option<String>,
     pub created_at: String,
 }
 
@@ -241,6 +265,31 @@ pub trait AiTaskRepository {
         &self,
         ai_task_run_id: &str,
     ) -> impl Future<Output = Result<Vec<AiTaskArtifactRecord>, AppError>> + Send;
+
+    /// 按 ID 查询产出物；不存在返回 `Ok(None)`。
+    fn find_artifact(
+        &self,
+        artifact_id: &str,
+    ) -> impl Future<Output = Result<Option<AiTaskArtifactRecord>, AppError>> + Send;
+
+    /// 写入一条产出物审核结论并返回落库记录。
+    fn create_task_approval(
+        &self,
+        new: NewTaskApproval,
+    ) -> impl Future<Output = Result<TaskApprovalRecord, AppError>> + Send;
+
+    /// 按执行记录查询最新一条审核结论；不存在返回 `Ok(None)`。
+    fn latest_task_approval(
+        &self,
+        ai_task_run_id: &str,
+    ) -> impl Future<Output = Result<Option<TaskApprovalRecord>, AppError>> + Send;
+
+    /// 更新产出物审核状态；返回受影响行数（0 表示产出物不存在）。
+    fn update_artifact_review(
+        &self,
+        artifact_id: &str,
+        status: ArtifactReviewStatus,
+    ) -> impl Future<Output = Result<u32, AppError>> + Send;
 }
 
 /// 新建执行前审批命令。

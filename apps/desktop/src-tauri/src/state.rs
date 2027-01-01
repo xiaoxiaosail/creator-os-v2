@@ -7,7 +7,10 @@
 
 use std::sync::Arc;
 
-use application::{AiTaskService, ApprovalService, AssetService, ImportService};
+use application::{
+    AiReviewService, AiTaskService, ApprovalService, AssetService, ImportService,
+    ScriptWritebackAdapter,
+};
 use application::{
     BackupRestoreService, ClaimEvidenceLinkService, CreatorAccountService, InspirationService,
     PlatformService, ProductionService, ProjectService, ResearchClaimService,
@@ -536,16 +539,39 @@ pub(crate) fn resolve_asset_handles<'a>(
 /// AI 任务域已装配的服务句柄（任务仓储 + Outbox + 上下文构建适配器）。
 pub struct AiTaskHandles {
     pub task: AiTaskService<SqliteAiTaskRepository, SqliteOutboxRepository, ContextBuilder>,
+    pub review: AiReviewService<
+        SqliteAiTaskRepository,
+        SqliteOutboxRepository,
+        SqliteAuditRepository,
+        ScriptWritebackAdapter<
+            SqliteScriptRepository,
+            SqliteProjectRepository,
+            SqliteAuditRepository,
+        >,
+    >,
 }
 
 impl AiTaskHandles {
     /// 由连接池组装 AI 任务服务句柄（组合根唯一装配点；`lib.rs` setup 与可达性测试共用此构造）。
     pub fn assemble(pool: Arc<SqlitePool>) -> Self {
         let task_repo = SqliteAiTaskRepository::new(pool.as_ref().clone());
+        let task_repo_review = SqliteAiTaskRepository::new(pool.as_ref().clone());
         let outbox_repo = SqliteOutboxRepository::new(pool.as_ref().clone());
+        let outbox_repo_review = SqliteOutboxRepository::new(pool.as_ref().clone());
+        let audit_repo = SqliteAuditRepository::new(pool.as_ref().clone());
+        let audit_repo_script = SqliteAuditRepository::new(pool.as_ref().clone());
+        let script_repo = SqliteScriptRepository::new(pool.as_ref().clone());
+        let project_repo = SqliteProjectRepository::new(pool.as_ref().clone());
         let context = ContextBuilder::new();
+
+        let script_service = ScriptService::new(script_repo, project_repo, audit_repo_script);
+        let writeback = ScriptWritebackAdapter::new(script_service);
+        let review =
+            AiReviewService::new(task_repo_review, outbox_repo_review, audit_repo, writeback);
+
         Self {
             task: AiTaskService::new(task_repo, outbox_repo, context),
+            review,
         }
     }
 }

@@ -822,6 +822,7 @@ mod tests {
         tasks: Mutex<HashMap<String, AiTaskRecord>>,
         runs: Mutex<Vec<AiTaskRunRecord>>,
         artifacts: Mutex<Vec<AiTaskArtifactRecord>>,
+        approvals: Mutex<Vec<domain::repository::TaskApprovalRecord>>,
     }
 
     impl AiTaskRepository for FakeTaskRepo {
@@ -1027,6 +1028,61 @@ mod tests {
                 .filter(|a| a.ai_task_run_id == ai_task_run_id)
                 .cloned()
                 .collect())
+        }
+        async fn find_artifact(
+            &self,
+            artifact_id: &str,
+        ) -> Result<Option<AiTaskArtifactRecord>, AppError> {
+            Ok(self
+                .artifacts
+                .lock()
+                .expect("lock")
+                .iter()
+                .find(|a| a.id == artifact_id)
+                .cloned())
+        }
+        async fn create_task_approval(
+            &self,
+            new: domain::repository::NewTaskApproval,
+        ) -> Result<domain::repository::TaskApprovalRecord, AppError> {
+            let record = domain::repository::TaskApprovalRecord {
+                id: new.id,
+                ai_task_run_id: new.ai_task_run_id,
+                reviewer_id: new.reviewer_id,
+                approval_status: new.approval_status,
+                review_comment: new.review_comment,
+                reviewed_at: Some(new.reviewed_at),
+                created_at: "2027-01-01T00:00:00Z".to_owned(),
+            };
+            self.approvals.lock().expect("lock").push(record.clone());
+            Ok(record)
+        }
+        async fn latest_task_approval(
+            &self,
+            ai_task_run_id: &str,
+        ) -> Result<Option<domain::repository::TaskApprovalRecord>, AppError> {
+            Ok(self
+                .approvals
+                .lock()
+                .expect("lock")
+                .iter()
+                .rfind(|a| a.ai_task_run_id == ai_task_run_id)
+                .cloned())
+        }
+        async fn update_artifact_review(
+            &self,
+            artifact_id: &str,
+            status: domain::status::ArtifactReviewStatus,
+        ) -> Result<u32, AppError> {
+            let mut artifacts = self.artifacts.lock().expect("lock");
+            let mut count = 0u32;
+            for artifact in artifacts.iter_mut() {
+                if artifact.id == artifact_id {
+                    artifact.review_status = status;
+                    count += 1;
+                }
+            }
+            Ok(count)
         }
     }
 }

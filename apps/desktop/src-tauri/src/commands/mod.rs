@@ -45,6 +45,8 @@ pub fn register(builder: Builder<Wry>) -> Builder<Wry> {
         ai_task::ai_task_submit,
         ai_task::ai_task_list,
         ai_task::ai_task_get,
+        ai_task::ai_task_approval_decide,
+        ai_task::ai_task_review_writeback,
         approval::ai_approval_list,
         approval::ai_approval_get,
         approval::ai_approval_decide,

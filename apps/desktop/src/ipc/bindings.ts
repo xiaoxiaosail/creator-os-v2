@@ -70,6 +70,10 @@ export const commands = {
 	aiTaskList: (query: ListAiTasksQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PageResult<AiTaskDto_Serialize>>("ai_task_list", { query }, options),
 	/** 按 ID 读取 AI 任务。 */
 	aiTaskGet: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<AiTaskDto_Serialize>("ai_task_get", { id }, options),
+	/** 记录一次人工审核结论（接受 / 部分接受 / 拒绝）。 */
+	aiTaskApprovalDecide: (payload: ReviewDecisionPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ReviewDecisionDto_Serialize>("ai_task_approval_decide", { payload }, options),
+	/** 经 W2 公开服务把已通过验收的产出物写回业务表，生成不可变新版本。 */
+	aiTaskReviewWriteback: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<WritebackOutcomeDto>("ai_task_review_writeback", { id }, options),
 	/** 列出审批记录；读取前服务层会做一次到期销毁兜底检查（docs/09 §3.4）。 */
 	aiApprovalList: (query: ListApprovalsQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ApprovalDto_Serialize[]>("ai_approval_list", { query }, options),
 	/** 按 id 读取审批详情。 */
@@ -2432,6 +2436,54 @@ export type RestoreScriptVersionPayload_Serialize = {
 	created_by: string | null,
 };
 
+/**  审核结论结果 DTO。 */
+export type ReviewDecisionDto = ReviewDecisionDto_Serialize | ReviewDecisionDto_Deserialize;
+
+/**  审核结论结果 DTO。 */
+export type ReviewDecisionDto_Deserialize = {
+	task: AiTaskDto_Deserialize,
+	approval_id: string,
+	approval_status: string,
+	review_comment?: string | null,
+	artifact_id: string,
+	artifact_review_status: string,
+};
+
+/**  审核结论结果 DTO。 */
+export type ReviewDecisionDto_Serialize = {
+	task: AiTaskDto_Serialize,
+	approval_id: string,
+	approval_status: string,
+	review_comment: string | null,
+	artifact_id: string,
+	artifact_review_status: string,
+};
+
+/**  审核结论入参（接受 / 部分接受 / 拒绝）。 */
+export type ReviewDecisionPayload = ReviewDecisionPayload_Serialize | ReviewDecisionPayload_Deserialize;
+
+/**  审核结论入参（接受 / 部分接受 / 拒绝）。 */
+export type ReviewDecisionPayload_Deserialize = {
+	task_id: string,
+	run_id?: string | null,
+	artifact_id?: string | null,
+	action: string,
+	reviewer_id?: string | null,
+	comment?: string | null,
+	accepted_items?: string[],
+};
+
+/**  审核结论入参（接受 / 部分接受 / 拒绝）。 */
+export type ReviewDecisionPayload_Serialize = {
+	task_id: string,
+	run_id: string | null,
+	artifact_id: string | null,
+	action: string,
+	reviewer_id: string | null,
+	comment: string | null,
+	accepted_items: string[],
+};
+
 /**  报告审核入参。 */
 export type ReviewResearchReportPayload = {
 	id: string,
@@ -3152,6 +3204,14 @@ export type UpdateTopicPayload_Serialize = {
 	content_type: string | null,
 	marketing_goal: string | null,
 	priority: string | null,
+};
+
+/**  写回结果 DTO（生成的不可变新版本定位）。 */
+export type WritebackOutcomeDto = {
+	target_object_type: string,
+	target_object_id: string,
+	new_version_id: string,
+	new_version_number: number,
 };
 
 /* Tauri Specta runtime */

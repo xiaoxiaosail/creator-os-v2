@@ -4,7 +4,7 @@
 //! 状态机与可见性裁剪由服务层返回。领取（claim）与结果回传（submit_result）属于
 //! MCP 客户端通道，由后续 MCP 执行器接入本服务，本卡不暴露对应命令。
 
-use application::CreateAiTaskInput;
+use application::{CreateAiTaskInput, ReviewDecisionInput};
 use domain::ai_task::ContextResourceInput;
 use domain::repository::AiTaskRecord;
 use domain::status::AiTaskStatus;
@@ -230,4 +230,94 @@ pub async fn ai_task_get(
     let handles = resolve_ai_task_handles(&state, &trace)?;
     let task = handles.task.get(&id, &trace).await?;
     Ok(task_dto(task))
+}
+
+// ---------------------------------------------------------------------------
+// 产出物审核与写回（W3-03）
+// ---------------------------------------------------------------------------
+
+/// 审核结论入参（接受 / 部分接受 / 拒绝）。
+#[derive(Debug, Deserialize, Type)]
+pub struct ReviewDecisionPayload {
+    pub task_id: String,
+    pub run_id: Option<String>,
+    pub artifact_id: Option<String>,
+    pub action: String,
+    pub reviewer_id: Option<String>,
+    pub comment: Option<String>,
+    #[serde(default)]
+    pub accepted_items: Vec<String>,
+}
+
+/// 审核结论结果 DTO。
+#[derive(Debug, Clone, serde::Serialize, Type)]
+pub struct ReviewDecisionDto {
+    pub task: AiTaskDto,
+    pub approval_id: String,
+    pub approval_status: String,
+    pub review_comment: Option<String>,
+    pub artifact_id: String,
+    pub artifact_review_status: String,
+}
+
+/// 写回结果 DTO（生成的不可变新版本定位）。
+#[derive(Debug, Clone, serde::Serialize, Type)]
+pub struct WritebackOutcomeDto {
+    pub target_object_type: String,
+    pub target_object_id: String,
+    pub new_version_id: String,
+    pub new_version_number: i32,
+}
+
+/// 记录一次人工审核结论（接受 / 部分接受 / 拒绝）。
+#[tauri::command]
+pub async fn ai_task_approval_decide(
+    state: tauri::State<'_, crate::state::AppState>,
+    payload: ReviewDecisionPayload,
+) -> Result<ReviewDecisionDto, AppError> {
+    let trace = TraceId::generate();
+    let handles = resolve_ai_task_handles(&state, &trace)?;
+
+    let outcome = handles
+        .review
+        .decide(
+            ReviewDecisionInput {
+                task_id: payload.task_id,
+                run_id: payload.run_id,
+                artifact_id: payload.artifact_id,
+                action: payload.action,
+                reviewer_id: payload.reviewer_id,
+                comment: payload.comment,
+                accepted_items: payload.accepted_items,
+            },
+            &trace,
+        )
+        .await?;
+
+    Ok(ReviewDecisionDto {
+        task: task_dto(outcome.task),
+        approval_id: outcome.approval.id,
+        approval_status: outcome.approval.approval_status.as_str().to_owned(),
+        review_comment: outcome.approval.review_comment,
+        artifact_id: outcome.artifact.id,
+        artifact_review_status: outcome.artifact.review_status.as_str().to_owned(),
+    })
+}
+
+/// 经 W2 公开服务把已通过验收的产出物写回业务表，生成不可变新版本。
+#[tauri::command]
+pub async fn ai_task_review_writeback(
+    state: tauri::State<'_, crate::state::AppState>,
+    id: String,
+) -> Result<WritebackOutcomeDto, AppError> {
+    let trace = TraceId::generate();
+    let handles = resolve_ai_task_handles(&state, &trace)?;
+    let outcome = handles.review.writeback(&id, &trace).await?;
+
+    Ok(WritebackOutcomeDto {
+        target_object_type: outcome.target_object_type,
+        target_object_id: outcome.target_object_id,
+        new_version_id: outcome.new_version_id,
+        new_version_number: i32::try_from(outcome.new_version_number).unwrap_or(i32::MAX),
+    })
 }
