@@ -6,8 +6,9 @@
 
 use domain::asset::{
     is_safe_relative_path, Asset, AssetAuditPort, AssetListQuery, AssetLocation, AssetMediaType,
-    AssetRepository, AssetStorageStatus, AssetTagRepository, LocationAvailability,
+    AssetReferences, AssetRepository, AssetStorageStatus, AssetTagRepository, LocationAvailability,
     StorageProbePort, StorageRoot, StorageRootRepository, StorageRootStatus, StorageType, Tag,
+    TagStatus,
 };
 use serde_json::json;
 use shared::audit::{ActorType, AuditEntry, OperationStatus};
@@ -438,6 +439,258 @@ where
 
     pub async fn project_asset_exists(&self, asset_id: &str) -> Result<bool, AppError> {
         self.assets.project_asset_exists(asset_id).await
+    }
+
+    // -----------------------------------------------------------------------
+    // 标签字典（增删改查；归档为软删除）
+    // -----------------------------------------------------------------------
+
+    /// 列出全部标签字典（active / archived）。
+    pub async fn list_tags(&self) -> Result<Vec<Tag>, AppError> {
+        self.tags.list_tags().await
+    }
+
+    /// 新建标签；`tag_code` 缺省时取 `tag_name`；编码重复返回 CONFLICT。
+    #[allow(clippy::too_many_arguments)]
+    pub async fn create_tag(
+        &self,
+        tag_name: String,
+        tag_code: Option<String>,
+        tag_category: Option<String>,
+        description: Option<String>,
+        trace: &TraceId,
+    ) -> Result<Tag, AppError> {
+        let name = tag_name.trim().to_owned();
+        if name.is_empty() || name.len() > NAME_MAX {
+            return Err(AppError::from_code(
+                ErrorCode::VALIDATION_FAILED,
+                trace.clone(),
+            ));
+        }
+        let code = tag_code
+            .map(|c| c.trim().to_owned())
+            .filter(|c| !c.is_empty())
+            .unwrap_or_else(|| name.clone());
+        if code.len() > NAME_MAX {
+            return Err(AppError::from_code(
+                ErrorCode::VALIDATION_FAILED,
+                trace.clone(),
+            ));
+        }
+        if self.tags.find_tag_by_code(&code).await?.is_some() {
+            return Err(AppError::new(
+                ErrorCode::CONFLICT,
+                "标签编码已存在",
+                Some(json!({ "tag_code": code })),
+                trace.clone(),
+            ));
+        }
+        let now = current_timestamp_iso();
+        let tag = Tag {
+            id: new_uuid(),
+            tag_code: code,
+            tag_name: name,
+            tag_category: tag_category.and_then(trimmed_nonempty),
+            description: description.and_then(trimmed_nonempty),
+            status: TagStatus::Active,
+            created_at: now.clone(),
+            updated_at: now,
+        };
+        self.tags.create_tag(&tag).await?;
+        self.audit(
+            "tag.create",
+            "tag",
+            &tag.id,
+            json!({ "tag_code": tag.tag_code, "tag_name": tag.tag_name }),
+            trace,
+        )
+        .await?;
+        Ok(tag)
+    }
+
+    /// 更新标签名称 / 分类 / 描述；空分类与空描述落库为空。
+    pub async fn update_tag(
+        &self,
+        id: &str,
+        tag_name: Option<String>,
+        tag_category: Option<String>,
+        description: Option<String>,
+        trace: &TraceId,
+    ) -> Result<Tag, AppError> {
+        let mut tag = self
+            .tags
+            .find_tag_by_id(id)
+            .await?
+            .ok_or_else(|| AppError::from_code(ErrorCode::NOT_FOUND, trace.clone()))?;
+        if let Some(name) = tag_name {
+            let name = name.trim().to_owned();
+            if name.is_empty() || name.len() > NAME_MAX {
+                return Err(AppError::from_code(
+                    ErrorCode::VALIDATION_FAILED,
+                    trace.clone(),
+                ));
+            }
+            tag.tag_name = name;
+        }
+        tag.tag_category = tag_category.and_then(trimmed_nonempty);
+        tag.description = description.and_then(trimmed_nonempty);
+        tag.updated_at = current_timestamp_iso();
+        self.tags.update_tag(&tag).await?;
+        self.audit(
+            "tag.update",
+            "tag",
+            &tag.id,
+            json!({ "tag_name": tag.tag_name, "tag_category": tag.tag_category }),
+            trace,
+        )
+        .await?;
+        Ok(tag)
+    }
+
+    /// 软归档标签；已归档直接返回。
+    pub async fn archive_tag(&self, id: &str, trace: &TraceId) -> Result<Tag, AppError> {
+        let existing = self
+            .tags
+            .find_tag_by_id(id)
+            .await?
+            .ok_or_else(|| AppError::from_code(ErrorCode::NOT_FOUND, trace.clone()))?;
+        if existing.status == TagStatus::Archived {
+            return Ok(existing);
+        }
+        let archived = self.tags.archive_tag(id, &current_timestamp_iso()).await?;
+        self.audit(
+            "tag.archive",
+            "tag",
+            id,
+            json!({ "tag_code": archived.tag_code }),
+            trace,
+        )
+        .await?;
+        Ok(archived)
+    }
+
+    // -----------------------------------------------------------------------
+    // 位置重定位 / 引用检查 / 删除
+    // -----------------------------------------------------------------------
+
+    /// 重新定位物理位置：更新存储根 / 相对路径；新位置在事务外探测可用性并联动素材状态。
+    #[allow(clippy::too_many_arguments)]
+    pub async fn relocate_location(
+        &self,
+        location_id: &str,
+        storage_root_id: Option<String>,
+        relative_path: String,
+        trace: &TraceId,
+    ) -> Result<AssetLocation, AppError> {
+        let location = self
+            .assets
+            .find_location_by_id(location_id)
+            .await?
+            .ok_or_else(|| AppError::from_code(ErrorCode::NOT_FOUND, trace.clone()))?;
+        let root_id = storage_root_id
+            .map(|v| v.trim().to_owned())
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| location.storage_root_id.clone());
+        let root = self
+            .roots
+            .find_by_id(&root_id)
+            .await?
+            .ok_or_else(|| AppError::from_code(ErrorCode::NOT_FOUND, trace.clone()))?;
+        let relative_path = relative_path.trim().to_owned();
+        if relative_path.is_empty()
+            || relative_path.len() > PATH_MAX
+            || !is_safe_relative_path(&relative_path)
+        {
+            return Err(AppError::from_code(
+                ErrorCode::VALIDATION_FAILED,
+                trace.clone(),
+            ));
+        }
+        // 事务外探测新位置；探测失败按不可用处理（docs/06 §5.3、§7.3）。
+        let availability = match self.probe.probe_location(&root, &relative_path).await {
+            Ok(result) if result.exists => LocationAvailability::Available,
+            _ => LocationAvailability::Unavailable,
+        };
+        let now = current_timestamp_iso();
+        let updated = self
+            .assets
+            .relocate_location(&location.id, &root_id, &relative_path, availability, &now)
+            .await?;
+        let all = self.assets.list_locations(&location.asset_id).await?;
+        let derived = AssetStorageStatus::derive(
+            &all.iter()
+                .map(|l| l.availability_status)
+                .collect::<Vec<_>>(),
+        );
+        self.assets
+            .update_storage_status(&location.asset_id, derived)
+            .await?;
+        self.audit(
+            "asset.relocate",
+            "asset_location",
+            &updated.id,
+            json!({
+                "storage_root_id": root_id,
+                "availability_status": availability.as_str(),
+                "asset_storage_status": derived.as_str(),
+            }),
+            trace,
+        )
+        .await?;
+        Ok(updated)
+    }
+
+    /// 素材引用计数（删除前引用检查）。
+    pub async fn asset_references(
+        &self,
+        asset_id: &str,
+        trace: &TraceId,
+    ) -> Result<AssetReferences, AppError> {
+        self.assets
+            .find_by_id(asset_id)
+            .await?
+            .ok_or_else(|| AppError::from_code(ErrorCode::NOT_FOUND, trace.clone()))?;
+        self.assets.reference_summary(asset_id).await
+    }
+
+    /// 永久删除素材记录：存在项目 / 镜头引用时拒绝；被引用素材不能静默删除。
+    /// 物理文件清理与数据库记录删除分别管理，本命令只移除数据库侧记录（docs/02 §16.3、
+    /// docs/06 §7.3）。
+    pub async fn delete_asset(&self, asset_id: &str, trace: &TraceId) -> Result<(), AppError> {
+        let asset = self
+            .assets
+            .find_by_id(asset_id)
+            .await?
+            .ok_or_else(|| AppError::from_code(ErrorCode::NOT_FOUND, trace.clone()))?;
+        let references = self.assets.reference_summary(asset_id).await?;
+        if references.has_reference() {
+            return Err(AppError::new(
+                ErrorCode::CONFLICT,
+                "素材已被其他内容引用，不能删除",
+                Some(json!({ "references": references })),
+                trace.clone(),
+            ));
+        }
+        self.assets.delete_asset(asset_id).await?;
+        self.audit(
+            "asset.delete",
+            "asset",
+            asset_id,
+            json!({ "file_name": asset.file_name }),
+            trace,
+        )
+        .await?;
+        Ok(())
+    }
+}
+
+/// 去空白后非空才保留，否则落库为空（适配 `Option::and_then`）。
+fn trimmed_nonempty(value: String) -> Option<String> {
+    let v = value.trim().to_owned();
+    if v.is_empty() {
+        None
+    } else {
+        Some(v)
     }
 }
 

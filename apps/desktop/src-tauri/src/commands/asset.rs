@@ -158,6 +158,22 @@ impl From<domain::asset::AssetLocation> for AssetLocationDto {
     }
 }
 
+/// 素材引用计数 DTO（删除前引用检查；docs/02 §16.3、docs/06 §7.3）。
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct AssetReferencesDto {
+    pub project_count: i32,
+    pub shot_count: i32,
+}
+
+impl From<domain::asset::AssetReferences> for AssetReferencesDto {
+    fn from(value: domain::asset::AssetReferences) -> Self {
+        Self {
+            project_count: i32_bound(value.project_count),
+            shot_count: i32_bound(value.shot_count),
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // 入参
 // ---------------------------------------------------------------------------
@@ -223,6 +239,29 @@ pub struct ListAssetsQuery {
 pub struct UpdateAssetTagsPayload {
     pub asset_id: String,
     pub tag_ids: Vec<String>,
+}
+
+#[derive(Debug, Deserialize, Type)]
+pub struct CreateTagPayload {
+    pub tag_name: String,
+    pub tag_code: Option<String>,
+    pub tag_category: Option<String>,
+    pub description: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Type)]
+pub struct UpdateTagPayload {
+    pub id: String,
+    pub tag_name: Option<String>,
+    pub tag_category: Option<String>,
+    pub description: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Type)]
+pub struct RelocateLocationPayload {
+    pub asset_location_id: String,
+    pub storage_root_id: Option<String>,
+    pub relative_path: String,
 }
 
 fn handles<'a>(
@@ -438,6 +477,125 @@ pub async fn asset_verify(
     let location = handles
         .asset
         .verify_asset_location(&payload.asset_location_id, &trace)
+        .await?;
+    Ok(AssetLocationDto::from(location))
+}
+
+// ---------------------------------------------------------------------------
+// 标签字典 / 引用检查 / 重定位 / 删除（W2-06）
+// ---------------------------------------------------------------------------
+
+/// 标签字典列表（`tag_list`）。
+#[tauri::command]
+pub async fn tag_list(
+    state: tauri::State<'_, crate::state::AppState>,
+) -> Result<Vec<TagDto>, AppError> {
+    let trace = TraceId::generate();
+    let handles = handles(&state, &trace)?;
+    let tags = handles.asset.list_tags().await?;
+    Ok(tags.into_iter().map(TagDto::from).collect())
+}
+
+/// 新建标签（`tag_create`）。
+#[tauri::command]
+pub async fn tag_create(
+    state: tauri::State<'_, crate::state::AppState>,
+    payload: CreateTagPayload,
+) -> Result<TagDto, AppError> {
+    let trace = TraceId::generate();
+    let handles = handles(&state, &trace)?;
+    let tag = handles
+        .asset
+        .create_tag(
+            payload.tag_name,
+            payload.tag_code,
+            payload.tag_category,
+            payload.description,
+            &trace,
+        )
+        .await?;
+    Ok(TagDto::from(tag))
+}
+
+/// 更新标签（`tag_update`）。
+#[tauri::command]
+pub async fn tag_update(
+    state: tauri::State<'_, crate::state::AppState>,
+    payload: UpdateTagPayload,
+) -> Result<TagDto, AppError> {
+    let trace = TraceId::generate();
+    let handles = handles(&state, &trace)?;
+    let tag = handles
+        .asset
+        .update_tag(
+            &payload.id,
+            payload.tag_name,
+            payload.tag_category,
+            payload.description,
+            &trace,
+        )
+        .await?;
+    Ok(TagDto::from(tag))
+}
+
+/// 归档标签（`tag_archive`；软删除）。
+#[tauri::command]
+pub async fn tag_archive(
+    state: tauri::State<'_, crate::state::AppState>,
+    payload: IdPayload,
+) -> Result<TagDto, AppError> {
+    let trace = TraceId::generate();
+    let handles = handles(&state, &trace)?;
+    let tag = handles.asset.archive_tag(&payload.id, &trace).await?;
+    Ok(TagDto::from(tag))
+}
+
+/// 素材引用计数（`asset_references`；删除前引用检查）。
+#[tauri::command]
+pub async fn asset_references(
+    state: tauri::State<'_, crate::state::AppState>,
+    payload: AssetIdPayload,
+) -> Result<AssetReferencesDto, AppError> {
+    let trace = TraceId::generate();
+    let handles = handles(&state, &trace)?;
+    let references = handles
+        .asset
+        .asset_references(&payload.asset_id, &trace)
+        .await?;
+    Ok(AssetReferencesDto::from(references))
+}
+
+/// 永久删除素材（`asset_delete`；存在项目 / 镜头引用时拒绝）。
+#[tauri::command]
+pub async fn asset_delete(
+    state: tauri::State<'_, crate::state::AppState>,
+    payload: AssetIdPayload,
+) -> Result<(), AppError> {
+    let trace = TraceId::generate();
+    let handles = handles(&state, &trace)?;
+    handles
+        .asset
+        .delete_asset(&payload.asset_id, &trace)
+        .await?;
+    Ok(())
+}
+
+/// 重新定位物理位置（`asset_relocate`）。
+#[tauri::command]
+pub async fn asset_relocate(
+    state: tauri::State<'_, crate::state::AppState>,
+    payload: RelocateLocationPayload,
+) -> Result<AssetLocationDto, AppError> {
+    let trace = TraceId::generate();
+    let handles = handles(&state, &trace)?;
+    let location = handles
+        .asset
+        .relocate_location(
+            &payload.asset_location_id,
+            payload.storage_root_id,
+            payload.relative_path,
+            &trace,
+        )
         .await?;
     Ok(AssetLocationDto::from(location))
 }

@@ -294,6 +294,24 @@ pub struct AssetHash {
     pub created_at: String,
 }
 
+/// 素材被引用计数（删除前引用检查；docs/02 ASSET-002、docs/06 §7.3、§16.3）。
+///
+/// P0 口径：统计本内容域已落地的关联表——项目关联 `project_assets`、镜头关联
+/// `shot_assets`。研究资料 `document_asset_id` 为研究域软引用（无外键约束），
+/// 不在本卡跨模块查表；其他域引用随对应卡落地后接入。
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct AssetReferences {
+    pub project_count: i64,
+    pub shot_count: i64,
+}
+
+impl AssetReferences {
+    /// 是否存在任一有效引用。
+    pub fn has_reference(&self) -> bool {
+        self.project_count > 0 || self.shot_count > 0
+    }
+}
+
 /// 全局标签（docs/04 V1.2.9）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Tag {
@@ -431,6 +449,25 @@ pub trait AssetRepository {
         &self,
         asset_id: &str,
     ) -> impl std::future::Future<Output = Result<bool, AppError>> + Send;
+    /// 重新定位物理位置：更新存储根与相对路径，并写入本次探测可用性。
+    fn relocate_location(
+        &self,
+        id: &str,
+        storage_root_id: &str,
+        relative_path: &str,
+        availability: LocationAvailability,
+        checked_at: &str,
+    ) -> impl std::future::Future<Output = Result<AssetLocation, AppError>> + Send;
+    /// 统计素材在本内容域各关联表中的引用数量。
+    fn reference_summary(
+        &self,
+        asset_id: &str,
+    ) -> impl std::future::Future<Output = Result<AssetReferences, AppError>> + Send;
+    /// 删除素材记录及其自有关联（位置 / 标签 / 元数据 / 哈希）；调用方须先完成引用检查。
+    fn delete_asset(
+        &self,
+        asset_id: &str,
+    ) -> impl std::future::Future<Output = Result<(), AppError>> + Send;
 }
 
 /// 标签字典与素材标签关联仓储端口。
@@ -449,6 +486,29 @@ pub trait AssetTagRepository {
         tag_ids: &[String],
         created_at: &str,
     ) -> impl std::future::Future<Output = Result<(), AppError>> + Send;
+    /// 列出全部标签字典（active / archived）。
+    fn list_tags(&self) -> impl std::future::Future<Output = Result<Vec<Tag>, AppError>> + Send;
+    fn find_tag_by_id(
+        &self,
+        id: &str,
+    ) -> impl std::future::Future<Output = Result<Option<Tag>, AppError>> + Send;
+    fn find_tag_by_code(
+        &self,
+        code: &str,
+    ) -> impl std::future::Future<Output = Result<Option<Tag>, AppError>> + Send;
+    fn create_tag(
+        &self,
+        tag: &Tag,
+    ) -> impl std::future::Future<Output = Result<(), AppError>> + Send;
+    fn update_tag(
+        &self,
+        tag: &Tag,
+    ) -> impl std::future::Future<Output = Result<(), AppError>> + Send;
+    fn archive_tag(
+        &self,
+        id: &str,
+        archived_at: &str,
+    ) -> impl std::future::Future<Output = Result<Tag, AppError>> + Send;
 }
 
 /// 素材域审计写入端口。

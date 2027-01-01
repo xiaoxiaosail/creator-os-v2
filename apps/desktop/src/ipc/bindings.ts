@@ -198,6 +198,20 @@ export const commands = {
 	assetLocationList: (payload: AssetIdPayload, options?: InvokeOptions) => __TAURI_INVOKE<AssetLocationDto_Serialize[]>("asset_location_list", { payload }, options),
 	/** 校验物理位置与哈希并联动资产状态（`asset_verify`）。 */
 	assetVerify: (payload: AssetLocationIdPayload, options?: InvokeOptions) => __TAURI_INVOKE<AssetLocationDto_Serialize>("asset_verify", { payload }, options),
+	/** 标签字典列表（`tag_list`）。 */
+	tagList: (options?: InvokeOptions) => __TAURI_INVOKE<TagDto_Serialize[]>("tag_list", undefined, options),
+	/** 新建标签（`tag_create`）。 */
+	tagCreate: (payload: CreateTagPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TagDto_Serialize>("tag_create", { payload }, options),
+	/** 更新标签（`tag_update`）。 */
+	tagUpdate: (payload: UpdateTagPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TagDto_Serialize>("tag_update", { payload }, options),
+	/** 归档标签（`tag_archive`；软删除）。 */
+	tagArchive: (payload: IdPayload, options?: InvokeOptions) => __TAURI_INVOKE<TagDto_Serialize>("tag_archive", { payload }, options),
+	/** 素材引用计数（`asset_references`；删除前引用检查）。 */
+	assetReferences: (payload: AssetIdPayload, options?: InvokeOptions) => __TAURI_INVOKE<AssetReferencesDto>("asset_references", { payload }, options),
+	/** 永久删除素材（`asset_delete`；存在项目 / 镜头引用时拒绝）。 */
+	assetDelete: (payload: AssetIdPayload, options?: InvokeOptions) => __TAURI_INVOKE<null>("asset_delete", { payload }, options),
+	/** 重新定位物理位置（`asset_relocate`）。 */
+	assetRelocate: (payload: RelocateLocationPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<AssetLocationDto_Serialize>("asset_relocate", { payload }, options),
 	/** 启动文件导入（`asset_import_start`）：预检 → 复制 → 校验 → 完成；P0 同步执行并返回最终任务记录。 */
 	assetImportStart: (payload: StartImportPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ImportJobDto_Serialize>("asset_import_start", { payload }, options),
 	/** 导入任务分页列表（`asset_import_list`）。 */
@@ -502,6 +516,12 @@ export type AssetLocationDto_Serialize = {
 
 export type AssetLocationIdPayload = {
 	asset_location_id: string,
+};
+
+/**  素材引用计数 DTO（删除前引用检查；docs/02 §16.3、docs/06 §7.3）。 */
+export type AssetReferencesDto = {
+	project_count: number,
+	shot_count: number,
 };
 
 /**  素材 + 标签聚合返回。 */
@@ -1022,6 +1042,22 @@ export type CreateStoryboardPayload_Serialize = {
 	script_version_id: string,
 	created_by: string | null,
 	shots: ShotPayload_Serialize[] | null,
+};
+
+export type CreateTagPayload = CreateTagPayload_Serialize | CreateTagPayload_Deserialize;
+
+export type CreateTagPayload_Deserialize = {
+	tag_name: string,
+	tag_code?: string | null,
+	tag_category?: string | null,
+	description?: string | null,
+};
+
+export type CreateTagPayload_Serialize = {
+	tag_name: string,
+	tag_code: string | null,
+	tag_category: string | null,
+	description: string | null,
 };
 
 /**  创建项目任务入参。 */
@@ -1736,6 +1772,20 @@ export type ProjectTaskDto_Serialize = {
 	assigned_to: string | null,
 	created_at: string,
 	updated_at: string,
+};
+
+export type RelocateLocationPayload = RelocateLocationPayload_Serialize | RelocateLocationPayload_Deserialize;
+
+export type RelocateLocationPayload_Deserialize = {
+	asset_location_id: string,
+	storage_root_id?: string | null,
+	relative_path: string,
+};
+
+export type RelocateLocationPayload_Serialize = {
+	asset_location_id: string,
+	storage_root_id: string | null,
+	relative_path: string,
 };
 
 /**  镜头重排入参。 */
@@ -2584,6 +2634,22 @@ export type UpdateStorageRootPayload_Serialize = {
 	priority: number | null,
 	is_default: boolean | null,
 	capabilities_json: string | null,
+};
+
+export type UpdateTagPayload = UpdateTagPayload_Serialize | UpdateTagPayload_Deserialize;
+
+export type UpdateTagPayload_Deserialize = {
+	id: string,
+	tag_name?: string | null,
+	tag_category?: string | null,
+	description?: string | null,
+};
+
+export type UpdateTagPayload_Serialize = {
+	id: string,
+	tag_name: string | null,
+	tag_category: string | null,
+	description: string | null,
 };
 
 /**  编辑项目任务入参。 */
