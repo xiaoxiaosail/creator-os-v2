@@ -418,7 +418,10 @@ mod tests {
         let mut session = McpSession::default();
         // `params` is a string, not the initialize object: frame-local -32602.
         let bad_init = r#"{"jsonrpc":"2.0","id":8,"method":"initialize","params":"not-an-object"}"#;
-        let line = session.handle_frame(bad_init).expect("ok").expect("response");
+        let line = session
+            .handle_frame(bad_init)
+            .expect("ok")
+            .expect("response");
         let resp = parse_line(&line);
         let error = resp["error"].clone();
         assert_eq!(error["code"], Value::from(CODE_INVALID_PARAMS));
@@ -428,7 +431,10 @@ mod tests {
 
         // The session survived: a fresh handshake still completes, then tools/list works.
         let good_init = r#"{"jsonrpc":"2.0","id":9,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}"#;
-        let line = session.handle_frame(good_init).expect("ok").expect("response");
+        let line = session
+            .handle_frame(good_init)
+            .expect("ok")
+            .expect("response");
         let resp = parse_line(&line);
         assert!(resp["result"].get("protocolVersion").is_some());
 
@@ -445,8 +451,12 @@ mod tests {
         session.handle_frame(init).expect("ok");
 
         // `params` is an array, not the tools/call object: frame-local -32602.
-        let bad_call = r#"{"jsonrpc":"2.0","id":11,"method":"tools/call","params":["project_query",{}]}"#;
-        let line = session.handle_frame(bad_call).expect("ok").expect("response");
+        let bad_call =
+            r#"{"jsonrpc":"2.0","id":11,"method":"tools/call","params":["project_query",{}]}"#;
+        let line = session
+            .handle_frame(bad_call)
+            .expect("ok")
+            .expect("response");
         let resp = parse_line(&line);
         let error = resp["error"].clone();
         assert_eq!(error["code"], Value::from(CODE_INVALID_PARAMS));
@@ -455,7 +465,10 @@ mod tests {
 
         // The session survived: a subsequent normal call still reaches the registry.
         let good_call = r#"{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"project_query","arguments":{}}}"#;
-        let line = session.handle_frame(good_call).expect("ok").expect("response");
+        let line = session
+            .handle_frame(good_call)
+            .expect("ok")
+            .expect("response");
         let resp = parse_line(&line);
         assert_eq!(resp["result"]["isError"], Value::Bool(true));
         assert_eq!(

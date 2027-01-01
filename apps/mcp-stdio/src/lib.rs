@@ -155,11 +155,7 @@ mod tests {
     #[test]
     fn bad_param_frame_does_not_terminate_session() {
         let dir = std::env::temp_dir();
-        let path = write_descriptor(
-            &dir,
-            "mcp-bridge-badframe.json",
-            SUPPORTED_PROTOCOL_VERSION,
-        );
+        let path = write_descriptor(&dir, "mcp-bridge-badframe.json", SUPPORTED_PROTOCOL_VERSION);
         let input = concat!(
             r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":"not-an-object"}"#,
             "\n",
@@ -185,13 +181,19 @@ mod tests {
             .collect();
         // Five frames in, five responses out: the bad frames did not abort the loop.
         assert_eq!(responses.len(), 5);
-        assert_eq!(responses[0]["error"]["code"], serde_json::Value::from(-32602));
+        assert_eq!(
+            responses[0]["error"]["code"],
+            serde_json::Value::from(-32602)
+        );
         assert!(responses[1]["result"].get("protocolVersion").is_some());
         assert!(responses[2]["result"]["tools"]
             .as_array()
             .expect("tools")
             .is_empty());
-        assert_eq!(responses[3]["error"]["code"], serde_json::Value::from(-32602));
+        assert_eq!(
+            responses[3]["error"]["code"],
+            serde_json::Value::from(-32602)
+        );
         assert_eq!(
             responses[4]["result"]["structuredContent"]["error"]["code"],
             serde_json::Value::from("NOT_FOUND")
