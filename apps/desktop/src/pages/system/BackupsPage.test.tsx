@@ -94,7 +94,9 @@ describe("BackupsPage 备份与恢复（W4-08）", () => {
     fireEvent.click(screen.getByRole("button", { name: "确认恢复该备份" }));
 
     await waitFor(() => {
-      expect(invokeMock).toHaveBeenCalledWith("restore_execute", { backupId: "bk-1" });
+      const executeCalls = invokeMock.mock.calls.filter(([cmd]) => cmd === "restore_execute");
+      expect(executeCalls.length).toBeGreaterThan(0);
+      expect(executeCalls[0]?.[1]).toEqual({ backupId: "bk-1" });
     });
     expect(await screen.findByText("恢复完成，需要重启应用")).toBeTruthy();
   });
