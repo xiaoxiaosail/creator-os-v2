@@ -102,9 +102,8 @@ export function SettingsPage() {
     },
   );
 
-  const remainingEntries = entries.filter(
-    (entry) => !Object.values(PREFERENCE_KEYS).includes(entry.key),
-  );
+  const preferenceKeys = Object.values(PREFERENCE_KEYS) as string[];
+  const remainingEntries = entries.filter((entry) => !preferenceKeys.includes(entry.key));
 
   return (
     <div className="flex flex-col gap-4">
@@ -197,7 +196,7 @@ export function SettingsPage() {
                 <Select
                   aria-label="日志级别"
                   className="w-36"
-                  options={LOG_LEVEL_OPTIONS}
+                  options={[...LOG_LEVEL_OPTIONS]}
                   value={state.logLevel}
                   onChange={(value) => setState((prev) => ({ ...prev, logLevel: value ?? DEFAULTS.logLevel }))}
                 />

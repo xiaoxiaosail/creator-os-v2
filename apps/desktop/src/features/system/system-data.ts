@@ -8,7 +8,7 @@
  */
 
 import type { QueryKey } from "@tanstack/react-query";
-import { commands, type BackupCreateInput, type PageRequest } from "../../ipc/bindings";
+import { commands, type BackupCreateInput } from "../../ipc/bindings";
 import { queryListKey } from "../../shared/hooks";
 
 /** 列表分页大小（与表格分页对齐；大列表翻页加载，避免一次性拉取）。 */
@@ -25,6 +25,8 @@ export const SYSTEM_KEYS = {
   database: queryListKey("system", "database"),
   migrations: (page: number): QueryKey => queryListKey("system", "migrations", { page }),
   backups: (page: number): QueryKey => queryListKey("system", "backups", { page }),
+  /** 备份列表缓存前缀（失效用，覆盖全部分页）。 */
+  backupsList: ["system", "backups"],
   restorePreview: (id: string): QueryKey => ["system", "backups", "preview", id],
   storageRoots: queryListKey("system", "storage-roots"),
   bootstrap: queryListKey("system", "bootstrap"),
@@ -32,7 +34,7 @@ export const SYSTEM_KEYS = {
     queryListKey("system", "audit", { resourceType: "mcp_tool", page }),
 };
 
-const pageRequest = (page: number): PageRequest => ({ page, page_size: SYSTEM_PAGE_SIZE });
+const pageRequest = (page: number) => ({ page, page_size: SYSTEM_PAGE_SIZE });
 
 /** 读取全部非敏感系统设置（`settings_get`，不含凭据明文）。 */
 export function fetchSettings() {

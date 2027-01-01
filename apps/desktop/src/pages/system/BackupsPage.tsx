@@ -60,7 +60,7 @@ export function BackupsPage() {
     toast.error(describeError(error), { description: error.trace_id ?? undefined });
 
   const createMutation = useIpcMutation((input: BackupCreateInput) => createBackup(input), {
-    invalidate: { queryClient, prefixes: [SYSTEM_KEYS.backups] },
+    invalidate: { queryClient, prefixes: [SYSTEM_KEYS.backupsList] },
     onSuccess: () => {
       toast.success("备份任务已创建");
       closeCreate();
@@ -74,7 +74,7 @@ export function BackupsPage() {
   );
 
   const restoreMutation = useIpcMutation((id: string) => executeRestore(id), {
-    invalidate: { queryClient, prefixes: [SYSTEM_KEYS.backups] },
+    invalidate: { queryClient, prefixes: [SYSTEM_KEYS.backupsList] },
     onSuccess: (data) => {
       if (data.restart_required) setRestartRequired(true);
       toast.success("恢复完成");
@@ -253,7 +253,7 @@ export function BackupsPage() {
             </label>
             <Select
               aria-label="备份范围"
-              options={BACKUP_SCOPE_OPTIONS}
+              options={[...BACKUP_SCOPE_OPTIONS]}
               value={scope}
               onChange={(value) => setScope(value ?? BACKUP_SCOPE_OPTIONS[0].value)}
             />
