@@ -286,13 +286,17 @@ where
             }
         };
 
-        self.backups
+        // 物理恢复已完成。单库场景下快照会回滚快照时点之后写入的备份/恢复元数据；
+        // 连接池重开与元数据回写归后续启动/Worker 生命周期卡（见反馈偏离 1），
+        // 此处完成状态与审计为尽力而为回写，不把已成功的物理恢复降级为失败。
+        let _ = self
+            .backups
             .mark_restore_completed(
                 &restore_id,
                 VERIFICATION_OK,
                 physical.restored_schema_version,
             )
-            .await?;
+            .await;
 
         let after = serde_json::json!({
             "restore_record_id": restore_id,

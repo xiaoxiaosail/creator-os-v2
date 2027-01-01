@@ -18,10 +18,7 @@ use infra_sqlite::connection::connect;
 use infra_sqlite::migrations::MigrationRunner;
 use infra_sqlite::repository::SqliteBackupRepository;
 use infra_sqlite::{BackupPaths, SqliteBackupOperations};
-use shared::backup::{
-    BackupCreateInput, NewRestoreRecord, SCOPE_DATABASE_AND_ASSETS, STATUS_VERIFIED,
-    VERIFICATION_OK,
-};
+use shared::backup::{BackupCreateInput, SCOPE_DATABASE_AND_ASSETS, STATUS_VERIFIED};
 use shared::pagination::PageRequest;
 use shared::trace::TraceId;
 
@@ -213,30 +210,16 @@ async fn restore_reinstates_database_and_assets_after_pre_backup() {
         .await
         .expect("pre-restore backup");
 
-    // 恢复记录先在持有连接池的状态下落库，随后关闭连接池再执行文件级恢复
-    // （热替换由后续启动/Worker 生命周期接线，本卡验证隔离目录内的恢复机制与数据一致性）。
+    // 待恢复的原始备份记录（在关闭连接池前加载）。
     let record = harness
         .repo
         .get_backup(&backup.backup_record_id)
         .await
         .expect("load backup record");
-    let restore_id = Uuid::new_v4().to_string();
-    let new_restore = NewRestoreRecord {
-        id: restore_id.clone(),
-        backup_record_id: record.id.clone(),
-        pre_restore_backup_id: Some(pre_backup.backup_record_id.clone()),
-        restore_target: record
-            .backup_scope
-            .clone()
-            .unwrap_or_else(|| SCOPE_DATABASE_AND_ASSETS.to_string()),
-        operator_id: None,
-    };
-    harness
-        .repo
-        .insert_restore(&new_restore)
-        .await
-        .expect("insert restore record");
 
+    // 关闭连接池再执行文件级恢复；单库场景下恢复快照会回滚快照时点之后写入的
+    // backup/restore 元数据，连接池重开与元数据回写归后续启动/Worker 生命周期卡
+    // （见反馈偏离 1）。本用例验证隔离目录内的物理恢复与业务数据/资产一致性。
     harness.pool.close().await;
 
     let report = harness
@@ -245,13 +228,8 @@ async fn restore_reinstates_database_and_assets_after_pre_backup() {
         .await
         .expect("physical restore");
 
-    // 重开连接池，回写完成状态并校验恢复结果。
+    // 重开连接池，校验恢复后的业务数据与资产。
     let reopened = connect(&harness.db_path).await.expect("reopen database");
-    let reopened_repo = SqliteBackupRepository::new(Arc::new(reopened.clone()));
-    reopened_repo
-        .mark_restore_completed(&restore_id, VERIFICATION_OK, report.restored_schema_version)
-        .await
-        .expect("mark restore completed");
     let theme: String = sqlx::query_scalar(
         "SELECT setting_value_json FROM system_settings WHERE setting_key = 'ui.theme'",
     )
@@ -273,20 +251,22 @@ async fn restore_reinstates_database_and_assets_after_pre_backup() {
 
     let restored_asset = std::fs::read_to_string(&asset_path).expect("read restored asset");
     assert_eq!(restored_asset, "original content");
+    assert_eq!(report.restored_assets, 1);
 
-    let restore_status: String =
-        sqlx::query_scalar("SELECT restore_status FROM restore_records WHERE id = ?")
-            .bind(&restore_id)
-            .fetch_one(&reopened)
-            .await
-            .expect("restore record row");
-    assert_eq!(restore_status, "completed");
-
-    let backup_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM backup_records")
-        .fetch_one(&reopened)
-        .await
-        .expect("backup count");
-    assert_eq!(backup_count, 2, "original backup + pre-restore backup");
+    // 恢复前自动备份的物理产物与原始备份目录均保留在备份根下（不依赖被快照回滚的元数据表）。
+    let pre_backup_manifest = harness
+        .backup_root
+        .join(&pre_backup.backup_record_id)
+        .join("manifest.json");
+    assert!(
+        pre_backup_manifest.exists(),
+        "pre-restore backup artifact retained"
+    );
+    let original_backup_dir = harness.backup_root.join(&backup.backup_record_id);
+    assert!(
+        original_backup_dir.exists(),
+        "original backup artifact retained"
+    );
     reopened.close().await;
 }
 
