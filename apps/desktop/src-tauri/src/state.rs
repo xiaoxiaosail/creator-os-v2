@@ -138,6 +138,8 @@ pub struct AppState {
     /// Backup / restore service; initialized alongside the system service.
     pub backup_service: Option<Arc<AppBackupService>>,
     pub account_handles: Option<AccountHandles>,
+    /// 健康检查服务（W1-06）；app_health_get 使用，未装配时命令返回安全错误。
+    pub health: Option<Arc<crate::health::HealthService>>,
     pub project_handles: Option<ProjectHandles>,
 }
 
@@ -195,6 +197,7 @@ mod tests {
             service: None,
             backup_service: None,
             account_handles: Some(handles),
+            health: None,
             project_handles: None,
         };
 
@@ -297,6 +300,7 @@ mod tests {
             service: None,
             backup_service: None,
             account_handles: None,
+            health: None,
             project_handles: None,
         };
         let trace = TraceId::generate();
@@ -333,6 +337,7 @@ mod tests {
             backup_service: None,
             account_handles: None,
             project_handles: Some(handles),
+            health: None,
         };
         let resolved = state
             .project_handles
