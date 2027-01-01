@@ -6,10 +6,11 @@ import { NotFoundPage } from "../pages/NotFoundPage";
 import { ForbiddenPage } from "../pages/ForbiddenPage";
 import { StartupPage } from "../pages/StartupPage";
 import { DesignSystemPage } from "../pages/DesignSystemPage";
-import { ProjectStagePage } from "../pages/project/ProjectStagePage";
 import { DashboardPage } from "../pages/dashboard/DashboardPage";
 import { ProjectListPage } from "../pages/projects/ProjectListPage";
 import { NewProjectWizardPage } from "../pages/projects/NewProjectWizardPage";
+import { ProjectWorkspacePage } from "../pages/project-workspace/ProjectWorkspacePage";
+import { StagePlaceholderPage } from "../pages/project-workspace/StagePlaceholderPage";
 import { NAV_ITEMS } from "./navigation";
 import { PROJECT_STAGES } from "./projectStages";
 
@@ -235,16 +236,19 @@ export function AppRoutes() {
         ))}
 
         <Route path="/projects/new" element={<NewProjectWizardPage />} />
-        <Route path="/projects/:projectId" element={<Navigate to="overview" replace />} />
-        {/* docs/18 §3.1：`/scripts` 为 `/script` 文案阶段的别名，重定向到此。 */}
-        <Route path="/projects/:projectId/scripts" element={<ScriptStageAliasRedirect />} />
-        {PROJECT_STAGES.map((stage) => (
-          <Route
-            key={stage.slug}
-            path={`/projects/:projectId/${stage.slug}`}
-            element={<ProjectStagePage stageTitle={stage.title} />}
-          />
-        ))}
+        <Route path="/projects/:projectId" element={<ProjectWorkspacePage />}>
+          <Route index element={<Navigate to="overview" replace />} />
+          {PROJECT_STAGES.map((stage) => (
+            <Route
+              key={stage.slug}
+              path={stage.slug}
+              element={<StagePlaceholderPage stage={stage.slug} />}
+            />
+          ))}
+          {/* docs/18 §3.1：`/scripts` 为 `/script` 文案阶段的别名，重定向到此。 */}
+          <Route path="scripts" element={<ScriptStageAliasRedirect />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
 
         <Route path="/design-system" element={<DesignSystemPage />} />
         <Route

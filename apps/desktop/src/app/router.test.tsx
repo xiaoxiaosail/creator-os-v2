@@ -1,17 +1,60 @@
 import { render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
+import { ToastProvider } from "../shared/ui";
 import { NAV_ITEMS } from "./navigation";
+
+const { invokeMock } = vi.hoisted(() => ({ invokeMock: vi.fn() }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock }));
+
+const NOW = "2027-01-01T08:00:00.000Z";
+const PROJECT_ID = "123e4567-e89b-42d3-a567-426614174000";
+
+function makeProject() {
+  return {
+    id: PROJECT_ID,
+    project_code: "PJ-001",
+    project_name: "测试项目",
+    creator_account_id: "a-1",
+    platform_id: "pl-1",
+    description: null,
+    content_type: "短视频",
+    primary_goal: null,
+    target_audience: null,
+    project_status: "scripting",
+    current_stage: "script",
+    planned_publish_at: null,
+    actual_publish_at: null,
+    revision: 1,
+    created_at: NOW,
+    updated_at: NOW,
+    archived_at: null,
+  };
+}
+
+beforeEach(() => {
+  invokeMock.mockReset();
+  invokeMock.mockImplementation((cmd: string) => {
+    if (cmd === "project_get") return Promise.resolve(makeProject());
+    if (cmd === "account_get") {
+      return Promise.resolve({ id: "a-1", name: "账号甲", platform_id: "pl-1", status: "active" });
+    }
+    if (cmd === "platform_list") return Promise.resolve([{ id: "pl-1", platform_name: "抖音" }]);
+    return Promise.resolve({ items: [], total: 0, page: 1, page_size: 20 });
+  });
+});
 
 function renderAt(path: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[path]}>
-        <App />
-      </MemoryRouter>,
+      <ToastProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <App />
+        </MemoryRouter>
+      </ToastProvider>
     </QueryClientProvider>,
   );
 }
@@ -51,9 +94,9 @@ describe("HashRouter 路由骨架", () => {
     expect(screen.getByRole("heading", { name: /页面不存在/ })).toBeTruthy();
   });
 
-  it("/projects/:projectId 重定向到概览阶段", () => {
+  it("/projects/:projectId 重定向到概览阶段", async () => {
     renderAt("/projects/123e4567-e89b-42d3-a567-426614174000");
-    expect(screen.getByRole("heading", { name: "概览" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "概览" })).toBeTruthy();
   });
 
   it("系统管理子路由 /settings/about 渲染占位页", () => {
@@ -76,8 +119,8 @@ describe("HashRouter 路由骨架", () => {
     expect(screen.getByRole("heading", { name: /无权限访问/ })).toBeTruthy();
   });
 
-  it("`/scripts` 别名重定向到 `/script` 文案阶段（docs/18 §3.1）", () => {
+  it("`/scripts` 别名重定向到 `/script` 文案阶段（docs/18 §3.1）", async () => {
     renderAt("/projects/123e4567-e89b-42d3-a567-426614174000/scripts");
-    expect(screen.getByRole("heading", { name: "文案" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "文案" })).toBeTruthy();
   });
 });
