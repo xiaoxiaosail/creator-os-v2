@@ -1598,6 +1598,7 @@ name = "infra-ai"
 version = "0.1.0"
 dependencies = [
  "domain",
+ "serde",
  "shared",
 ]
 
@@ -1617,6 +1618,7 @@ dependencies = [
  "chrono",
  "domain",
  "hex",
+ "infra-ai",
  "infra-storage",
  "serde_json",
  "sha2",

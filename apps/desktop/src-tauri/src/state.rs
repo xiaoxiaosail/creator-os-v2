@@ -7,13 +7,14 @@
 
 use std::sync::Arc;
 
-use application::{AssetService, ImportService};
+use application::{AiTaskService, AssetService, ImportService};
 use application::{
     BackupRestoreService, ClaimEvidenceLinkService, CreatorAccountService, InspirationService,
     PlatformService, ProjectService, ResearchClaimService, ResearchEvidenceService,
     ResearchLinkService, ResearchReportService, ResearchSourceService, ResearchTaskService,
     ScriptService, SystemService, TopicService,
 };
+use infra_ai::ContextBuilder;
 use infra_sqlite::account::{SqliteCreatorAccountRepository, SqlitePlatformRepository};
 use infra_sqlite::asset::{
     SqliteAssetRepository, SqliteAssetTagRepository, SqliteStorageRootRepository,
@@ -24,9 +25,9 @@ use infra_sqlite::project::{
     SqliteProjectNoteRepository, SqliteProjectRepository, SqliteProjectTaskRepository,
 };
 use infra_sqlite::repository::{
-    SqliteAuditLogRepository, SqliteBackupRepository, SqliteMigrationRepository,
-    SqliteNotificationRepository, SqliteOutboxRepository, SqliteSettingsRepository,
-    SqliteSystemLogRepository,
+    SqliteAiTaskRepository, SqliteAuditLogRepository, SqliteBackupRepository,
+    SqliteMigrationRepository, SqliteNotificationRepository, SqliteOutboxRepository,
+    SqliteSettingsRepository, SqliteSystemLogRepository,
 };
 use infra_sqlite::research::{
     SqliteClaimEvidenceLinkRepository, SqliteResearchClaimRepository,
@@ -428,6 +429,42 @@ pub(crate) fn resolve_asset_handles<'a>(
         .ok_or_else(|| asset_not_ready(trace))
 }
 
+/// AI 任务域已装配的服务句柄（任务仓储 + Outbox + 上下文构建适配器）。
+pub struct AiTaskHandles {
+    pub task: AiTaskService<SqliteAiTaskRepository, SqliteOutboxRepository, ContextBuilder>,
+}
+
+impl AiTaskHandles {
+    /// 由连接池组装 AI 任务服务句柄（组合根唯一装配点；`lib.rs` setup 与可达性测试共用此构造）。
+    pub fn assemble(pool: Arc<SqlitePool>) -> Self {
+        let task_repo = SqliteAiTaskRepository::new(pool.as_ref().clone());
+        let outbox_repo = SqliteOutboxRepository::new(pool.as_ref().clone());
+        let context = ContextBuilder::new();
+        Self {
+            task: AiTaskService::new(task_repo, outbox_repo, context),
+        }
+    }
+}
+
+pub(crate) fn ai_task_not_ready(trace: &TraceId) -> AppError {
+    AppError::new(
+        ErrorCode::INTERNAL_ERROR,
+        "AI 任务服务尚未初始化",
+        None,
+        trace.clone(),
+    )
+}
+
+pub(crate) fn resolve_ai_task_handles<'a>(
+    state: &'a AppState,
+    trace: &TraceId,
+) -> Result<&'a AiTaskHandles, AppError> {
+    state
+        .ai_task_handles
+        .as_ref()
+        .ok_or_else(|| ai_task_not_ready(trace))
+}
+
 /// Shared application state managed by Tauri.
 #[derive(Default)]
 pub struct AppState {
@@ -443,6 +480,7 @@ pub struct AppState {
     pub research_handles: Option<ResearchHandles>,
     pub asset_handles: Option<AssetHandles>,
     pub script_handles: Option<ScriptHandles>,
+    pub ai_task_handles: Option<AiTaskHandles>,
 }
 
 #[cfg(test)]
@@ -508,6 +546,7 @@ mod tests {
             research_handles: None,
             asset_handles: None,
             script_handles: None,
+            ai_task_handles: None,
         };
 
         // 句柄解析（与命令层 `resolve_handles` 同一取值路径）。
@@ -615,6 +654,7 @@ mod tests {
             research_handles: None,
             asset_handles: None,
             script_handles: None,
+            ai_task_handles: None,
         };
         let trace = TraceId::generate();
         match resolve_handles(&state, &trace) {
@@ -655,6 +695,7 @@ mod tests {
             research_handles: None,
             asset_handles: None,
             script_handles: None,
+            ai_task_handles: None,
         };
         let resolved = state
             .project_handles
@@ -818,6 +859,7 @@ mod tests {
             research_handles: None,
             asset_handles: None,
             script_handles: None,
+            ai_task_handles: None,
         };
         let resolved = state
             .topic_handles
@@ -907,6 +949,7 @@ mod tests {
             research_handles: Some(handles),
             asset_handles: None,
             script_handles: None,
+            ai_task_handles: None,
         };
         let resolved = state
             .research_handles
@@ -1193,6 +1236,7 @@ mod tests {
             research_handles: None,
             asset_handles: None,
             script_handles: Some(handles),
+            ai_task_handles: None,
         };
         let resolved = state
             .script_handles

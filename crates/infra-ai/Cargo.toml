@@ -13,3 +13,4 @@ workspace = true
 [dependencies]
 domain = { path = "../domain" }
 shared = { path = "../shared" }
+serde = { workspace = true }
