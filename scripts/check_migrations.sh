@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # W1-02: 迁移编号段、命名、唯一性/递增与非空校验，并输出每个迁移文件的 SHA-256 校验值。
-# 运行环境：CI linux-check job（docs/22 附录 D：W1 迁移号段 0001–0099）。
+# 运行环境：CI linux-check job（docs/22 附录 D：W1 0001–0099、W2 0100–0199）。
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -29,8 +29,8 @@ for file in "${files[@]}"; do
   fi
 
   version=$((10#${BASH_REMATCH[1]}))
-  if (( version < 1 || version > 99 )); then
-    echo "::error::migration version $version outside W1 range 0001–0099: $base"
+  if (( version < 1 || version > 199 )); then
+    echo "::error::migration version $version outside W1/W2 range 0001–0199: $base"
     exit 1
   fi
   if (( version <= prev )); then

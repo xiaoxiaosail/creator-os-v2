@@ -18,11 +18,11 @@ use crate::error::SqliteError;
 /// 写入 `database_migrations.database_engine` 的引擎标识。
 pub const DATABASE_ENGINE: &str = "sqlite";
 
-/// W1 迁移号段下限（docs/22 附录 D：W1 0001–0099）。
+/// 迁移号段下限（docs/22 附录 D：W1 0001–0099、W2 0100–0199）。
 pub const MIN_VERSION: i64 = 1;
 
-/// W1 迁移号段上限（docs/22 附录 D：W1 0001–0099）。
-pub const MAX_VERSION: i64 = 99;
+/// 迁移号段上限（docs/22 附录 D：W1 0001–0099、W2 0100–0199；W3 0200–0299 由后续卡放宽）。
+pub const MAX_VERSION: i64 = 199;
 
 /// 一条已执行迁移的摘要。
 #[derive(Debug, Clone, PartialEq, Eq)]

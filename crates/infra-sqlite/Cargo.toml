@@ -11,6 +11,8 @@ name = "infra_sqlite"
 workspace = true
 
 [dependencies]
+domain = { path = "../domain" }
+serde_json = { workspace = true }
 shared = { path = "../shared" }
 sqlx = { workspace = true }
 thiserror = { workspace = true }

@@ -7,6 +7,8 @@
 //! M0 W1-02：SQLx 迁移框架、0001–0099 号段系统基础表、迁移 checksum 与
 //! 不可变校验；业务域仓储由后续卡片在本 crate 内补充。
 
+pub mod account;
+pub mod audit;
 pub mod connection;
 pub mod error;
 pub mod migrations;

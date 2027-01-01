@@ -3,4 +3,5 @@
 //! This crate must never depend on sqlx, tokio, tauri, reqwest, keyring, rmcp or other
 //! infrastructure crates (docs/06 §5.1, M0-N-08).
 
+pub mod account;
 pub mod port;

@@ -9,4 +9,8 @@ workspace = true
 
 [dependencies]
 domain = { path = "../domain" }
+serde_json = { workspace = true }
 shared = { path = "../shared" }
+
+[dev-dependencies]
+tokio = { workspace = true }

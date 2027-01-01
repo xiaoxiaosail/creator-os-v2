@@ -13,6 +13,18 @@ export const commands = {
 	 * commands replace this placeholder (M0-N-09: no business commands in this card).
 	 */
 	appPing: (options?: InvokeOptions) => __TAURI_INVOKE<PongPayload>("app_ping", undefined, options),
+	/** 只读平台字典。 */
+	platformList: (options?: InvokeOptions) => __TAURI_INVOKE<PlatformDto[]>("platform_list", undefined, options),
+	/** 分页查询账号。 */
+	accountList: (query: ListAccountsQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PageResult<AccountDto_Serialize>>("account_list", { query }, options),
+	/** 按 id 读取账号。 */
+	accountGet: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<AccountDto_Serialize>("account_get", { id }, options),
+	/** 创建账号。 */
+	accountCreate: (payload: CreateAccountPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<AccountDto_Serialize>("account_create", { payload }, options),
+	/** 编辑账号。 */
+	accountUpdate: (payload: UpdateAccountPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<AccountDto_Serialize>("account_update", { payload }, options),
+	/** 归档账号。 */
+	accountArchive: (payload: ArchiveAccountPayload, options?: InvokeOptions) => __TAURI_INVOKE<AccountDto_Serialize>("account_archive", { payload }, options),
 };
 
 /** Built-in Tauri events */
@@ -52,6 +64,55 @@ export const tauriEvents = {
 };
 
 /* Types */
+/**  创作者账号 DTO。 */
+export type AccountDto = AccountDto_Serialize | AccountDto_Deserialize;
+
+/**  创作者账号 DTO。 */
+export type AccountDto_Deserialize = {
+	id: string,
+	name: string,
+	platform_id: string,
+	account_identifier?: string | null,
+	account_type?: string | null,
+	homepage_url?: string | null,
+	positioning?: string | null,
+	content_direction?: string | null,
+	target_audience?: string | null,
+	content_style?: string | null,
+	operation_goal?: string | null,
+	business_goal?: string | null,
+	update_frequency?: string | null,
+	description?: string | null,
+	note?: string | null,
+	status: string,
+	revision: number,
+	created_at: string,
+	updated_at: string,
+};
+
+/**  创作者账号 DTO。 */
+export type AccountDto_Serialize = {
+	id: string,
+	name: string,
+	platform_id: string,
+	account_identifier: string | null,
+	account_type: string | null,
+	homepage_url: string | null,
+	positioning: string | null,
+	content_direction: string | null,
+	target_audience: string | null,
+	content_style: string | null,
+	operation_goal: string | null,
+	business_goal: string | null,
+	update_frequency: string | null,
+	description: string | null,
+	note: string | null,
+	status: string,
+	revision: number,
+	created_at: string,
+	updated_at: string,
+};
+
 /**  Unified error envelope returned over IPC / MCP (docs/17 §3.2). */
 export type AppError = AppError_Serialize | AppError_Deserialize;
 
@@ -77,10 +138,139 @@ export type AppError_Serialize = {
 	trace_id: string,
 };
 
+/**  归档账号入参。 */
+export type ArchiveAccountPayload = {
+	id: string,
+	expected_revision: number,
+};
+
+/**  创建账号入参。 */
+export type CreateAccountPayload = CreateAccountPayload_Serialize | CreateAccountPayload_Deserialize;
+
+/**  创建账号入参。 */
+export type CreateAccountPayload_Deserialize = {
+	name: string,
+	platform_id: string,
+	account_identifier?: string | null,
+	account_type?: string | null,
+	homepage_url?: string | null,
+	positioning?: string | null,
+	content_direction?: string | null,
+	target_audience?: string | null,
+	content_style?: string | null,
+	operation_goal?: string | null,
+	business_goal?: string | null,
+	update_frequency?: string | null,
+	description?: string | null,
+	note?: string | null,
+};
+
+/**  创建账号入参。 */
+export type CreateAccountPayload_Serialize = {
+	name: string,
+	platform_id: string,
+	account_identifier: string | null,
+	account_type: string | null,
+	homepage_url: string | null,
+	positioning: string | null,
+	content_direction: string | null,
+	target_audience: string | null,
+	content_style: string | null,
+	operation_goal: string | null,
+	business_goal: string | null,
+	update_frequency: string | null,
+	description: string | null,
+	note: string | null,
+};
+
+/**  账号列表查询入参。 */
+export type ListAccountsQuery = ListAccountsQuery_Serialize | ListAccountsQuery_Deserialize;
+
+/**  账号列表查询入参。 */
+export type ListAccountsQuery_Deserialize = {
+	platform_id?: string | null,
+	status?: string | null,
+	page?: number | null,
+	page_size?: number | null,
+	sort_by?: string | null,
+	sort_order?: SortOrder | null,
+};
+
+/**  账号列表查询入参。 */
+export type ListAccountsQuery_Serialize = {
+	platform_id: string | null,
+	status: string | null,
+	page: number | null,
+	page_size: number | null,
+	sort_by: string | null,
+	sort_order: SortOrder | null,
+};
+
+/**  Pagination response envelope. */
+export type PageResult<T> = {
+	items: T[],
+	total: number,
+	page: number,
+	page_size: number,
+};
+
+/**  平台字典条目 DTO。 */
+export type PlatformDto = {
+	id: string,
+	platform_code: string,
+	platform_name: string,
+	platform_type: string,
+	status: string,
+	created_at: string,
+	updated_at: string,
+};
+
 /**  Payload returned by the scaffold `app_ping` command. */
 export type PongPayload = {
 	message: string,
 	trace_id: string,
+};
+
+/**  Sort direction for list queries. */
+export type SortOrder = "asc" | "desc";
+
+/**  编辑账号入参。 */
+export type UpdateAccountPayload = UpdateAccountPayload_Serialize | UpdateAccountPayload_Deserialize;
+
+/**  编辑账号入参。 */
+export type UpdateAccountPayload_Deserialize = {
+	id: string,
+	expected_revision: number,
+	name?: string | null,
+	account_type?: string | null,
+	homepage_url?: string | null,
+	positioning?: string | null,
+	content_direction?: string | null,
+	target_audience?: string | null,
+	content_style?: string | null,
+	operation_goal?: string | null,
+	business_goal?: string | null,
+	update_frequency?: string | null,
+	description?: string | null,
+	note?: string | null,
+};
+
+/**  编辑账号入参。 */
+export type UpdateAccountPayload_Serialize = {
+	id: string,
+	expected_revision: number,
+	name: string | null,
+	account_type: string | null,
+	homepage_url: string | null,
+	positioning: string | null,
+	content_direction: string | null,
+	target_audience: string | null,
+	content_style: string | null,
+	operation_goal: string | null,
+	business_goal: string | null,
+	update_frequency: string | null,
+	description: string | null,
+	note: string | null,
 };
 
 /* Tauri Specta runtime */

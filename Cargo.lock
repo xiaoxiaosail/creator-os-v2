@@ -64,7 +64,9 @@ name = "application"
 version = "0.1.0"
 dependencies = [
  "domain",
+ "serde_json",
  "shared",
+ "tokio",
 ]
 
 [[package]]
@@ -714,6 +716,7 @@ dependencies = [
 name = "domain"
 version = "0.1.0"
 dependencies = [
+ "serde",
  "shared",
 ]
 
@@ -1608,6 +1611,8 @@ dependencies = [
 name = "infra-sqlite"
 version = "0.1.0"
 dependencies = [
+ "domain",
+ "serde_json",
  "shared",
  "sqlx",
  "thiserror 2.0.28",
