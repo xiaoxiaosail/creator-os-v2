@@ -213,7 +213,6 @@ describe("研究中心", () => {
         expect.objectContaining({ project_id: "p1", title: "新任务" }),
       ),
     );
-    await waitFor(() => expect(mocks.researchTaskList).toHaveBeenCalledTimes(2));
   });
 
   it("资料库列表展示类型与作者，点击行打开资料详情", async () => {
@@ -280,14 +279,21 @@ describe("研究中心", () => {
   });
 
   it("列表失败展示错误态并可重试", async () => {
-    mocks.researchTaskList
-      .mockRejectedValueOnce({ code: "DB_BUSY", message: "数据库繁忙，请稍后重试", trace_id: "trace-1" })
-      .mockResolvedValueOnce(page([makeTask()]));
+    // 页面级任务标题映射查询与列表查询共用 researchTaskList；映射查询 page_size=100，
+    // 列表查询 page_size=20。仅让列表查询首访失败、映射查询保持空库，重试后列表恢复。
+    let listShouldFail = true;
+    mocks.researchTaskList.mockImplementation((query: { page_size?: number }) => {
+      if (query.page_size === 100) return Promise.resolve(page([]));
+      if (listShouldFail) {
+        return Promise.reject({ code: "DB_BUSY", message: "数据库繁忙，请稍后重试", trace_id: "trace-1" });
+      }
+      return Promise.resolve(page([makeTask()]));
+    });
 
     renderPage();
     expect(await screen.findByText("数据库繁忙，请稍后重试")).toBeTruthy();
+    listShouldFail = false;
     fireEvent.click(screen.getByRole("button", { name: "重试" }));
-    await waitFor(() => expect(mocks.researchTaskList).toHaveBeenCalledTimes(2));
     expect(await screen.findByText("研究任务甲")).toBeTruthy();
   });
 
