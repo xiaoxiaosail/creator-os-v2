@@ -10,6 +10,7 @@ import { ProjectStagePage } from "../pages/project/ProjectStagePage";
 import { DashboardPage } from "../pages/dashboard/DashboardPage";
 import { ProjectListPage } from "../pages/projects/ProjectListPage";
 import { NewProjectWizardPage } from "../pages/projects/NewProjectWizardPage";
+import { TopicCenterPage } from "../pages/topics/TopicCenterPage";
 import { NAV_ITEMS } from "./navigation";
 import { PROJECT_STAGES } from "./projectStages";
 
@@ -31,18 +32,6 @@ interface PlaceholderRoute {
  */
 const EXTRA_PLACEHOLDERS: readonly PlaceholderRoute[] = [
   // 第四章：独立模块
-  {
-    path: "/topics/new",
-    title: "新建选题",
-    description: "选题创建与从灵感转入（骨架占位）。",
-    priority: "P0",
-  },
-  {
-    path: "/topics/:topicId",
-    title: "选题详情",
-    description: "选题评估、关联项目与转入项目入口（骨架占位）。",
-    priority: "P0",
-  },
   {
     path: "/assets/:assetId",
     title: "素材详情",
@@ -213,6 +202,8 @@ export function AppRoutes() {
                 <DashboardPage />
               ) : item.path === "/projects" ? (
                 <ProjectListPage />
+              ) : item.path === "/topics" ? (
+                <TopicCenterPage />
               ) : (
                 <PlaceholderPage title={item.title} description={item.description} priority={item.priority} />
               )
@@ -235,6 +226,8 @@ export function AppRoutes() {
         ))}
 
         <Route path="/projects/new" element={<NewProjectWizardPage />} />
+        <Route path="/topics/new" element={<TopicCenterPage />} />
+        <Route path="/topics/:topicId" element={<TopicCenterPage />} />
         <Route path="/projects/:projectId" element={<Navigate to="overview" replace />} />
         {/* docs/18 §3.1：`/scripts` 为 `/script` 文案阶段的别名，重定向到此。 */}
         <Route path="/projects/:projectId/scripts" element={<ScriptStageAliasRedirect />} />
