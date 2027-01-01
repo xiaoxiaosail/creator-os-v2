@@ -37,7 +37,7 @@
 | 新增迁移编号在窗口号段内且递增 | ✓ | 号段/递增校验保留；新增迁移还需大于 base 最大编号（0300 越段演示被拦截） |
 | PG 映射文档覆盖类型映射/自增UUID/布尔/时间/JSON/FTS/迁移注意事项，与 V1.2.14–V1.2.19 一致 | ✓ | 映射文档 §2–§8 逐节对应 |
 | 故意改动旧迁移的演示被拦截并附输出 | ✓ | 见第四节，exit_code=1 |
-| CI 校验通过记录 | 待回填 | CI run 号与两 job 结论见 PR 正文与本文件回填 |
+| CI 校验通过记录 | ✓ | run （commit cc5f2f4）：Linux checks and unit tests ✓ 1m46s；Windows test, Tauri build and bundle ✓ 4m19s，两 job 全绿（https://github.com/xiaoxiaosail/creator-os-v2/actions/runs/53090587365）；本反馈回填提交后 PR head 变更，最终结论以 PR 正文固定 commit 对应的最新 run 为准 |
 
 ## 四、拦截演示（本地，worktree W1-07-glm53-flash，2027-01-01）
 
