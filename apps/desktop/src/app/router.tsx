@@ -6,10 +6,12 @@ import { NotFoundPage } from "../pages/NotFoundPage";
 import { ForbiddenPage } from "../pages/ForbiddenPage";
 import { StartupPage } from "../pages/StartupPage";
 import { DesignSystemPage } from "../pages/DesignSystemPage";
-import { ProjectStagePage } from "../pages/project/ProjectStagePage";
 import { DashboardPage } from "../pages/dashboard/DashboardPage";
 import { ProjectListPage } from "../pages/projects/ProjectListPage";
 import { NewProjectWizardPage } from "../pages/projects/NewProjectWizardPage";
+import { TopicCenterPage } from "../pages/topics/TopicCenterPage";
+import { ProjectWorkspacePage } from "../pages/project-workspace/ProjectWorkspacePage";
+import { StagePlaceholderPage } from "../pages/project-workspace/StagePlaceholderPage";
 import { NAV_ITEMS } from "./navigation";
 import { PROJECT_STAGES } from "./projectStages";
 
@@ -31,18 +33,6 @@ interface PlaceholderRoute {
  */
 const EXTRA_PLACEHOLDERS: readonly PlaceholderRoute[] = [
   // 第四章：独立模块
-  {
-    path: "/topics/new",
-    title: "新建选题",
-    description: "选题创建与从灵感转入（骨架占位）。",
-    priority: "P0",
-  },
-  {
-    path: "/topics/:topicId",
-    title: "选题详情",
-    description: "选题评估、关联项目与转入项目入口（骨架占位）。",
-    priority: "P0",
-  },
   {
     path: "/assets/:assetId",
     title: "素材详情",
@@ -213,6 +203,8 @@ export function AppRoutes() {
                 <DashboardPage />
               ) : item.path === "/projects" ? (
                 <ProjectListPage />
+              ) : item.path === "/topics" ? (
+                <TopicCenterPage />
               ) : (
                 <PlaceholderPage title={item.title} description={item.description} priority={item.priority} />
               )
@@ -235,16 +227,21 @@ export function AppRoutes() {
         ))}
 
         <Route path="/projects/new" element={<NewProjectWizardPage />} />
-        <Route path="/projects/:projectId" element={<Navigate to="overview" replace />} />
-        {/* docs/18 §3.1：`/scripts` 为 `/script` 文案阶段的别名，重定向到此。 */}
-        <Route path="/projects/:projectId/scripts" element={<ScriptStageAliasRedirect />} />
-        {PROJECT_STAGES.map((stage) => (
-          <Route
-            key={stage.slug}
-            path={`/projects/:projectId/${stage.slug}`}
-            element={<ProjectStagePage stageTitle={stage.title} />}
-          />
-        ))}
+        <Route path="/topics/new" element={<TopicCenterPage />} />
+        <Route path="/topics/:topicId" element={<TopicCenterPage />} />
+        <Route path="/projects/:projectId" element={<ProjectWorkspacePage />}>
+          <Route index element={<Navigate to="overview" replace />} />
+          {PROJECT_STAGES.map((stage) => (
+            <Route
+              key={stage.slug}
+              path={stage.slug}
+              element={<StagePlaceholderPage stage={stage.slug} />}
+            />
+          ))}
+          {/* docs/18 §3.1：`/scripts` 为 `/script` 文案阶段的别名，重定向到此。 */}
+          <Route path="scripts" element={<ScriptStageAliasRedirect />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
 
         <Route path="/design-system" element={<DesignSystemPage />} />
         <Route
