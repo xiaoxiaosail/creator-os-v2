@@ -15,14 +15,15 @@ members = [
 ]
 
 [workspace.lints.cargo]
-# Dependencies are pre-provisioned for upcoming M0/M1 cards; each crate only uses a subset.
+# Dependencies are pre-provisioned for upcoming M0/M1 cards; retained unused declarations
+# are itemized in team/W1-平台底座工程师/feedback/W1-03.md (M0-N-06).
 unused_dependencies = "allow"
 
 [workspace.dependencies]
 chrono = { version = "=0.4.46", features = ["serde"] }
 serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.158"
-specta = { version = "=2.0.0", features = ["derive"] }
+specta = { version = "=2.0.0", features = ["derive", "serde_json1"] }
 specta-typescript = "=0.1.0"
 sqlx = { version = "=0.9.1", default-features = false, features = ["sqlite", "runtime-tokio", "migrate", "macros"] }
 tauri = { version = "=2.13.1", features = ["specta"] }

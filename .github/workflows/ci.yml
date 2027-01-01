@@ -69,8 +69,14 @@ jobs:
       - name: Rust test
         run: cargo test --workspace
 
+      - name: Dependency boundary check
+        run: bash scripts/check_dependency_boundaries.sh
+
       - name: Migration checksum and range check
         run: bash scripts/check_migrations.sh
+
+      - name: Bindings check
+        run: pnpm bindings:check
 
       - name: Frontend typecheck
         run: pnpm typecheck

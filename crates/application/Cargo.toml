@@ -9,6 +9,4 @@ workspace = true
 
 [dependencies]
 domain = { path = "../domain" }
-serde = { workspace = true }
 shared = { path = "../shared" }
-specta = { workspace = true }

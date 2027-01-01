@@ -18,10 +18,11 @@ function PingConnection() {
     try {
       const value = await commands.appPing();
       setState("success");
-      setMessage(value);
+      setMessage(value.message);
     } catch (error) {
       setState("error");
-      setMessage(error instanceof Error ? error.message : String(error));
+      const envelope = error as { message?: string; code?: string } | null;
+      setMessage(envelope?.message ?? String(error));
     }
   };
 

@@ -7,11 +7,12 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 /** Commands */
 export const commands = {
 	/**
-	 * Temporary scaffold example command proving the Rust -> tauri-specta -> frontend path.
+	 * Temporary scaffold command proving the Rust → tauri-specta → frontend path.
 	 * 
-	 * Non-frozen: later cards replace or remove `app_ping` and regenerate the bindings.
+	 * Errors already travel through the unified [`AppError`] envelope; later system-domain
+	 * commands replace this placeholder (M0-N-09: no business commands in this card).
 	 */
-	appPing: (options?: InvokeOptions) => __TAURI_INVOKE<string>("app_ping", undefined, options),
+	appPing: (options?: InvokeOptions) => __TAURI_INVOKE<PongPayload>("app_ping", undefined, options),
 };
 
 /** Built-in Tauri events */
@@ -48,6 +49,38 @@ export const tauriEvents = {
 	dragDrop: makeEvent<{ paths: string[]; position: { x: number; y: number } }>("tauri://drag-drop"),
 	/** The drag operation left a window or was cancelled. */
 	dragLeave: makeEvent<null>("tauri://drag-leave"),
+};
+
+/* Types */
+/**  Unified error envelope returned over IPC / MCP (docs/17 §3.2). */
+export type AppError = AppError_Serialize | AppError_Deserialize;
+
+/**  Unified error envelope returned over IPC / MCP (docs/17 §3.2). */
+export type AppError_Deserialize = {
+	/**  Stable `UPPER_SNAKE_CASE` error code from [`ErrorCode::ALL`]. */
+	code: string,
+	/**  Safe, user-facing Chinese description; no SQL, paths, stacks or credentials. */
+	message: string,
+	/**  Optional structured supplement; fields are per-code and must hold no secrets. */
+	details?: unknown,
+	/**  Server-generated correlation ID propagated through the command call chain. */
+	trace_id: string,
+};
+
+/**  Unified error envelope returned over IPC / MCP (docs/17 §3.2). */
+export type AppError_Serialize = {
+	/**  Stable `UPPER_SNAKE_CASE` error code from [`ErrorCode::ALL`]. */
+	code: string,
+	/**  Safe, user-facing Chinese description; no SQL, paths, stacks or credentials. */
+	message: string,
+	/**  Server-generated correlation ID propagated through the command call chain. */
+	trace_id: string,
+};
+
+/**  Payload returned by the scaffold `app_ping` command. */
+export type PongPayload = {
+	message: string,
+	trace_id: string,
 };
 
 /* Tauri Specta runtime */

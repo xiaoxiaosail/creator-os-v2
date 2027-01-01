@@ -1,5 +1,26 @@
-//! Shared primitives for Creator OS (errors, pagination, IDs, time, actor, redaction).
+//! Shared primitives for Creator OS: the unified `AppError` envelope and frozen error-code
+//! catalog, trace IDs, time/ID helpers, pagination DTOs, event envelopes, audit records and
+//! log redaction.
 //!
-//! M0 W1-01 provides only the crate skeleton; W1-03 adds the shared modules.
+//! Layering (docs/06 §5.1, W0-2026-12-31-02 N-05): this crate holds only business-free,
+//! IO-free public contracts. It must never depend on `domain`, `application` or any
+//! `infra-*` crate, nor on `sqlx`/`tokio`/`tauri`/`reqwest`/`keyring`/`rmcp`.
+
+pub mod audit;
+pub mod error;
+pub mod event;
+pub mod id;
+pub mod pagination;
+pub mod redact;
+pub mod time;
+pub mod trace;
+
+pub use audit::{ActorType, AuditEntry, OperationStatus};
+pub use error::{AppError, ErrorCode, ErrorLayer, Retryable};
+pub use event::EventEnvelope;
+pub use pagination::{PageRequest, PageResult, SortOrder};
+pub use redact::redact_str;
+pub use time::current_timestamp_iso;
+pub use trace::TraceId;
 
 pub use specta;
