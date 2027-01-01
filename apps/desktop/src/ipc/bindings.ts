@@ -108,6 +108,36 @@ export const commands = {
 	topicArchive: (payload: ArchiveTopicPayload, options?: InvokeOptions) => __TAURI_INVOKE<TopicDto_Serialize>("topic_archive", { payload }, options),
 	/** 选题转项目（保留选题记录与关联）。 */
 	topicConvertToProject: (payload: ConvertTopicToProjectPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ConvertedProjectDto_Serialize>("topic_convert_to_project", { payload }, options),
+	/** 分页查询研究任务。 */
+	researchTaskList: (query: ListResearchTasksQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PageResult<ResearchTaskDto_Serialize>>("research_task_list", { query }, options),
+	/** 按 id 读取研究任务。 */
+	researchTaskGet: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ResearchTaskDto_Serialize>("research_task_get", { id }, options),
+	/** 创建研究任务。 */
+	researchTaskCreate: (payload: CreateResearchTaskPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ResearchTaskDto_Serialize>("research_task_create", { payload }, options),
+	/** 编辑研究任务。 */
+	researchTaskUpdate: (payload: UpdateResearchTaskPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ResearchTaskDto_Serialize>("research_task_update", { payload }, options),
+	/** 分页查询研究资料。 */
+	researchSourceList: (query: ListResearchSourcesQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PageResult<ResearchSourceDto_Serialize>>("research_source_list", { query }, options),
+	/** 按 id 读取研究资料。 */
+	researchSourceGet: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ResearchSourceDto_Serialize>("research_source_get", { id }, options),
+	/** 创建研究资料。 */
+	researchSourceCreate: (payload: CreateResearchSourcePayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ResearchSourceDto_Serialize>("research_source_create", { payload }, options),
+	/** 编辑研究资料。 */
+	researchSourceUpdate: (payload: UpdateResearchSourcePayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ResearchSourceDto_Serialize>("research_source_update", { payload }, options),
+	/** 分页查询研究证据。 */
+	researchEvidenceList: (query: ListResearchEvidenceQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PageResult<ResearchEvidenceDto_Serialize>>("research_evidence_list", { query }, options),
+	/** 创建研究证据。 */
+	researchEvidenceCreate: (payload: CreateResearchEvidencePayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ResearchEvidenceDto_Serialize>("research_evidence_create", { payload }, options),
+	/** 分页查询研究报告（摘要，不带正文）。 */
+	researchReportList: (query: ListResearchReportsQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PageResult<ResearchReportDto_Serialize>>("research_report_list", { query }, options),
+	/** 按 id 读取研究报告（携带当前版本号与正文）。 */
+	researchReportGet: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ResearchReportDto_Serialize>("research_report_get", { id }, options),
+	/** 创建研究报告（同时写入版本 1）。 */
+	researchReportCreate: (payload: CreateResearchReportPayload, options?: InvokeOptions) => __TAURI_INVOKE<ResearchReportDto_Serialize>("research_report_create", { payload }, options),
+	/** 报告审核。 */
+	researchReportReview: (payload: ReviewResearchReportPayload, options?: InvokeOptions) => __TAURI_INVOKE<ResearchReportDto_Serialize>("research_report_review", { payload }, options),
+	/** 关联选题与研究任务 / 报告（docs/17 §5.2）。 */
+	topicLinkResearch: (payload: TopicLinkResearchPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TopicResearchLinkDto_Serialize>("topic_link_research", { payload }, options),
 };
 
 /** Built-in Tauri events */
@@ -589,6 +619,92 @@ export type CreateProjectPayload_Serialize = {
 	planned_publish_at: string | null,
 };
 
+/**  创建研究证据入参。 */
+export type CreateResearchEvidencePayload = CreateResearchEvidencePayload_Serialize | CreateResearchEvidencePayload_Deserialize;
+
+/**  创建研究证据入参。 */
+export type CreateResearchEvidencePayload_Deserialize = {
+	research_source_id: string,
+	evidence_grade: string,
+	methodology?: string | null,
+	sample_description?: string | null,
+	applicable_scope?: string | null,
+	limitations?: string | null,
+	verification_status?: string | null,
+};
+
+/**  创建研究证据入参。 */
+export type CreateResearchEvidencePayload_Serialize = {
+	research_source_id: string,
+	evidence_grade: string,
+	methodology: string | null,
+	sample_description: string | null,
+	applicable_scope: string | null,
+	limitations: string | null,
+	verification_status: string | null,
+};
+
+/**  创建研究报告入参。 */
+export type CreateResearchReportPayload = {
+	research_task_id: string,
+	title: string,
+	content: string,
+};
+
+/**  创建研究资料入参。 */
+export type CreateResearchSourcePayload = CreateResearchSourcePayload_Serialize | CreateResearchSourcePayload_Deserialize;
+
+/**  创建研究资料入参。 */
+export type CreateResearchSourcePayload_Deserialize = {
+	research_task_id: string,
+	source_type?: string | null,
+	title: string,
+	author?: string | null,
+	publisher?: string | null,
+	publication_date?: string | null,
+	source_url?: string | null,
+	doi?: string | null,
+	isbn?: string | null,
+	document_asset_id?: string | null,
+	source_status?: string | null,
+};
+
+/**  创建研究资料入参。 */
+export type CreateResearchSourcePayload_Serialize = {
+	research_task_id: string,
+	source_type: string | null,
+	title: string,
+	author: string | null,
+	publisher: string | null,
+	publication_date: string | null,
+	source_url: string | null,
+	doi: string | null,
+	isbn: string | null,
+	document_asset_id: string | null,
+	source_status: string | null,
+};
+
+/**  创建研究任务入参。 */
+export type CreateResearchTaskPayload = CreateResearchTaskPayload_Serialize | CreateResearchTaskPayload_Deserialize;
+
+/**  创建研究任务入参。 */
+export type CreateResearchTaskPayload_Deserialize = {
+	project_id: string,
+	title: string,
+	research_question?: string | null,
+	objective?: string | null,
+	scope?: string | null,
+};
+
+/**  创建研究任务入参。 */
+export type CreateResearchTaskPayload_Serialize = {
+	project_id: string,
+	title: string,
+	research_question: string | null,
+	objective: string | null,
+	scope: string | null,
+};
+
 /**  创建项目任务入参。 */
 export type CreateTaskPayload = CreateTaskPayload_Serialize | CreateTaskPayload_Deserialize;
 
@@ -801,6 +917,94 @@ export type ListProjectsQuery_Serialize = {
 	platform_id: string | null,
 	project_status: string | null,
 	stage: string | null,
+	page: number | null,
+	page_size: number | null,
+	sort_by: string | null,
+	sort_order: SortOrder | null,
+};
+
+/**  研究证据列表查询。 */
+export type ListResearchEvidenceQuery = ListResearchEvidenceQuery_Serialize | ListResearchEvidenceQuery_Deserialize;
+
+/**  研究证据列表查询。 */
+export type ListResearchEvidenceQuery_Deserialize = {
+	research_source_id?: string | null,
+	evidence_grade?: string | null,
+	page?: number | null,
+	page_size?: number | null,
+	sort_by?: string | null,
+	sort_order?: SortOrder | null,
+};
+
+/**  研究证据列表查询。 */
+export type ListResearchEvidenceQuery_Serialize = {
+	research_source_id: string | null,
+	evidence_grade: string | null,
+	page: number | null,
+	page_size: number | null,
+	sort_by: string | null,
+	sort_order: SortOrder | null,
+};
+
+/**  研究报告列表查询。 */
+export type ListResearchReportsQuery = ListResearchReportsQuery_Serialize | ListResearchReportsQuery_Deserialize;
+
+/**  研究报告列表查询。 */
+export type ListResearchReportsQuery_Deserialize = {
+	research_task_id?: string | null,
+	page?: number | null,
+	page_size?: number | null,
+	sort_by?: string | null,
+	sort_order?: SortOrder | null,
+};
+
+/**  研究报告列表查询。 */
+export type ListResearchReportsQuery_Serialize = {
+	research_task_id: string | null,
+	page: number | null,
+	page_size: number | null,
+	sort_by: string | null,
+	sort_order: SortOrder | null,
+};
+
+/**  研究资料列表查询。 */
+export type ListResearchSourcesQuery = ListResearchSourcesQuery_Serialize | ListResearchSourcesQuery_Deserialize;
+
+/**  研究资料列表查询。 */
+export type ListResearchSourcesQuery_Deserialize = {
+	research_task_id?: string | null,
+	page?: number | null,
+	page_size?: number | null,
+	sort_by?: string | null,
+	sort_order?: SortOrder | null,
+};
+
+/**  研究资料列表查询。 */
+export type ListResearchSourcesQuery_Serialize = {
+	research_task_id: string | null,
+	page: number | null,
+	page_size: number | null,
+	sort_by: string | null,
+	sort_order: SortOrder | null,
+};
+
+/**  研究任务列表查询。 */
+export type ListResearchTasksQuery = ListResearchTasksQuery_Serialize | ListResearchTasksQuery_Deserialize;
+
+/**  研究任务列表查询。 */
+export type ListResearchTasksQuery_Deserialize = {
+	project_id?: string | null,
+	task_status?: string | null,
+	page?: number | null,
+	page_size?: number | null,
+	sort_by?: string | null,
+	sort_order?: SortOrder | null,
+};
+
+/**  研究任务列表查询。 */
+export type ListResearchTasksQuery_Serialize = {
+	project_id: string | null,
+	task_status: string | null,
 	page: number | null,
 	page_size: number | null,
 	sort_by: string | null,
@@ -1020,6 +1224,136 @@ export type ProjectTaskDto_Serialize = {
 	updated_at: string,
 };
 
+/**  研究证据 DTO。 */
+export type ResearchEvidenceDto = ResearchEvidenceDto_Serialize | ResearchEvidenceDto_Deserialize;
+
+/**  研究证据 DTO。 */
+export type ResearchEvidenceDto_Deserialize = {
+	id: string,
+	research_source_id: string,
+	evidence_grade: string,
+	methodology?: string | null,
+	sample_description?: string | null,
+	applicable_scope?: string | null,
+	limitations?: string | null,
+	verification_status: string,
+	created_at: string,
+};
+
+/**  研究证据 DTO。 */
+export type ResearchEvidenceDto_Serialize = {
+	id: string,
+	research_source_id: string,
+	evidence_grade: string,
+	methodology: string | null,
+	sample_description: string | null,
+	applicable_scope: string | null,
+	limitations: string | null,
+	verification_status: string,
+	created_at: string,
+};
+
+/**  研究报告 DTO（详情携带当前版本号与正文；列表摘要不带正文）。 */
+export type ResearchReportDto = ResearchReportDto_Serialize | ResearchReportDto_Deserialize;
+
+/**  研究报告 DTO（详情携带当前版本号与正文；列表摘要不带正文）。 */
+export type ResearchReportDto_Deserialize = {
+	id: string,
+	research_task_id: string,
+	title: string,
+	current_version_id?: string | null,
+	report_status: string,
+	revision: number,
+	version_number?: number | null,
+	content?: string | null,
+	created_at: string,
+	updated_at: string,
+};
+
+/**  研究报告 DTO（详情携带当前版本号与正文；列表摘要不带正文）。 */
+export type ResearchReportDto_Serialize = {
+	id: string,
+	research_task_id: string,
+	title: string,
+	current_version_id: string | null,
+	report_status: string,
+	revision: number,
+	version_number: number | null,
+	content: string | null,
+	created_at: string,
+	updated_at: string,
+};
+
+/**  研究资料 DTO。 */
+export type ResearchSourceDto = ResearchSourceDto_Serialize | ResearchSourceDto_Deserialize;
+
+/**  研究资料 DTO。 */
+export type ResearchSourceDto_Deserialize = {
+	id: string,
+	research_task_id: string,
+	source_type?: string | null,
+	title: string,
+	author?: string | null,
+	publisher?: string | null,
+	publication_date?: string | null,
+	source_url?: string | null,
+	doi?: string | null,
+	isbn?: string | null,
+	document_asset_id?: string | null,
+	source_status?: string | null,
+	created_at: string,
+	updated_at: string,
+};
+
+/**  研究资料 DTO。 */
+export type ResearchSourceDto_Serialize = {
+	id: string,
+	research_task_id: string,
+	source_type: string | null,
+	title: string,
+	author: string | null,
+	publisher: string | null,
+	publication_date: string | null,
+	source_url: string | null,
+	doi: string | null,
+	isbn: string | null,
+	document_asset_id: string | null,
+	source_status: string | null,
+	created_at: string,
+	updated_at: string,
+};
+
+/**  研究任务 DTO。 */
+export type ResearchTaskDto = ResearchTaskDto_Serialize | ResearchTaskDto_Deserialize;
+
+/**  研究任务 DTO。 */
+export type ResearchTaskDto_Deserialize = {
+	id: string,
+	project_id: string,
+	title: string,
+	research_question?: string | null,
+	objective?: string | null,
+	scope?: string | null,
+	task_status: string,
+	revision: number,
+	created_at: string,
+	updated_at: string,
+};
+
+/**  研究任务 DTO。 */
+export type ResearchTaskDto_Serialize = {
+	id: string,
+	project_id: string,
+	title: string,
+	research_question: string | null,
+	objective: string | null,
+	scope: string | null,
+	task_status: string,
+	revision: number,
+	created_at: string,
+	updated_at: string,
+};
+
 /**  Result payload for `restore_execute`. */
 export type RestoreExecuteResult = RestoreExecuteResult_Serialize | RestoreExecuteResult_Deserialize;
 
@@ -1096,6 +1430,13 @@ export type RestorePreviewResult_Serialize = {
 	objects: RestoreObject_Serialize[],
 	risks: string[],
 	manifest_present: boolean,
+};
+
+/**  报告审核入参。 */
+export type ReviewResearchReportPayload = {
+	id: string,
+	expected_revision: number,
+	approved: boolean,
 };
 
 /**  One stored system setting entry (`system_settings`). */
@@ -1184,6 +1525,48 @@ export type TopicDto_Serialize = {
 	revision: number,
 	created_at: string,
 	updated_at: string,
+};
+
+/**  选题 ↔ 研究关联入参。 */
+export type TopicLinkResearchPayload = TopicLinkResearchPayload_Serialize | TopicLinkResearchPayload_Deserialize;
+
+/**  选题 ↔ 研究关联入参。 */
+export type TopicLinkResearchPayload_Deserialize = {
+	topic_id: string,
+	research_task_id?: string | null,
+	research_report_id?: string | null,
+	relation_type?: string | null,
+};
+
+/**  选题 ↔ 研究关联入参。 */
+export type TopicLinkResearchPayload_Serialize = {
+	topic_id: string,
+	research_task_id: string | null,
+	research_report_id: string | null,
+	relation_type: string | null,
+};
+
+/**  选题 ↔ 研究关联 DTO。 */
+export type TopicResearchLinkDto = TopicResearchLinkDto_Serialize | TopicResearchLinkDto_Deserialize;
+
+/**  选题 ↔ 研究关联 DTO。 */
+export type TopicResearchLinkDto_Deserialize = {
+	id: string,
+	topic_id: string,
+	research_task_id?: string | null,
+	research_report_id?: string | null,
+	relation_type: string,
+	created_at: string,
+};
+
+/**  选题 ↔ 研究关联 DTO。 */
+export type TopicResearchLinkDto_Serialize = {
+	id: string,
+	topic_id: string,
+	research_task_id: string | null,
+	research_report_id: string | null,
+	relation_type: string,
+	created_at: string,
 };
 
 /**  编辑账号入参。 */
@@ -1275,6 +1658,62 @@ export type UpdateProjectPayload_Serialize = {
 	primary_goal: string | null,
 	target_audience: string | null,
 	planned_publish_at: string | null,
+};
+
+/**  编辑研究资料入参。 */
+export type UpdateResearchSourcePayload = UpdateResearchSourcePayload_Serialize | UpdateResearchSourcePayload_Deserialize;
+
+/**  编辑研究资料入参。 */
+export type UpdateResearchSourcePayload_Deserialize = {
+	id: string,
+	source_type?: string | null,
+	title?: string | null,
+	author?: string | null,
+	publisher?: string | null,
+	publication_date?: string | null,
+	source_url?: string | null,
+	doi?: string | null,
+	isbn?: string | null,
+	document_asset_id?: string | null,
+	source_status?: string | null,
+};
+
+/**  编辑研究资料入参。 */
+export type UpdateResearchSourcePayload_Serialize = {
+	id: string,
+	source_type: string | null,
+	title: string | null,
+	author: string | null,
+	publisher: string | null,
+	publication_date: string | null,
+	source_url: string | null,
+	doi: string | null,
+	isbn: string | null,
+	document_asset_id: string | null,
+	source_status: string | null,
+};
+
+/**  编辑研究任务入参。 */
+export type UpdateResearchTaskPayload = UpdateResearchTaskPayload_Serialize | UpdateResearchTaskPayload_Deserialize;
+
+/**  编辑研究任务入参。 */
+export type UpdateResearchTaskPayload_Deserialize = {
+	id: string,
+	expected_revision: number,
+	title?: string | null,
+	research_question?: string | null,
+	objective?: string | null,
+	scope?: string | null,
+};
+
+/**  编辑研究任务入参。 */
+export type UpdateResearchTaskPayload_Serialize = {
+	id: string,
+	expected_revision: number,
+	title: string | null,
+	research_question: string | null,
+	objective: string | null,
+	scope: string | null,
 };
 
 /**  编辑项目任务入参。 */

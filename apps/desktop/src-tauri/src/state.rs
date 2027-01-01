@@ -8,8 +8,10 @@
 use std::sync::Arc;
 
 use application::{
-    BackupRestoreService, CreatorAccountService, InspirationService, PlatformService,
-    ProjectService, SystemService, TopicService,
+    BackupRestoreService, ClaimEvidenceLinkService, CreatorAccountService, InspirationService,
+    PlatformService, ProjectService, ResearchClaimService, ResearchEvidenceService,
+    ResearchLinkService, ResearchReportService, ResearchSourceService, ResearchTaskService,
+    SystemService, TopicService,
 };
 use infra_sqlite::account::{SqliteCreatorAccountRepository, SqlitePlatformRepository};
 use infra_sqlite::audit::SqliteAuditRepository;
@@ -19,6 +21,12 @@ use infra_sqlite::project::{
 use infra_sqlite::repository::{
     SqliteAuditLogRepository, SqliteBackupRepository, SqliteMigrationRepository,
     SqliteNotificationRepository, SqliteSettingsRepository, SqliteSystemLogRepository,
+};
+use infra_sqlite::research::{
+    SqliteClaimEvidenceLinkRepository, SqliteResearchClaimRepository,
+    SqliteResearchEvidenceRepository, SqliteResearchReportRepository,
+    SqliteResearchSourceRepository, SqliteResearchTaskRepository,
+    SqliteTopicResearchLinkRepository,
 };
 use infra_sqlite::topic::{SqliteInspirationRepository, SqliteTopicRepository};
 use infra_sqlite::SqliteBackupOperations;
@@ -135,6 +143,118 @@ pub(crate) fn topic_not_ready(trace: &TraceId) -> AppError {
     )
 }
 
+/// 研究域已装配的服务句柄（仓储 + 审计适配器已绑定连接池）。
+pub struct ResearchHandles {
+    pub task: ResearchTaskService<
+        SqliteResearchTaskRepository,
+        SqliteProjectRepository,
+        SqliteAuditRepository,
+    >,
+    pub source: ResearchSourceService<
+        SqliteResearchSourceRepository,
+        SqliteResearchTaskRepository,
+        SqliteAuditRepository,
+    >,
+    /// 主张服务；仓储 / 服务已落地，对应 IPC 命令不在本卡冻结清单。
+    #[allow(dead_code)]
+    pub claim: ResearchClaimService<
+        SqliteResearchClaimRepository,
+        SqliteResearchTaskRepository,
+        SqliteAuditRepository,
+    >,
+    pub evidence: ResearchEvidenceService<
+        SqliteResearchEvidenceRepository,
+        SqliteResearchSourceRepository,
+        SqliteAuditRepository,
+    >,
+    /// 主张-证据关联服务；仓储 / 服务已落地，对应 IPC 命令不在本卡冻结清单。
+    #[allow(dead_code)]
+    pub link: ClaimEvidenceLinkService<
+        SqliteClaimEvidenceLinkRepository,
+        SqliteResearchClaimRepository,
+        SqliteResearchEvidenceRepository,
+        SqliteAuditRepository,
+    >,
+    pub report: ResearchReportService<
+        SqliteResearchReportRepository,
+        SqliteResearchTaskRepository,
+        SqliteAuditRepository,
+    >,
+    pub topic_link: ResearchLinkService<
+        SqliteTopicRepository,
+        SqliteResearchTaskRepository,
+        SqliteResearchReportRepository,
+        SqliteTopicResearchLinkRepository,
+        SqliteAuditRepository,
+    >,
+}
+
+impl ResearchHandles {
+    /// 由连接池组装研究域服务句柄（组合根唯一装配点；`lib.rs` setup 与可达性测试共用此构造）。
+    ///
+    /// 构造顺序：研究任务 / 资料 / 主张 / 证据 / 关联 / 报告 / 选题关联仓储 → 审计适配器 →
+    /// 各研究用例服务。仓储构造本身不触库，不会因数据库状态失败；连接打开与迁移失败已在
+    /// setup 前置处理。
+    pub fn assemble(pool: Arc<SqlitePool>) -> Self {
+        let task_repo = SqliteResearchTaskRepository::new(pool.as_ref().clone());
+        let project_repo = SqliteProjectRepository::new(pool.as_ref().clone());
+        let source_repo = SqliteResearchSourceRepository::new(pool.as_ref().clone());
+        let claim_repo = SqliteResearchClaimRepository::new(pool.as_ref().clone());
+        let evidence_repo = SqliteResearchEvidenceRepository::new(pool.as_ref().clone());
+        let link_repo = SqliteClaimEvidenceLinkRepository::new(pool.as_ref().clone());
+        let report_repo = SqliteResearchReportRepository::new(pool.as_ref().clone());
+        let topic_repo = SqliteTopicRepository::new(pool.as_ref().clone());
+        let topic_link_repo = SqliteTopicResearchLinkRepository::new(pool.as_ref().clone());
+        let audit_repo = SqliteAuditRepository::new(pool.as_ref().clone());
+
+        Self {
+            task: ResearchTaskService::new(task_repo.clone(), project_repo, audit_repo.clone()),
+            source: ResearchSourceService::new(
+                source_repo.clone(),
+                task_repo.clone(),
+                audit_repo.clone(),
+            ),
+            claim: ResearchClaimService::new(
+                claim_repo.clone(),
+                task_repo.clone(),
+                audit_repo.clone(),
+            ),
+            evidence: ResearchEvidenceService::new(
+                evidence_repo.clone(),
+                source_repo.clone(),
+                audit_repo.clone(),
+            ),
+            link: ClaimEvidenceLinkService::new(
+                link_repo,
+                claim_repo,
+                evidence_repo,
+                audit_repo.clone(),
+            ),
+            report: ResearchReportService::new(
+                report_repo.clone(),
+                task_repo.clone(),
+                audit_repo.clone(),
+            ),
+            topic_link: ResearchLinkService::new(
+                topic_repo,
+                task_repo,
+                report_repo,
+                topic_link_repo,
+                audit_repo,
+            ),
+        }
+    }
+}
+
+pub(crate) fn research_not_ready(trace: &TraceId) -> AppError {
+    AppError::new(
+        ErrorCode::INTERNAL_ERROR,
+        "研究服务尚未初始化",
+        None,
+        trace.clone(),
+    )
+}
+
 /// 解析账号域句柄；组合根未装配时返回 `INTERNAL_ERROR` 安全错误。
 pub(crate) fn resolve_handles<'a>(
     state: &'a AppState,
@@ -168,6 +288,17 @@ pub(crate) fn resolve_topic_handles<'a>(
         .ok_or_else(|| topic_not_ready(trace))
 }
 
+/// 解析研究域句柄；组合根未装配时返回 `INTERNAL_ERROR` 安全错误。
+pub(crate) fn resolve_research_handles<'a>(
+    state: &'a AppState,
+    trace: &TraceId,
+) -> Result<&'a ResearchHandles, AppError> {
+    state
+        .research_handles
+        .as_ref()
+        .ok_or_else(|| research_not_ready(trace))
+}
+
 /// Concrete system service type shared by the system commands.
 pub type AppSystemService = SystemService<
     SqliteSettingsRepository,
@@ -192,12 +323,15 @@ pub struct AppState {
     pub health: Option<Arc<crate::health::HealthService>>,
     pub project_handles: Option<ProjectHandles>,
     pub topic_handles: Option<TopicHandles>,
+    pub research_handles: Option<ResearchHandles>,
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use application::{ConvertInspirationInput, CreateAccountInput, CreateInspirationInput};
+    use application::{
+        ConvertInspirationInput, CreateAccountInput, CreateInspirationInput, TopicResearchLinkInput,
+    };
     use domain::topic::InspirationListQuery;
     use infra_sqlite::connection::connect;
     use infra_sqlite::migrations::MigrationRunner;
@@ -252,6 +386,7 @@ mod tests {
             health: None,
             project_handles: None,
             topic_handles: None,
+            research_handles: None,
         };
 
         // 句柄解析（与命令层 `resolve_handles` 同一取值路径）。
@@ -356,6 +491,7 @@ mod tests {
             health: None,
             project_handles: None,
             topic_handles: None,
+            research_handles: None,
         };
         let trace = TraceId::generate();
         match resolve_handles(&state, &trace) {
@@ -393,6 +529,7 @@ mod tests {
             health: None,
             project_handles: Some(handles),
             topic_handles: None,
+            research_handles: None,
         };
         let resolved = state
             .project_handles
@@ -553,6 +690,7 @@ mod tests {
             health: None,
             project_handles: None,
             topic_handles: Some(handles),
+            research_handles: None,
         };
         let resolved = state
             .topic_handles
@@ -609,6 +747,290 @@ mod tests {
         .expect("list inspirations via assembled service");
         assert_eq!(listed.total, 1);
         assert_eq!(listed.items[0].id, inspiration.id);
+
+        drop(pool);
+        cleanup(&path);
+    }
+
+    /// 装配可达性证据：组合根构造出的研究句柄必须为 `Some`，且经真实临时 SQLite
+    /// 完成 任务 → 资料 → 证据 → 主张 → 关联 → 报告（版本创建 + 恢复为新版本）→ 选题关联 链路。
+    #[test]
+    fn assembled_research_handles_are_reachable_and_succeed_happy_path() {
+        let path = temp_db_path();
+        let pool = tauri::async_runtime::block_on(async {
+            let pool = connect(&path)
+                .await
+                .expect("open temporary sqlite database");
+            MigrationRunner::new("0.0.0-test")
+                .run(&pool)
+                .await
+                .expect("apply migrations on empty database");
+            pool
+        });
+        let pool = Arc::new(pool);
+
+        let handles = ResearchHandles::assemble(pool.clone());
+        let state = AppState {
+            service: None,
+            backup_service: None,
+            account_handles: None,
+            health: None,
+            project_handles: None,
+            topic_handles: None,
+            research_handles: Some(handles),
+        };
+        let resolved = state
+            .research_handles
+            .as_ref()
+            .expect("research_handles 装配后必须为 Some");
+
+        // 种子平台 / 账号 / 项目 / 选题（直接写临时库，仅测试夹具）。
+        tauri::async_runtime::block_on(async {
+            sqlx::query(
+                "INSERT INTO platforms (id, platform_code, platform_name, platform_type, status)
+                 VALUES (?, ?, ?, 'video', 'active')",
+            )
+            .bind("plat-1")
+            .bind("douyin")
+            .bind("抖音")
+            .execute(&*pool)
+            .await
+            .expect("seed active platform");
+            sqlx::query(
+                "INSERT INTO creator_accounts (id, name, platform_id, status)
+                 VALUES (?, ?, ?, 'active')",
+            )
+            .bind("acc-1")
+            .bind("我的账号")
+            .bind("plat-1")
+            .execute(&*pool)
+            .await
+            .expect("seed creator account");
+            sqlx::query(
+                "INSERT INTO content_projects (id, project_code, project_name, creator_account_id, platform_id, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+            )
+            .bind("proj-1")
+            .bind("P-1")
+            .bind("第一条视频")
+            .bind("acc-1")
+            .bind("plat-1")
+            .execute(&*pool)
+            .await
+            .expect("seed content project");
+            sqlx::query(
+                "INSERT INTO topics (id, title, created_at, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+            )
+                .bind("topic-1")
+                .bind("研究关联选题")
+                .execute(&*pool)
+                .await
+                .expect("seed topic");
+        });
+
+        let trace = TraceId::generate();
+
+        let task = tauri::async_runtime::block_on(async {
+            resolved
+                .task
+                .create(
+                    application::CreateResearchTaskInput {
+                        project_id: "proj-1".to_owned(),
+                        title: "外墙板市场调研".to_owned(),
+                        research_question: Some("本地市场需求如何？".to_owned()),
+                        objective: None,
+                        scope: None,
+                    },
+                    &trace,
+                )
+                .await
+        })
+        .expect("create research task");
+        assert_eq!(
+            task.task_status,
+            domain::research::ResearchTaskStatus::PendingResearch
+        );
+
+        let source = tauri::async_runtime::block_on(async {
+            resolved
+                .source
+                .create(
+                    application::CreateResearchSourceInput {
+                        research_task_id: task.id.clone(),
+                        source_type: Some("industry".to_owned()),
+                        title: "行业研究报告".to_owned(),
+                        author: None,
+                        publisher: None,
+                        publication_date: None,
+                        source_url: None,
+                        doi: None,
+                        isbn: None,
+                        document_asset_id: None,
+                        source_status: None,
+                    },
+                    &trace,
+                )
+                .await
+        })
+        .expect("create research source");
+
+        let evidence = tauri::async_runtime::block_on(async {
+            resolved
+                .evidence
+                .create(
+                    application::CreateResearchEvidenceInput {
+                        research_source_id: source.id.clone(),
+                        evidence_grade: "B".to_owned(),
+                        methodology: None,
+                        sample_description: None,
+                        applicable_scope: None,
+                        limitations: None,
+                        verification_status: None,
+                    },
+                    &trace,
+                )
+                .await
+        })
+        .expect("create B-grade evidence");
+        assert_eq!(evidence.evidence_grade, domain::research::EvidenceGrade::B);
+
+        let claim = tauri::async_runtime::block_on(async {
+            resolved
+                .claim
+                .create(
+                    application::CreateResearchClaimInput {
+                        research_task_id: task.id.clone(),
+                        claim_text: "本地外墙板需求稳定".to_owned(),
+                        confidence_level: None,
+                        limitations: None,
+                    },
+                    &trace,
+                )
+                .await
+        })
+        .expect("create research claim");
+
+        let link = tauri::async_runtime::block_on(async {
+            resolved
+                .link
+                .add(
+                    application::CreateClaimEvidenceLinkInput {
+                        claim_id: claim.id.clone(),
+                        evidence_id: evidence.id.clone(),
+                        support_type: "supports".to_owned(),
+                        relevance_note: None,
+                    },
+                    &trace,
+                )
+                .await
+        })
+        .expect("link claim to evidence");
+        assert_eq!(link.support_type, domain::research::SupportType::Supports);
+
+        let report = tauri::async_runtime::block_on(async {
+            resolved
+                .report
+                .create(
+                    application::CreateResearchReportInput {
+                        research_task_id: task.id.clone(),
+                        title: "首版研究报告".to_owned(),
+                        content: "报告正文".to_owned(),
+                    },
+                    &trace,
+                )
+                .await
+        })
+        .expect("create research report");
+
+        let versions = tauri::async_runtime::block_on(resolved.report.list_versions(&report.id))
+            .expect("list report versions");
+        assert_eq!(versions.len(), 1);
+        assert_eq!(versions[0].version_number, 1);
+
+        let restored = tauri::async_runtime::block_on(async {
+            resolved
+                .report
+                .restore_version(
+                    application::RestoreReportVersionInput {
+                        id: report.id.clone(),
+                        source_version_id: versions[0].id.clone(),
+                        created_by: None,
+                    },
+                    &trace,
+                )
+                .await
+        })
+        .expect("restore as new version");
+        assert_eq!(restored.version_number, 2);
+        assert_eq!(
+            restored.restored_from_version_id,
+            Some(versions[0].id.clone())
+        );
+
+        let versions_after =
+            tauri::async_runtime::block_on(resolved.report.list_versions(&report.id))
+                .expect("list versions after restore");
+        assert_eq!(versions_after.len(), 2);
+        assert_eq!(versions_after[0].id, versions[0].id);
+        assert_eq!(versions_after[1].id, restored.id);
+
+        tauri::async_runtime::block_on(async {
+            resolved
+                .topic_link
+                .link(
+                    TopicResearchLinkInput {
+                        topic_id: "topic-1".to_owned(),
+                        research_task_id: Some(task.id.clone()),
+                        research_report_id: None,
+                        relation_type: None,
+                    },
+                    &trace,
+                )
+                .await
+        })
+        .expect("link topic to research task");
+
+        // AI 推断不得标记为 A 级证据（docs/15 §3.2）。
+        let ai_source = tauri::async_runtime::block_on(async {
+            resolved
+                .source
+                .create(
+                    application::CreateResearchSourceInput {
+                        research_task_id: task.id.clone(),
+                        source_type: Some("ai_generated".to_owned()),
+                        title: "AI 推断资料".to_owned(),
+                        author: None,
+                        publisher: None,
+                        publication_date: None,
+                        source_url: None,
+                        doi: None,
+                        isbn: None,
+                        document_asset_id: None,
+                        source_status: None,
+                    },
+                    &trace,
+                )
+                .await
+        })
+        .expect("create ai-generated source");
+        let ai_evidence = tauri::async_runtime::block_on(async {
+            resolved
+                .evidence
+                .create(
+                    application::CreateResearchEvidenceInput {
+                        research_source_id: ai_source.id.clone(),
+                        evidence_grade: "A".to_owned(),
+                        methodology: None,
+                        sample_description: None,
+                        applicable_scope: None,
+                        limitations: None,
+                        verification_status: None,
+                    },
+                    &trace,
+                )
+                .await
+        });
+        assert!(ai_evidence.is_err());
 
         drop(pool);
         cleanup(&path);

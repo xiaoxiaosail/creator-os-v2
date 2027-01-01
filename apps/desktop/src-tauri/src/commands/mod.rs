@@ -3,6 +3,7 @@
 pub mod account;
 pub mod backup;
 pub mod project;
+pub mod research;
 pub mod system;
 pub mod topic;
 
@@ -57,5 +58,20 @@ pub fn register(builder: Builder<Wry>) -> Builder<Wry> {
         topic::topic_update,
         topic::topic_archive,
         topic::topic_convert_to_project,
+        research::research_task_list,
+        research::research_task_get,
+        research::research_task_create,
+        research::research_task_update,
+        research::research_source_list,
+        research::research_source_get,
+        research::research_source_create,
+        research::research_source_update,
+        research::research_evidence_list,
+        research::research_evidence_create,
+        research::research_report_list,
+        research::research_report_get,
+        research::research_report_create,
+        research::research_report_review,
+        research::topic_link_research,
     ])
 }
