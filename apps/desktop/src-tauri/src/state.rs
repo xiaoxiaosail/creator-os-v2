@@ -7,7 +7,7 @@
 
 use std::sync::Arc;
 
-use application::{AiTaskService, AssetService, ImportService};
+use application::{AiTaskService, ApprovalService, AssetService, ImportService};
 use application::{
     BackupRestoreService, ClaimEvidenceLinkService, CreatorAccountService, InspirationService,
     PlatformService, ProjectService, ResearchClaimService, ResearchEvidenceService,
@@ -25,9 +25,9 @@ use infra_sqlite::project::{
     SqliteProjectNoteRepository, SqliteProjectRepository, SqliteProjectTaskRepository,
 };
 use infra_sqlite::repository::{
-    SqliteAiTaskRepository, SqliteAuditLogRepository, SqliteBackupRepository,
-    SqliteMigrationRepository, SqliteNotificationRepository, SqliteOutboxRepository,
-    SqliteSettingsRepository, SqliteSystemLogRepository,
+    SqliteAiApprovalRepository, SqliteAiTaskRepository, SqliteAuditLogRepository,
+    SqliteBackupRepository, SqliteMigrationRepository, SqliteNotificationRepository,
+    SqliteOutboxRepository, SqliteSettingsRepository, SqliteSystemLogRepository,
 };
 use infra_sqlite::research::{
     SqliteClaimEvidenceLinkRepository, SqliteResearchClaimRepository,
@@ -498,10 +498,40 @@ impl AiTaskHandles {
     }
 }
 
+/// 执行前审批域已装配的服务句柄（仓储 + Outbox + 审计适配器已绑定连接池）。
+pub struct ApprovalHandles {
+    pub approval:
+        ApprovalService<SqliteAiApprovalRepository, SqliteOutboxRepository, SqliteAuditRepository>,
+}
+
+impl ApprovalHandles {
+    /// 由连接池组装审批域服务句柄（组合根唯一装配点；`lib.rs` setup 与可达性测试共用此构造）。
+    ///
+    /// 构造顺序：审批仓储 → Outbox 仓储 → 审计适配器 → 审批服务。仓储构造本身不触库，
+    /// 不会因数据库状态失败；连接打开与迁移失败已在 setup 前置处理。
+    pub fn assemble(pool: Arc<SqlitePool>) -> Self {
+        let approval_repo = SqliteAiApprovalRepository::new(pool.as_ref().clone());
+        let outbox_repo = SqliteOutboxRepository::new(pool.as_ref().clone());
+        let audit_repo = SqliteAuditRepository::new(pool.as_ref().clone());
+        Self {
+            approval: ApprovalService::new(approval_repo, outbox_repo, audit_repo),
+        }
+    }
+}
+
 pub(crate) fn ai_task_not_ready(trace: &TraceId) -> AppError {
     AppError::new(
         ErrorCode::INTERNAL_ERROR,
         "AI 任务服务尚未初始化",
+        None,
+        trace.clone(),
+    )
+}
+
+pub(crate) fn approval_not_ready(trace: &TraceId) -> AppError {
+    AppError::new(
+        ErrorCode::INTERNAL_ERROR,
+        "审批服务尚未初始化",
         None,
         trace.clone(),
     )
@@ -517,6 +547,17 @@ pub(crate) fn resolve_ai_task_handles<'a>(
         .ok_or_else(|| ai_task_not_ready(trace))
 }
 
+/// 解析审批域句柄；组合根未装配时返回 `INTERNAL_ERROR` 安全错误。
+pub(crate) fn resolve_approval_handles<'a>(
+    state: &'a AppState,
+    trace: &TraceId,
+) -> Result<&'a ApprovalHandles, AppError> {
+    state
+        .approval_handles
+        .as_ref()
+        .ok_or_else(|| approval_not_ready(trace))
+}
+
 /// Shared application state managed by Tauri.
 #[derive(Default)]
 pub struct AppState {
@@ -525,6 +566,7 @@ pub struct AppState {
     /// Backup / restore service; initialized alongside the system service.
     pub backup_service: Option<Arc<AppBackupService>>,
     pub account_handles: Option<AccountHandles>,
+    pub approval_handles: Option<ApprovalHandles>,
     /// 健康检查服务（W1-06）；app_health_get 使用，未装配时命令返回安全错误。
     pub health: Option<Arc<crate::health::HealthService>>,
     pub project_handles: Option<ProjectHandles>,
@@ -593,6 +635,7 @@ mod tests {
             service: None,
             backup_service: None,
             account_handles: Some(handles),
+            approval_handles: None,
             health: None,
             project_handles: None,
             topic_handles: None,
@@ -702,6 +745,7 @@ mod tests {
             service: None,
             backup_service: None,
             account_handles: None,
+            approval_handles: None,
             health: None,
             project_handles: None,
             topic_handles: None,
@@ -744,6 +788,7 @@ mod tests {
             service: None,
             backup_service: None,
             account_handles: None,
+            approval_handles: None,
             health: None,
             project_handles: Some(handles),
             topic_handles: None,
@@ -909,6 +954,7 @@ mod tests {
             service: None,
             backup_service: None,
             account_handles: None,
+            approval_handles: None,
             health: None,
             project_handles: None,
             topic_handles: Some(handles),
@@ -1000,6 +1046,7 @@ mod tests {
             service: None,
             backup_service: None,
             account_handles: None,
+            approval_handles: None,
             health: None,
             project_handles: None,
             topic_handles: None,
@@ -1288,6 +1335,7 @@ mod tests {
             service: None,
             backup_service: None,
             account_handles: None,
+            approval_handles: None,
             health: None,
             project_handles: None,
             topic_handles: None,

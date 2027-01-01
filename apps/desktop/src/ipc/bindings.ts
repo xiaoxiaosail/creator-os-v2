@@ -70,6 +70,14 @@ export const commands = {
 	aiTaskList: (query: ListAiTasksQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PageResult<AiTaskDto_Serialize>>("ai_task_list", { query }, options),
 	/** 按 ID 读取 AI 任务。 */
 	aiTaskGet: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<AiTaskDto_Serialize>("ai_task_get", { id }, options),
+	/** 列出审批记录；读取前服务层会做一次到期销毁兜底检查（docs/09 §3.4）。 */
+	aiApprovalList: (query: ListApprovalsQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ApprovalDto_Serialize[]>("ai_approval_list", { query }, options),
+	/** 按 id 读取审批详情。 */
+	aiApprovalGet: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ApprovalDto_Serialize>("ai_approval_get", { id }, options),
+	/** 审批决策：通过 / 拒绝 / 要求修改（docs/09 §5.2）。 */
+	aiApprovalDecide: (payload: DecideApprovalPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ApprovalDto_Serialize>("ai_approval_decide", { payload }, options),
+	/** 取消审批：任务取消 / 发起者撤回 / 关联任务进入终态未执行（docs/09 §5.4）。 */
+	aiApprovalCancel: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ApprovalDto_Serialize>("ai_approval_cancel", { id }, options),
 	/** 分页查询项目。 */
 	projectList: (query: ListProjectsQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PageResult<ProjectDto_Serialize>>("project_list", { query }, options),
 	/** 按 id 读取项目。 */
@@ -477,6 +485,47 @@ export type AppError_Serialize = {
 	message: string,
 	/**  Server-generated correlation ID propagated through the command call chain. */
 	trace_id: string,
+};
+
+/**  审批记录 DTO（销毁后载荷为空，仅留最小元数据；docs/09 §3.4）。 */
+export type ApprovalDto = ApprovalDto_Serialize | ApprovalDto_Deserialize;
+
+/**  审批记录 DTO（销毁后载荷为空，仅留最小元数据；docs/09 §3.4）。 */
+export type ApprovalDto_Deserialize = {
+	id: string,
+	task_id: string,
+	task_run_id?: string | null,
+	operation_type: string,
+	target_object_type: string,
+	target_object_id?: string | null,
+	proposed_change_reference?: string | null,
+	status: string,
+	approver_id?: string | null,
+	approval_comment?: string | null,
+	approval_date: string,
+	reviewed_at?: string | null,
+	approved_at?: string | null,
+	destroyed_at?: string | null,
+	created_at: string,
+};
+
+/**  审批记录 DTO（销毁后载荷为空，仅留最小元数据；docs/09 §3.4）。 */
+export type ApprovalDto_Serialize = {
+	id: string,
+	task_id: string,
+	task_run_id: string | null,
+	operation_type: string,
+	target_object_type: string,
+	target_object_id: string | null,
+	proposed_change_reference: string | null,
+	status: string,
+	approver_id: string | null,
+	approval_comment: string | null,
+	approval_date: string,
+	reviewed_at: string | null,
+	approved_at: string | null,
+	destroyed_at: string | null,
+	created_at: string,
 };
 
 /**  归档账号入参。 */
@@ -1245,6 +1294,27 @@ export type DatabaseStatus = {
 	failed_migrations: number,
 };
 
+/**  审批决策入参。 */
+export type DecideApprovalPayload = DecideApprovalPayload_Serialize | DecideApprovalPayload_Deserialize;
+
+/**  审批决策入参。 */
+export type DecideApprovalPayload_Deserialize = {
+	id: string,
+	/**  `approve` / `reject` / `request_change`。 */
+	decision: string,
+	approver_id?: string | null,
+	comment?: string | null,
+};
+
+/**  审批决策入参。 */
+export type DecideApprovalPayload_Serialize = {
+	id: string,
+	/**  `approve` / `reject` / `request_change`。 */
+	decision: string,
+	approver_id: string | null,
+	comment: string | null,
+};
+
 /**
  *  单个健康检查项。`detail` 只携带归一化摘要，不含 SQL、路径或凭据
  *  （W10-N-04 口径）。
@@ -1444,6 +1514,29 @@ export type ListAiTasksQuery_Serialize = {
 	page_size: number | null,
 	sort_by: string | null,
 	sort_order: SortOrder | null,
+};
+
+/**  审批列表查询入参（docs/09 §3.3 今日 / 历史分组、§7.1 筛选）。 */
+export type ListApprovalsQuery = ListApprovalsQuery_Serialize | ListApprovalsQuery_Deserialize;
+
+/**  审批列表查询入参（docs/09 §3.3 今日 / 历史分组、§7.1 筛选）。 */
+export type ListApprovalsQuery_Deserialize = {
+	/**  `today` / `history` / `all`；缺省 `all`。 */
+	scope?: string | null,
+	status?: string | null,
+	operation_type?: string | null,
+	task_id?: string | null,
+	limit?: number | null,
+};
+
+/**  审批列表查询入参（docs/09 §3.3 今日 / 历史分组、§7.1 筛选）。 */
+export type ListApprovalsQuery_Serialize = {
+	/**  `today` / `history` / `all`；缺省 `all`。 */
+	scope: string | null,
+	status: string | null,
+	operation_type: string | null,
+	task_id: string | null,
+	limit: number | null,
 };
 
 export type ListAssetsQuery = ListAssetsQuery_Serialize | ListAssetsQuery_Deserialize;

@@ -2,6 +2,7 @@
 
 pub mod account;
 pub mod ai_task;
+pub mod approval;
 pub mod asset;
 pub mod backup;
 pub mod project;
@@ -43,6 +44,10 @@ pub fn register(builder: Builder<Wry>) -> Builder<Wry> {
         ai_task::ai_task_submit,
         ai_task::ai_task_list,
         ai_task::ai_task_get,
+        approval::ai_approval_list,
+        approval::ai_approval_get,
+        approval::ai_approval_decide,
+        approval::ai_approval_cancel,
         project::project_list,
         project::project_get,
         project::project_create,
