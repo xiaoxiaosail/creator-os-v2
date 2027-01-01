@@ -10,4 +10,5 @@ workspace = true
 [dependencies]
 domain = { path = "../domain" }
 serde_json = { workspace = true }
+sha2 = { workspace = true }
 shared = { path = "../shared" }

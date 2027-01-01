@@ -65,6 +65,7 @@ version = "0.1.0"
 dependencies = [
  "domain",
  "serde_json",
+ "sha2",
  "shared",
 ]
 
@@ -1613,6 +1614,7 @@ name = "infra-sqlite"
 version = "0.1.0"
 dependencies = [
  "application",
+ "chrono",
  "domain",
  "hex",
  "serde_json",
@@ -4620,8 +4622,13 @@ name = "worker"
 version = "0.1.0"
 dependencies = [
  "application",
+ "domain",
  "infra-sqlite",
+ "serde_json",
  "shared",
+ "sqlx",
+ "tokio",
+ "uuid",
 ]
 
 [[package]]

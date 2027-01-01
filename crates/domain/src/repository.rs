@@ -9,7 +9,10 @@ use std::future::Future;
 
 use shared::error::AppError;
 
-use crate::status::{AiTaskStatus, ApprovalStatus, WorkflowRunStatus};
+use crate::status::{
+    AiTaskStatus, ApprovalStatus, BackgroundJobStatus, IdempotencyStatus, OutboxEventStatus,
+    WorkflowDefinitionStatus, WorkflowRunStatus,
+};
 
 /// 新建 AI 任务命令。
 #[derive(Debug, Clone)]
@@ -166,4 +169,320 @@ pub trait WorkflowRunRepository {
         &self,
         id: &str,
     ) -> impl Future<Output = Result<Option<WorkflowRunRecord>, AppError>> + Send;
+
+    /// 按项目（可空）列运行实例，最新在前；`limit` 上限由调用方约束。
+    fn list_runs(
+        &self,
+        related_project_id: Option<&str>,
+        limit: u32,
+    ) -> impl Future<Output = Result<Vec<WorkflowRunRecord>, AppError>> + Send;
+
+    /// 更新运行状态（调用方须先通过状态机校验合法转移）。
+    fn update_status(
+        &self,
+        id: &str,
+        status: WorkflowRunStatus,
+    ) -> impl Future<Output = Result<(), AppError>> + Send;
+
+    /// 更新当前步骤标记（仅展示与恢复用；完整状态以步骤运行为准）。
+    fn update_current_step(
+        &self,
+        id: &str,
+        current_step: Option<&str>,
+    ) -> impl Future<Output = Result<(), AppError>> + Send;
+}
+
+// ---------------------------------------------------------------------------
+// W3-08：后台任务 / Outbox / 幂等键 / 工作流定义端口。
+// 口径：docs/10 §2.1、§5、§6、§7；docs/04 V1.2.8、V1.2.10、V1.2.13。
+// ---------------------------------------------------------------------------
+
+/// 新建后台任务命令。
+#[derive(Debug, Clone)]
+pub struct NewBackgroundJob {
+    pub id: String,
+    /// 任务编码（对应工作流步骤 / 业务动作，如 `asset_import.scan`）。
+    pub job_code: String,
+    /// 队列名：`default` / `ai` / `import` / `backup` / `index`（docs/10 §6.3）。
+    pub queue_name: String,
+    pub idempotency_key: Option<String>,
+    pub max_attempts: i32,
+    pub input_json: Option<String>,
+}
+
+/// 后台任务持久化记录。
+#[derive(Debug, Clone)]
+pub struct BackgroundJobRecord {
+    pub id: String,
+    pub job_code: String,
+    pub queue_name: String,
+    pub idempotency_key: Option<String>,
+    pub status: BackgroundJobStatus,
+    pub progress: i32,
+    pub input_json: Option<String>,
+    pub result_json: Option<String>,
+    pub error_message: Option<String>,
+    pub error_code: Option<String>,
+    pub attempt_count: i32,
+    pub max_attempts: i32,
+    pub next_retry_at: Option<String>,
+    pub locked_at: Option<String>,
+    pub locked_by: Option<String>,
+    pub heartbeat_at: Option<String>,
+    pub cancel_requested_at: Option<String>,
+    pub started_at: Option<String>,
+    pub completed_at: Option<String>,
+    pub created_at: String,
+}
+
+/// 后台任务仓储端口（docs/10 §6.1–6.3、docs/06 §9.2）。
+///
+/// 领取必须是单条原子条件更新，保证多 Worker 并发下唯一领取；租约超时后
+/// 任务可被其他 Worker 重新领取，副作用由幂等键兜底。
+pub trait BackgroundJobRepository {
+    /// 插入一条后台任务（初始 `pending`）并返回落库记录。
+    fn create(
+        &self,
+        new: NewBackgroundJob,
+    ) -> impl Future<Output = Result<BackgroundJobRecord, AppError>> + Send;
+
+    /// 按 ID 查询任务；不存在返回 `Ok(None)`。
+    fn find_by_id(
+        &self,
+        id: &str,
+    ) -> impl Future<Output = Result<Option<BackgroundJobRecord>, AppError>> + Send;
+
+    /// 原子领取一条到期任务：置 `running`，写 `locked_by / locked_at / heartbeat_at`，
+    /// `attempt_count` 加一；无到期任务返回 `Ok(None)`。
+    ///
+    /// 到期条件：状态为 `pending` / `retry_scheduled`，且 `next_retry_at` 为空或
+    /// 不晚于 `now`；未请求取消。`queue` 为空时不限队列。
+    fn claim_next(
+        &self,
+        queue: Option<&str>,
+        worker_id: &str,
+        now: &str,
+    ) -> impl Future<Output = Result<Option<BackgroundJobRecord>, AppError>> + Send;
+
+    /// 刷新租约心跳（仅持有该锁的 Worker 可续期）。
+    fn heartbeat(
+        &self,
+        id: &str,
+        worker_id: &str,
+        now: &str,
+    ) -> impl Future<Output = Result<(), AppError>> + Send;
+
+    /// 标记成功：写结果、进度与完成时间，置 `succeeded`。
+    fn mark_succeeded(
+        &self,
+        id: &str,
+        result_json: Option<&str>,
+        progress: i32,
+        now: &str,
+    ) -> impl Future<Output = Result<(), AppError>> + Send;
+
+    /// 标记失败：`retryable = false`（业务校验、配置缺失等不可重试错误）直接落
+    /// `failed` 终态、清锁、不写 `next_retry_at`，不受剩余 attempt 数影响；
+    /// `retryable = true` 且未达 `max_attempts` 时按 `retry_after_ms` 进入
+    /// `retry_scheduled`（退避时间为空则回到 `pending`），达上限置 `failed` 终态。
+    fn mark_failed(
+        &self,
+        id: &str,
+        error_code: &str,
+        error_message: &str,
+        retryable: bool,
+        retry_after_ms: Option<i64>,
+        now: &str,
+    ) -> impl Future<Output = Result<(), AppError>> + Send;
+
+    /// 请求取消：写 `cancel_requested_at`；Worker 在步骤边界检查后进入 `cancelled`。
+    fn request_cancel(
+        &self,
+        id: &str,
+        now: &str,
+    ) -> impl Future<Output = Result<(), AppError>> + Send;
+
+    /// 标记任务为已取消：Worker 在步骤边界检查到取消请求时落终态。
+    fn mark_cancelled(
+        &self,
+        id: &str,
+        now: &str,
+    ) -> impl Future<Output = Result<(), AppError>> + Send;
+
+    /// 崩溃恢复：把心跳超时的 `running` 任务重新入队（清锁、清退避时间），
+    /// 返回被回收的任务列表。
+    fn recover_expired(
+        &self,
+        worker_id: &str,
+        lease_timeout_ms: i64,
+        now: &str,
+    ) -> impl Future<Output = Result<Vec<BackgroundJobRecord>, AppError>> + Send;
+
+    /// 列出任务（可按队列过滤），最新在前。
+    fn list(
+        &self,
+        queue: Option<&str>,
+        limit: u32,
+    ) -> impl Future<Output = Result<Vec<BackgroundJobRecord>, AppError>> + Send;
+
+    /// 手动重试：仅 `failed` 任务可重新入队；终态 `succeeded` / `cancelled` 返回
+    /// `JOB_NOT_RETRYABLE`。
+    fn retry(
+        &self,
+        id: &str,
+        now: &str,
+    ) -> impl Future<Output = Result<BackgroundJobRecord, AppError>> + Send;
+}
+
+/// 新建 Outbox 事件命令（由 `EventEnvelope` 映射）。
+#[derive(Debug, Clone)]
+pub struct NewOutboxEvent {
+    pub id: String,
+    pub aggregate_type: String,
+    pub aggregate_id: String,
+    pub event_type: String,
+    pub event_version: i32,
+    pub payload_json: String,
+}
+
+/// Outbox 事件持久化记录。
+#[derive(Debug, Clone)]
+pub struct OutboxEventRecord {
+    pub id: String,
+    pub aggregate_type: String,
+    pub aggregate_id: String,
+    pub event_type: String,
+    pub event_version: i32,
+    pub payload_json: String,
+    pub status: OutboxEventStatus,
+    pub created_at: String,
+    pub published_at: Option<String>,
+    pub attempt_count: i32,
+    pub last_error: Option<String>,
+}
+
+/// Outbox 仓储端口（docs/10 §7.1–7.2、docs/04 V1.2.13）。
+pub trait OutboxRepository {
+    /// 写入一条待派发事件（与业务写入同事务由应用层编排）。
+    fn create(
+        &self,
+        new: NewOutboxEvent,
+    ) -> impl Future<Output = Result<OutboxEventRecord, AppError>> + Send;
+
+    /// 领取待派发事件（P0 单 Worker 模型；按创建时间升序）。
+    fn claim_pending(
+        &self,
+        limit: u32,
+    ) -> impl Future<Output = Result<Vec<OutboxEventRecord>, AppError>> + Send;
+
+    /// 标记已发布。
+    fn mark_published(
+        &self,
+        id: &str,
+        now: &str,
+    ) -> impl Future<Output = Result<(), AppError>> + Send;
+
+    /// 记录一次派发失败：`attempt_count` 加一；`retryable = false`（如未注册处理器）
+    /// 直接置 `failed` 终态；`retryable = true` 时达 `max_attempts` 置 `failed`，
+    /// 否则回到 `pending` 等待下次派发。
+    fn mark_failed(
+        &self,
+        id: &str,
+        error: &str,
+        retryable: bool,
+        now: &str,
+        max_attempts: u32,
+    ) -> impl Future<Output = Result<(), AppError>> + Send;
+}
+
+/// 幂等键持久化记录。
+#[derive(Debug, Clone)]
+pub struct IdempotencyRecord {
+    pub id: String,
+    pub scope: String,
+    pub idempotency_key: String,
+    pub request_hash: String,
+    pub response_reference: Option<String>,
+    pub operation_status: IdempotencyStatus,
+    pub expires_at: Option<String>,
+    pub created_at: String,
+}
+
+/// 注册结果：新键 / 同哈希重放 / 哈希冲突。
+#[derive(Debug, Clone)]
+pub enum IdempotencyOutcome {
+    Fresh(IdempotencyRecord),
+    Replayed(IdempotencyRecord),
+    Conflict,
+}
+
+/// 幂等键仓储端口（docs/04 V1.2.8、V1.2.10 `UNIQUE(scope, idempotency_key)`）。
+pub trait IdempotencyRepository {
+    /// 登记幂等键：
+    /// - 不存在：插入 `in_progress`，返回 `Fresh`；
+    /// - 已存在且 `request_hash` 一致：返回 `Replayed`（不覆盖旧结果）；
+    /// - 已存在但 `request_hash` 不同：返回 `Conflict`，不得复用旧结果。
+    fn register(
+        &self,
+        scope: &str,
+        key: &str,
+        request_hash: &str,
+        expires_at: Option<&str>,
+    ) -> impl Future<Output = Result<IdempotencyOutcome, AppError>> + Send;
+
+    /// 登记完成结果（`completed` / `failed` / `conflict`）并写响应引用。
+    fn complete(
+        &self,
+        id: &str,
+        response_reference: Option<&str>,
+        status: IdempotencyStatus,
+    ) -> impl Future<Output = Result<(), AppError>> + Send;
+
+    /// 按作用域与键查询；不存在返回 `Ok(None)`。
+    fn find(
+        &self,
+        scope: &str,
+        key: &str,
+    ) -> impl Future<Output = Result<Option<IdempotencyRecord>, AppError>> + Send;
+}
+
+/// 待播种的工作流定义（P0 基线 v1.0.0）。
+#[derive(Debug, Clone)]
+pub struct SeedWorkflowDefinition {
+    pub workflow_code: String,
+    pub workflow_name: String,
+    pub workflow_version: String,
+    pub definition_json: String,
+}
+
+/// 工作流定义持久化记录。
+#[derive(Debug, Clone)]
+pub struct WorkflowDefinitionRecord {
+    pub id: String,
+    pub workflow_code: String,
+    pub workflow_name: String,
+    pub workflow_version: String,
+    pub definition_json: String,
+    pub status: WorkflowDefinitionStatus,
+    pub created_at: String,
+}
+
+/// 工作流定义仓储端口（docs/10 §2.3、§4.1）。
+pub trait WorkflowDefinitionRepository {
+    /// 列出全部 `enabled` 定义，按编码排序。
+    fn list_enabled(
+        &self,
+    ) -> impl Future<Output = Result<Vec<WorkflowDefinitionRecord>, AppError>> + Send;
+
+    /// 按编码查启用定义；不存在或已停用返回 `Ok(None)`。
+    fn find_enabled_by_code(
+        &self,
+        code: &str,
+    ) -> impl Future<Output = Result<Option<WorkflowDefinitionRecord>, AppError>> + Send;
+
+    /// 按 `(workflow_code, workflow_version)` 幂等播种缺失的定义；已存在不覆盖。
+    fn seed_if_missing(
+        &self,
+        seeds: &[SeedWorkflowDefinition],
+    ) -> impl Future<Output = Result<(), AppError>> + Send;
 }
