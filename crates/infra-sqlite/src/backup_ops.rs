@@ -14,8 +14,9 @@
 //! No absolute filesystem path leaves this adapter or reaches the error envelope
 //! (docs/16 §3.1).
 
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use hex::encode as hex_encode;
 use sha2::{Digest, Sha256};
@@ -50,11 +51,36 @@ pub struct BackupPaths {
 pub struct SqliteBackupOperations {
     pool: Arc<SqlitePool>,
     paths: BackupPaths,
+    /// Set once a database restore has invalidated the live pool. After that the
+    /// pool is closed and backup/restore writes are rejected until restart.
+    restart_required: Arc<AtomicBool>,
 }
 
 impl SqliteBackupOperations {
     pub fn new(pool: Arc<SqlitePool>, paths: BackupPaths) -> Self {
-        Self { pool, paths }
+        Self {
+            pool,
+            paths,
+            restart_required: Arc::new(AtomicBool::new(false)),
+        }
+    }
+
+    /// True after a database restore invalidated the in-process pool.
+    fn restart_required(&self) -> bool {
+        self.restart_required.load(Ordering::SeqCst)
+    }
+
+    /// Rejects operations once the pool has been invalidated by a restore.
+    fn reject_if_restart_required(&self) -> Result<(), AppError> {
+        if self.restart_required() {
+            return Err(AppError::new(
+                ErrorCode::PRECONDITION_FAILED,
+                "数据库已恢复，应用需重启后再执行备份或恢复操作",
+                Some(serde_json::json!({ "restart_required": true })),
+                TraceId::generate(),
+            ));
+        }
+        Ok(())
     }
 
     fn backup_dir(&self, backup_id: &str) -> PathBuf {
@@ -63,6 +89,25 @@ impl SqliteBackupOperations {
 
     fn manifest_path(&self, backup_id: &str) -> PathBuf {
         self.backup_dir(backup_id).join("manifest.json")
+    }
+
+    /// Reads the manifest raw bytes together with the parsed manifest. The raw
+    /// bytes are required for the record-level checksum re-computation.
+    async fn read_manifest_bytes(
+        &self,
+        record: &BackupRecordEntry,
+    ) -> Result<(Vec<u8>, BackupManifest), AppError> {
+        let path = self.manifest_path(&record.id);
+        if !path.exists() {
+            return Err(AppError::from_code(
+                ErrorCode::FILE_NOT_FOUND,
+                TraceId::generate(),
+            ));
+        }
+        let bytes = std::fs::read(&path).map_err(map_io(ErrorCode::FILE_NOT_FOUND))?;
+        let manifest = serde_json::from_slice(&bytes)
+            .map_err(|_| AppError::from_code(ErrorCode::DB_CORRUPT, TraceId::generate()))?;
+        Ok((bytes, manifest))
     }
 
     async fn current_schema_version(&self) -> Result<u32, AppError> {
@@ -145,10 +190,16 @@ impl BackupOperationsPort for SqliteBackupOperations {
         _backup_type: &str,
         scope: &str,
         retention_until: Option<&str>,
-        _reason: Option<&str>,
+        reason: Option<&str>,
     ) -> Result<PhysicalBackup, AppError> {
+        self.reject_if_restart_required()?;
         let dir = self.backup_dir(backup_id);
         std::fs::create_dir_all(dir.join("assets")).map_err(map_io(ErrorCode::BACKUP_FAILED))?;
+
+        let reason = reason
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_string);
 
         let include_database = scope != SCOPE_ASSETS_ONLY;
         let include_assets = scope != SCOPE_DATABASE_ONLY;
@@ -176,6 +227,7 @@ impl BackupOperationsPort for SqliteBackupOperations {
             database,
             assets,
             settings_summary,
+            reason,
             retention_until: retention_until.map(str::to_string),
         };
 
@@ -208,14 +260,26 @@ impl BackupOperationsPort for SqliteBackupOperations {
         &self,
         record: &BackupRecordEntry,
     ) -> Result<VerificationReport, AppError> {
-        let manifest = self.read_manifest(record).await?;
+        let (manifest_bytes, manifest) = self.read_manifest_bytes(record).await?;
         let dir = self.backup_dir(&record.id);
+        let assets_source_root = dir.join("assets");
         let mut missing_assets = Vec::new();
         let mut hash_mismatches = Vec::new();
         let mut integrity = String::new();
 
+        // Record-level manifest byte checksum: recompute the SHA-256 of the
+        // manifest file and compare it with `backup_records.checksum` (docs/15
+        // §9.1). A tampered manifest whose entry hashes were rewritten to stay
+        // self-consistent is still detected here.
+        if let Some(expected) = record.checksum.as_deref() {
+            let actual = hex_encode(Sha256::digest(&manifest_bytes));
+            if actual != expected {
+                hash_mismatches.push("manifest.json".to_string());
+            }
+        }
+
         if let Some(database) = &manifest.database {
-            let snapshot = dir.join(&database.file_name);
+            let snapshot = join_checked(&dir, &database.file_name)?;
             if !snapshot.exists() {
                 missing_assets.push(database.file_name.clone());
             } else {
@@ -234,7 +298,7 @@ impl BackupOperationsPort for SqliteBackupOperations {
         }
 
         for asset in &manifest.assets {
-            let copy = dir.join("assets").join(&asset.relative_path);
+            let copy = join_checked(&assets_source_root, &asset.relative_path)?;
             if !copy.exists() {
                 missing_assets.push(asset.relative_path.clone());
                 continue;
@@ -262,28 +326,22 @@ impl BackupOperationsPort for SqliteBackupOperations {
     }
 
     async fn read_manifest(&self, record: &BackupRecordEntry) -> Result<BackupManifest, AppError> {
-        let path = self.manifest_path(&record.id);
-        if !path.exists() {
-            return Err(AppError::from_code(
-                ErrorCode::FILE_NOT_FOUND,
-                TraceId::generate(),
-            ));
-        }
-        let bytes = std::fs::read(&path).map_err(map_io(ErrorCode::FILE_NOT_FOUND))?;
-        serde_json::from_slice(&bytes)
-            .map_err(|_| AppError::from_code(ErrorCode::DB_CORRUPT, TraceId::generate()))
+        Ok(self.read_manifest_bytes(record).await?.1)
     }
 
     async fn restore_backup(
         &self,
         record: &BackupRecordEntry,
     ) -> Result<PhysicalRestoreReport, AppError> {
+        self.reject_if_restart_required()?;
         let manifest = self.read_manifest(record).await?;
         let dir = self.backup_dir(&record.id);
+        let assets_source_root = dir.join("assets");
+        let database_restored = manifest.database.is_some();
 
         // Stage 1: staged copy + integrity check before touching live data.
         if let Some(database) = &manifest.database {
-            let snapshot = dir.join(&database.file_name);
+            let snapshot = join_checked(&dir, &database.file_name)?;
             if !snapshot.exists() {
                 return Err(AppError::from_code(
                     ErrorCode::FILE_NOT_FOUND,
@@ -314,7 +372,7 @@ impl BackupOperationsPort for SqliteBackupOperations {
 
         let mut restored_assets = 0u32;
         for asset in &manifest.assets {
-            let source = dir.join("assets").join(&asset.relative_path);
+            let source = join_checked(&assets_source_root, &asset.relative_path)?;
             if !source.exists() {
                 return Err(AppError::new(
                     ErrorCode::FILE_NOT_FOUND,
@@ -323,13 +381,25 @@ impl BackupOperationsPort for SqliteBackupOperations {
                     TraceId::generate(),
                 ));
             }
-            let target = self.paths.assets_root.join(&asset.relative_path);
+            let target = join_checked(&self.paths.assets_root, &asset.relative_path)?;
             if let Some(parent) = target.parent() {
                 std::fs::create_dir_all(parent).map_err(map_io(ErrorCode::RESTORE_FAILED))?;
             }
             std::fs::copy(&source, &target).map_err(map_io(ErrorCode::RESTORE_FAILED))?;
             restored_assets += 1;
         }
+
+        // The live database file has been swapped: every pooled connection still
+        // references the old file / stale WAL. Close the pool so no dirty
+        // connection is reused; the process must restart before further writes
+        // (docs/04 V1.2.15 第 10 步). Assets-only restores leave the pool valid.
+        let restart_required = if database_restored {
+            self.pool.close().await;
+            self.restart_required.store(true, Ordering::SeqCst);
+            true
+        } else {
+            false
+        };
 
         Ok(PhysicalRestoreReport {
             restored_schema_version: manifest.database_schema_version,
@@ -339,6 +409,7 @@ impl BackupOperationsPort for SqliteBackupOperations {
                 .map(|db| db.integrity_check.clone())
                 .unwrap_or_else(|| "n/a".to_string()),
             restored_assets,
+            restart_required,
         })
     }
 }
@@ -407,14 +478,80 @@ fn hash_file(path: &Path) -> Result<(String, u64), AppError> {
 fn collect_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), AppError> {
     for entry in std::fs::read_dir(dir).map_err(map_io(ErrorCode::BACKUP_FAILED))? {
         let entry = entry.map_err(map_io(ErrorCode::BACKUP_FAILED))?;
+        let file_type = entry.file_type().map_err(map_io(ErrorCode::BACKUP_FAILED))?;
+        // Reject symlinks / directory junctions: they may point outside the
+        // storage root and must not be followed into the backup (docs/16 §5.1).
+        if file_type.is_symlink() {
+            return Err(AppError::new(
+                ErrorCode::PATH_NOT_ALLOWED,
+                "资产目录含符号链接或目录联接，已拒绝备份",
+                None,
+                TraceId::generate(),
+            ));
+        }
         let path = entry.path();
-        if path.is_dir() {
+        if file_type.is_dir() {
             collect_files(&path, out)?;
-        } else if path.is_file() {
+        } else if file_type.is_file() {
             out.push(path);
         }
     }
     Ok(())
+}
+
+/// Joins `root` with a manifest-supplied relative path and verifies the result
+/// stays inside `root` (docs/16 §5.1): rejects absolute paths, `..` traversal,
+/// prefix components, and symlink / junction escape via real-path containment.
+fn join_checked(root: &Path, relative: &str) -> Result<PathBuf, AppError> {
+    let rel = Path::new(relative);
+    for component in rel.components() {
+        match component {
+            Component::Normal(_) | Component::CurDir => {}
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
+                return Err(AppError::new(
+                    ErrorCode::PATH_NOT_ALLOWED,
+                    "路径包含越界成分，已拒绝",
+                    Some(serde_json::json!({ "relative": relative })),
+                    TraceId::generate(),
+                ));
+            }
+        }
+    }
+    let joined = root.join(relative);
+
+    let canonical_root = root
+        .canonicalize()
+        .map_err(map_io(ErrorCode::PATH_NOT_ALLOWED))?;
+
+    // Canonicalize the nearest existing ancestor so a not-yet-created target can
+    // still be checked against the real root (catches symlinks on parents).
+    let mut probe = joined.clone();
+    loop {
+        if probe.exists() {
+            let canonical_probe = probe
+                .canonicalize()
+                .map_err(map_io(ErrorCode::PATH_NOT_ALLOWED))?;
+            if !canonical_probe.starts_with(&canonical_root) {
+                return Err(AppError::new(
+                    ErrorCode::PATH_NOT_ALLOWED,
+                    "路径越出存储根目录，已拒绝",
+                    Some(serde_json::json!({ "relative": relative })),
+                    TraceId::generate(),
+                ));
+            }
+            break;
+        }
+        match probe.parent() {
+            Some(parent) => probe = parent.to_path_buf(),
+            None => {
+                return Err(AppError::from_code(
+                    ErrorCode::PATH_NOT_ALLOWED,
+                    TraceId::generate(),
+                ))
+            }
+        }
+    }
+    Ok(joined)
 }
 
 fn relative_posix(path: &Path, base: &Path) -> Result<String, AppError> {

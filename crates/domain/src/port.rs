@@ -226,6 +226,10 @@ pub struct PhysicalRestoreReport {
     pub restored_schema_version: u32,
     pub integrity_check: String,
     pub restored_assets: u32,
+    /// True when the live database pool was closed after a database restore.
+    /// The caller must surface a restart-required signal; further writes through
+    /// the stale pool are rejected until the process restarts.
+    pub restart_required: bool,
 }
 
 /// Physical backup / restore operations port (infra adapter owns the filesystem and

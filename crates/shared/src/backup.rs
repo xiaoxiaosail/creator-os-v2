@@ -103,6 +103,10 @@ pub struct BackupManifest {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[specta(type = specta_typescript::Unknown)]
     pub settings_summary: Option<serde_json::Value>,
+    /// Human-readable backup reason recorded alongside the manifest; a free-form
+    /// note, never a secret. `None` when the caller did not provide one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
     /// Retention deadline, UTC ISO-8601; `None` means keep until manually removed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub retention_until: Option<String>,
@@ -200,7 +204,8 @@ pub struct BackupCreateInput {
     /// Optional backup scope; defaults to `database_and_assets`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scope: Option<String>,
-    /// Optional human-readable reason; never persisted as a secret.
+    /// Optional human-readable reason; recorded in the backup manifest as a
+    /// non-secret note (never a credential value).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
     /// Retention period in days; omitted means keep until manually removed.
@@ -264,6 +269,11 @@ pub struct RestoreExecuteResult {
     pub verification_status: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub restored_schema_version: Option<u32>,
+    /// True when the in-process database pool was invalidated after a database
+    /// restore: the application must be restarted before further writes; the
+    /// backend rejects backup/restore operations until then (docs/04 V1.2.15
+    /// 第 10 步「恢复后台 worker 和业务访问」).
+    pub restart_required: bool,
 }
 
 #[cfg(test)]

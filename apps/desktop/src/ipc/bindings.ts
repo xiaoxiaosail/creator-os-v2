@@ -154,7 +154,10 @@ export type BackupCreateInput = BackupCreateInput_Serialize | BackupCreateInput_
 export type BackupCreateInput_Deserialize = {
 	/**  Optional backup scope; defaults to `database_and_assets`. */
 	scope?: string | null,
-	/**  Optional human-readable reason; never persisted as a secret. */
+	/**
+	 *  Optional human-readable reason; recorded in the backup manifest as a
+	 *  non-secret note (never a credential value).
+	 */
 	reason?: string | null,
 	/**  Retention period in days; omitted means keep until manually removed. */
 	retention_days?: number | null,
@@ -164,7 +167,10 @@ export type BackupCreateInput_Deserialize = {
 export type BackupCreateInput_Serialize = {
 	/**  Optional backup scope; defaults to `database_and_assets`. */
 	scope?: string,
-	/**  Optional human-readable reason; never persisted as a secret. */
+	/**
+	 *  Optional human-readable reason; recorded in the backup manifest as a
+	 *  non-secret note (never a credential value).
+	 */
 	reason?: string,
 	/**  Retention period in days; omitted means keep until manually removed. */
 	retention_days?: number,
@@ -371,6 +377,13 @@ export type RestoreExecuteResult_Deserialize = {
 	status: string,
 	verification_status?: string | null,
 	restored_schema_version?: number | null,
+	/**
+	 *  True when the in-process database pool was invalidated after a database
+	 *  restore: the application must be restarted before further writes; the
+	 *  backend rejects backup/restore operations until then (docs/04 V1.2.15
+	 *  第 10 步「恢复后台 worker 和业务访问」).
+	 */
+	restart_required: boolean,
 };
 
 /**  Result payload for `restore_execute`. */
@@ -381,6 +394,13 @@ export type RestoreExecuteResult_Serialize = {
 	status: string,
 	verification_status?: string,
 	restored_schema_version?: number,
+	/**
+	 *  True when the in-process database pool was invalidated after a database
+	 *  restore: the application must be restarted before further writes; the
+	 *  backend rejects backup/restore operations until then (docs/04 V1.2.15
+	 *  第 10 步「恢复后台 worker 和业务访问」).
+	 */
+	restart_required: boolean,
 };
 
 /**  One object that a restore would replace or reinstate (preview payload). */

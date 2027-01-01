@@ -18,7 +18,9 @@ use infra_sqlite::connection::connect;
 use infra_sqlite::migrations::MigrationRunner;
 use infra_sqlite::repository::SqliteBackupRepository;
 use infra_sqlite::{BackupPaths, SqliteBackupOperations};
-use shared::backup::{BackupCreateInput, SCOPE_DATABASE_AND_ASSETS, STATUS_VERIFIED};
+use shared::backup::{
+    BackupCreateInput, SCOPE_DATABASE_AND_ASSETS, STATUS_COMPLETED, STATUS_VERIFIED,
+};
 use shared::pagination::PageRequest;
 use shared::trace::TraceId;
 
@@ -158,6 +160,10 @@ async fn backup_records_manifest_checksum_and_asset_inventory() {
         1
     );
     assert!(manifest["database"]["checksum_sha256"].is_string());
+    assert_eq!(
+        manifest["reason"],
+        serde_json::Value::from("integration test")
+    );
 }
 
 #[tokio::test]
@@ -217,9 +223,9 @@ async fn restore_reinstates_database_and_assets_after_pre_backup() {
         .await
         .expect("load backup record");
 
-    // 关闭连接池再执行文件级恢复；单库场景下恢复快照会回滚快照时点之后写入的
-    // backup/restore 元数据，连接池重开与元数据回写归后续启动/Worker 生命周期卡
-    // （见反馈偏离 1）。本用例验证隔离目录内的物理恢复与业务数据/资产一致性。
+    // 先关闭连接池再执行文件级恢复，避免现场库被占用导致覆盖失败；适配器在数据库
+    // 恢复成功后会再次关闭陈旧池并置 restart_required 标记。单库场景下恢复快照会
+    // 回滚快照时点之后写入的 backup/restore 元数据（见反馈偏离 11）。
     harness.pool.close().await;
 
     let report = harness
@@ -227,6 +233,7 @@ async fn restore_reinstates_database_and_assets_after_pre_backup() {
         .restore_backup(&record)
         .await
         .expect("physical restore");
+    assert!(report.restart_required, "database restore invalidates the pool");
 
     // 重开连接池，校验恢复后的业务数据与资产。
     let reopened = connect(&harness.db_path).await.expect("reopen database");
@@ -332,4 +339,250 @@ async fn tampered_backup_is_rejected_before_touching_live_data() {
     .await
     .expect("live setting intact");
     assert_eq!(theme, serde_json::json!("original-dark").to_string());
+}
+
+#[tokio::test]
+async fn tampered_manifest_is_rejected_by_record_checksum() {
+    let harness = setup().await;
+    let trace = TraceId::generate();
+
+    let backup = harness
+        .service
+        .backup_create(
+            BackupCreateInput {
+                scope: None,
+                reason: None,
+                retention_days: None,
+            },
+            &trace,
+        )
+        .await
+        .expect("backup");
+
+    // 篡改 manifest 字节（改写资产大小），但不改快照/资产实体；记录层校验和必须能发现。
+    let manifest_path = harness
+        .backup_root
+        .join(&backup.backup_record_id)
+        .join("manifest.json");
+    let mut manifest: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&manifest_path).expect("read manifest"))
+            .expect("parse manifest");
+    manifest["assets"][0]["size_bytes"] = serde_json::Value::from(999_999u64);
+    std::fs::write(
+        &manifest_path,
+        serde_json::to_vec_pretty(&manifest).expect("serialize tampered manifest"),
+    )
+    .expect("write tampered manifest");
+
+    let record = harness
+        .repo
+        .get_backup(&backup.backup_record_id)
+        .await
+        .expect("load record");
+    let report = harness
+        .ops
+        .verify_backup(&record)
+        .await
+        .expect("verify runs");
+    assert!(!report.ok, "tampered manifest must fail verification");
+    assert!(
+        report
+            .hash_mismatches
+            .contains(&"manifest.json".to_string()),
+        "manifest checksum mismatch reported: {:?}",
+        report.hash_mismatches
+    );
+
+    // 执行恢复必须在记录层哈希处中止，现场数据不变。
+    let err = harness
+        .service
+        .restore_execute(&backup.backup_record_id, &trace)
+        .await
+        .expect_err("restore must reject tampered manifest");
+    assert_eq!(err.code, "HASH_MISMATCH");
+
+    let theme: String = sqlx::query_scalar(
+        "SELECT setting_value_json FROM system_settings WHERE setting_key = 'ui.theme'",
+    )
+    .fetch_one(&*harness.pool)
+    .await
+    .expect("live setting intact");
+    assert_eq!(theme, serde_json::json!("original-dark").to_string());
+}
+
+#[tokio::test]
+async fn restore_execute_service_round_trip_marks_restart_required() {
+    let harness = setup().await;
+    let trace = TraceId::generate();
+
+    let backup = harness
+        .service
+        .backup_create(
+            BackupCreateInput {
+                scope: None,
+                reason: Some("round trip".to_string()),
+                retention_days: None,
+            },
+            &trace,
+        )
+        .await
+        .expect("initial backup");
+
+    // 变更现场：设置项被改、资产被覆盖、新增一项设置。
+    sqlx::query("UPDATE system_settings SET setting_value_json = ? WHERE setting_key = 'ui.theme'")
+        .bind(serde_json::json!("changed-light").to_string())
+        .execute(&*harness.pool)
+        .await
+        .expect("mutate setting");
+    let asset_path = harness.assets_root.join("notes").join("intro.txt");
+    std::fs::write(&asset_path, "changed content").expect("mutate asset");
+
+    // 服务级成功链路：前置备份 → 隔离暂存校验 → 物理恢复。
+    let result = harness
+        .service
+        .restore_execute(&backup.backup_record_id, &trace)
+        .await
+        .expect("service restore succeeds");
+
+    assert_eq!(result.status, STATUS_COMPLETED);
+    assert!(result.pre_restore_backup_id.is_some());
+    assert!(result.restart_required, "database restore requires restart");
+
+    // 重开新连接池，校验业务数据与资产已还原、多余设置不回潮。
+    let reopened = connect(&harness.db_path)
+        .await
+        .expect("reopen database after restore");
+    let theme: String = sqlx::query_scalar(
+        "SELECT setting_value_json FROM system_settings WHERE setting_key = 'ui.theme'",
+    )
+    .fetch_one(&reopened)
+    .await
+    .expect("read restored setting");
+    assert_eq!(theme, serde_json::json!("original-dark").to_string());
+    let extra: Option<String> = sqlx::query_scalar(
+        "SELECT setting_value_json FROM system_settings WHERE setting_key = 'editor.mode'",
+    )
+    .fetch_optional(&reopened)
+    .await
+    .expect("extra setting absent");
+    assert!(extra.is_none());
+    let restored_asset = std::fs::read_to_string(&asset_path).expect("read restored asset");
+    assert_eq!(restored_asset, "original content");
+    reopened.close().await;
+
+    // 前置备份物理产物保留在备份根下。
+    let pre_backup_manifest = harness
+        .backup_root
+        .join(result.pre_restore_backup_id.as_ref().expect("pre restore id"))
+        .join("manifest.json");
+    assert!(pre_backup_manifest.exists(), "pre-restore backup artifact retained");
+
+    // 池已失效：后续备份/恢复写入被拒绝，错误信封携带 restart_required 标记。
+    let guard_err = harness
+        .service
+        .backup_create(
+            BackupCreateInput {
+                scope: None,
+                reason: None,
+                retention_days: None,
+            },
+            &trace,
+        )
+        .await
+        .expect_err("write rejected after restore");
+    assert_eq!(guard_err.code, "PRECONDITION_FAILED");
+    assert_eq!(
+        guard_err.details.and_then(|d| d.get("restart_required").cloned()),
+        Some(serde_json::Value::from(true))
+    );
+
+    let restore_guard_err = harness
+        .service
+        .restore_execute(&backup.backup_record_id, &trace)
+        .await
+        .expect_err("second restore rejected after restore");
+    assert_eq!(restore_guard_err.code, "PRECONDITION_FAILED");
+}
+
+#[tokio::test]
+async fn restore_rejects_manifest_traversal_path() {
+    let harness = setup().await;
+    let trace = TraceId::generate();
+
+    let backup = harness
+        .service
+        .backup_create(
+            BackupCreateInput {
+                scope: None,
+                reason: None,
+                retention_days: None,
+            },
+            &trace,
+        )
+        .await
+        .expect("backup");
+
+    // 篡改 manifest：资产相对路径改为 `..` 穿越，指向资产根之外。
+    let manifest_path = harness
+        .backup_root
+        .join(&backup.backup_record_id)
+        .join("manifest.json");
+    let mut manifest: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&manifest_path).expect("read manifest"))
+            .expect("parse manifest");
+    manifest["assets"][0]["relative_path"] =
+        serde_json::Value::from("../escape.txt".to_string());
+    std::fs::write(
+        &manifest_path,
+        serde_json::to_vec_pretty(&manifest).expect("serialize tampered manifest"),
+    )
+    .expect("write tampered manifest");
+
+    let record = harness
+        .repo
+        .get_backup(&backup.backup_record_id)
+        .await
+        .expect("load record");
+    let err = harness
+        .ops
+        .restore_backup(&record)
+        .await
+        .expect_err("traversal path rejected");
+    assert_eq!(err.code, "PATH_NOT_ALLOWED");
+
+    // 资产根之外不得产生恢复产物。
+    let escaped = harness.assets_root.parent().expect("data dir").join("escape.txt");
+    assert!(!escaped.exists(), "no file escaped assets root");
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn backup_rejects_symlink_asset() {
+    let harness = setup().await;
+    let trace = TraceId::generate();
+
+    // 在资产根内放一个指向根外目录的符号链接，备份收集必须拒绝跟随。
+    let outside = std::env::temp_dir().join(format!(
+        "creator-os-w1-05-link-target-{}",
+        Uuid::new_v4()
+    ));
+    std::fs::create_dir_all(&outside).expect("outside target dir");
+    let link_path = harness.assets_root.join("links").join("evil");
+    std::fs::create_dir_all(link_path.parent().expect("link parent"))
+        .expect("link parent dir");
+    std::os::unix::fs::symlink(&outside, &link_path).expect("create symlink");
+
+    let err = harness
+        .service
+        .backup_create(
+            BackupCreateInput {
+                scope: None,
+                reason: None,
+                retention_days: None,
+            },
+            &trace,
+        )
+        .await
+        .expect_err("symlink asset rejected");
+    assert_eq!(err.code, "PATH_NOT_ALLOWED");
 }

@@ -5,6 +5,9 @@
 //! snapshot / verification / restore mechanics belong to the infra adapter. File IO and
 //! hashing never run inside a database transaction (docs/06 §5.4).
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use domain::port::{BackupOperationsPort, BackupRepository, PhysicalBackup, VerificationReport};
 use shared::audit::{ActorType, AuditEntry, OperationStatus};
 use shared::backup::{
@@ -23,10 +26,16 @@ use shared::trace::TraceId;
 /// Maximum retention period in days (conservative ceiling; docs/04 §11.2).
 const MAX_RETENTION_DAYS: u32 = 3650;
 
+/// Maximum length of the free-form backup reason recorded in the manifest.
+const MAX_REASON_LEN: usize = 500;
+
 /// Application service for backup and restore use cases.
 pub struct BackupRestoreService<R, O> {
     backups: R,
     ops: O,
+    /// Set after a database restore invalidated the in-process pool; write paths
+    /// are rejected until the process restarts (docs/04 V1.2.15 第 10 步).
+    restart_required: Arc<AtomicBool>,
 }
 
 impl<R, O> BackupRestoreService<R, O>
@@ -35,7 +44,24 @@ where
     O: BackupOperationsPort,
 {
     pub fn new(backups: R, ops: O) -> Self {
-        Self { backups, ops }
+        Self {
+            backups,
+            ops,
+            restart_required: Arc::new(AtomicBool::new(false)),
+        }
+    }
+
+    /// Rejects backup/restore writes once a restore required a restart.
+    fn reject_if_restart_required(&self) -> Result<(), AppError> {
+        if self.restart_required.load(Ordering::SeqCst) {
+            return Err(AppError::new(
+                ErrorCode::PRECONDITION_FAILED,
+                "数据库已恢复，应用需重启后再执行备份或恢复操作",
+                Some(serde_json::json!({ "restart_required": true })),
+                TraceId::generate(),
+            ));
+        }
+        Ok(())
     }
 
     /// Creates a manual backup: record → physical snapshot → integrity verify → record
@@ -45,10 +71,23 @@ where
         input: BackupCreateInput,
         trace_id: &TraceId,
     ) -> Result<BackupCreateResult, AppError> {
+        self.reject_if_restart_required()?;
         let scope = input
             .scope
             .unwrap_or_else(|| SCOPE_DATABASE_AND_ASSETS.to_string());
         validate_scope(&scope, trace_id)?;
+        if let Some(reason) = input.reason.as_deref() {
+            if reason.trim().len() > MAX_REASON_LEN {
+                return Err(AppError::new(
+                    ErrorCode::VALIDATION_FAILED,
+                    "reason 超出允许长度",
+                    Some(
+                        serde_json::json!({ "field": "reason", "max": MAX_REASON_LEN }),
+                    ),
+                    trace_id.clone(),
+                ));
+            }
+        }
         if let Some(days) = input.retention_days {
             if days > MAX_RETENTION_DAYS {
                 return Err(AppError::new(
@@ -199,6 +238,7 @@ where
         backup_id: &str,
         trace_id: &TraceId,
     ) -> Result<RestoreExecuteResult, AppError> {
+        self.reject_if_restart_required()?;
         if backup_id.trim().is_empty() {
             return Err(AppError::new(
                 ErrorCode::VALIDATION_FAILED,
@@ -287,8 +327,12 @@ where
         };
 
         // 物理恢复已完成。单库场景下快照会回滚快照时点之后写入的备份/恢复元数据；
-        // 连接池重开与元数据回写归后续启动/Worker 生命周期卡（见反馈偏离 1），
         // 此处完成状态与审计为尽力而为回写，不把已成功的物理恢复降级为失败。
+        // 数据库恢复后进程内池已被适配器关闭：置重启标记，拒绝后续备份/恢复写入，
+        // 待进程重启后由启动流程重建连接池（docs/04 V1.2.15 第 10 步）。
+        if physical.restart_required {
+            self.restart_required.store(true, Ordering::SeqCst);
+        }
         let _ = self
             .backups
             .mark_restore_completed(
@@ -302,6 +346,7 @@ where
             "restore_record_id": restore_id,
             "pre_restore_backup_id": pre_record.id,
             "status": STATUS_COMPLETED,
+            "restart_required": physical.restart_required,
         });
         self.audit_success("restore.execute", backup_id, after, trace_id)
             .await;
@@ -313,6 +358,7 @@ where
             status: STATUS_COMPLETED.to_string(),
             verification_status: Some(VERIFICATION_OK.to_string()),
             restored_schema_version: Some(physical.restored_schema_version),
+            restart_required: physical.restart_required,
         })
     }
 
@@ -400,12 +446,15 @@ where
             .await?;
 
         let record = self.backups.get_backup(&backup_id).await?;
-        let after = serde_json::json!({
+        let mut after = serde_json::json!({
             "backup_id": backup_id,
             "scope": scope,
             "status": STATUS_VERIFIED,
             "asset_count": physical.manifest.assets.len(),
         });
+        if let Some(reason) = reason {
+            after["reason"] = serde_json::Value::from(reason);
+        }
         self.audit_success("backup.create", &backup_id, after, trace_id)
             .await;
 
