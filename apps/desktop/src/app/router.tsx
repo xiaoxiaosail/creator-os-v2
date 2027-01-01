@@ -12,6 +12,7 @@ import { NewProjectWizardPage } from "../pages/projects/NewProjectWizardPage";
 import { TopicCenterPage } from "../pages/topics/TopicCenterPage";
 import { ResearchCenterPage } from "../pages/research/ResearchCenterPage";
 import { StudioCenterPage } from "../pages/studio/StudioCenterPage";
+import { AssetCenterPage } from "../pages/assets/AssetCenterPage";
 import { ProjectWorkspacePage } from "../pages/project-workspace/ProjectWorkspacePage";
 import { StagePlaceholderPage } from "../pages/project-workspace/StagePlaceholderPage";
 import { SettingsLayout } from "../pages/system/SettingsLayout";
@@ -45,12 +46,6 @@ interface PlaceholderRoute {
  */
 const EXTRA_PLACEHOLDERS: readonly PlaceholderRoute[] = [
   // 第四章：独立模块
-  {
-    path: "/assets/:assetId",
-    title: "素材详情",
-    description: "素材预览、元数据、标签、关联项目与位置校验（骨架占位）。",
-    priority: "P0",
-  },
   {
     path: "/scoring/models",
     title: "评分模型管理",
@@ -176,6 +171,8 @@ export function AppRoutes() {
                 <ResearchCenterPage />
               ) : item.path === "/studio" ? (
                 <StudioCenterPage />
+              ) : item.path === "/assets" ? (
+                <AssetCenterPage />
               ) : (
                 <PlaceholderPage title={item.title} description={item.description} priority={item.priority} />
               )
@@ -202,6 +199,7 @@ export function AppRoutes() {
         <Route path="/topics/:topicId" element={<TopicCenterPage />} />
         <Route path="/research/tasks/:taskId" element={<ResearchCenterPage />} />
         <Route path="/research/reports/:reportId" element={<ResearchCenterPage />} />
+        <Route path="/assets/:assetId" element={<AssetCenterPage />} />
         <Route path="/projects/:projectId" element={<ProjectWorkspacePage />}>
           <Route index element={<Navigate to="overview" replace />} />
           {PROJECT_STAGES.map((stage) => (
