@@ -267,7 +267,7 @@ describe("研究中心", () => {
     expect(within(dialog).getByText("研究摘要与发现")).toBeTruthy();
     // 历史版本列表 / 切换命令未暴露：版本切换器仅展示当前版本且禁用。
     const versionSwitch = within(dialog).getByRole("button", { name: /^v1/ });
-    expect(versionSwitch).toBeDisabled();
+    expect(versionSwitch.hasAttribute("disabled")).toBe(true);
 
     fireEvent.click(within(dialog).getByRole("button", { name: "审核通过" }));
     await waitFor(() =>

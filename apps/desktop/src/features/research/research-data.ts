@@ -233,22 +233,22 @@ export function isTerminalTask(status: string): boolean {
 }
 
 /** 任务状态筛选选项（未登记状态不进选项）。 */
-export const TASK_STATUS_OPTIONS: ReadonlyArray<{ value: string; label: string }> = Object.entries(
+export const TASK_STATUS_OPTIONS: { value: string; label: string }[] = Object.entries(
   TASK_STATUS_META,
 ).map(([value, meta]) => ({ value, label: meta.label }));
 
 /** 证据分级筛选选项。 */
-export const GRADE_OPTIONS: ReadonlyArray<{ value: string; label: string }> = Object.entries(
+export const GRADE_OPTIONS: { value: string; label: string }[] = Object.entries(
   GRADE_META,
 ).map(([value, meta]) => ({ value, label: meta.label }));
 
 /** 核查状态选项（证据表单可选初值）。 */
-export const VERIFICATION_OPTIONS: ReadonlyArray<{ value: string; label: string }> = Object.entries(
+export const VERIFICATION_OPTIONS: { value: string; label: string }[] = Object.entries(
   VERIFICATION_META,
 ).map(([value, meta]) => ({ value, label: meta.label }));
 
 /** 资料类型为自由文本（docs/15 §3.1）；前端不做枚举校验。 */
-export const SOURCE_TYPE_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
+export const SOURCE_TYPE_OPTIONS: { value: string; label: string }[] = [
   { value: "academic", label: "学术论文 / 研究报告" },
   { value: "industry", label: "行业资料 / 媒体报道" },
   { value: "case", label: "实践案例 / 经验帖" },
