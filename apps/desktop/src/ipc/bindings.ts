@@ -138,6 +138,26 @@ export const commands = {
 	researchReportReview: (payload: ReviewResearchReportPayload, options?: InvokeOptions) => __TAURI_INVOKE<ResearchReportDto_Serialize>("research_report_review", { payload }, options),
 	/** 关联选题与研究任务 / 报告（docs/17 §5.2）。 */
 	topicLinkResearch: (payload: TopicLinkResearchPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TopicResearchLinkDto_Serialize>("topic_link_research", { payload }, options),
+	/** 存储根分页列表（`storage_root_list`）。 */
+	storageRootList: (query: ListStorageRootsQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PageResult<StorageRootDto_Serialize>>("storage_root_list", { query }, options),
+	/** 创建存储根（`storage_root_create`）。 */
+	storageRootCreate: (payload: CreateStorageRootPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<StorageRootDto_Serialize>("storage_root_create", { payload }, options),
+	/** 更新存储根（`storage_root_update`）。 */
+	storageRootUpdate: (payload: UpdateStorageRootPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<StorageRootDto_Serialize>("storage_root_update", { payload }, options),
+	/** 存储根连接测试（`storage_root_test`；成功 online，失败 offline + last_error）。 */
+	storageRootTest: (payload: IdPayload, options?: InvokeOptions) => __TAURI_INVOKE<StorageRootDto_Serialize>("storage_root_test", { payload }, options),
+	/** 素材分页列表（`asset_list`）。 */
+	assetList: (query: ListAssetsQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PageResult<AssetDto_Serialize>>("asset_list", { query }, options),
+	/** 素材详情（`asset_get`）。 */
+	assetGet: (payload: IdPayload, options?: InvokeOptions) => __TAURI_INVOKE<AssetWithTagsDto_Serialize>("asset_get", { payload }, options),
+	/** 整体替换素材标签（`asset_update_tags`）。 */
+	assetUpdateTags: (payload: UpdateAssetTagsPayload, options?: InvokeOptions) => __TAURI_INVOKE<AssetWithTagsDto_Serialize>("asset_update_tags", { payload }, options),
+	/** 归档素材（`asset_archive`；不物理删除）。 */
+	assetArchive: (payload: IdPayload, options?: InvokeOptions) => __TAURI_INVOKE<AssetDto_Serialize>("asset_archive", { payload }, options),
+	/** 查看物理位置列表（`asset_location_list`）。 */
+	assetLocationList: (payload: AssetIdPayload, options?: InvokeOptions) => __TAURI_INVOKE<AssetLocationDto_Serialize[]>("asset_location_list", { payload }, options),
+	/** 校验物理位置与哈希并联动资产状态（`asset_verify`）。 */
+	assetVerify: (payload: AssetLocationIdPayload, options?: InvokeOptions) => __TAURI_INVOKE<AssetLocationDto_Serialize>("asset_verify", { payload }, options),
 };
 
 /** Built-in Tauri events */
@@ -291,6 +311,93 @@ export type ArchiveTopicPayload = {
 	id: string,
 	expected_revision: number,
 };
+
+/**  素材 DTO（字段与 docs/04 §5.4 assets 同名 snake_case）。 */
+export type AssetDto = AssetDto_Serialize | AssetDto_Deserialize;
+
+/**  素材 DTO（字段与 docs/04 §5.4 assets 同名 snake_case）。 */
+export type AssetDto_Deserialize = {
+	id: string,
+	file_name: string,
+	original_file_name: string,
+	file_extension?: string | null,
+	mime_type?: string | null,
+	file_size: number,
+	sha256?: string | null,
+	media_type: string,
+	duration_ms?: number | null,
+	width?: number | null,
+	height?: number | null,
+	storage_status: string,
+	archived_at?: string | null,
+	created_at: string,
+	updated_at: string,
+};
+
+/**  素材 DTO（字段与 docs/04 §5.4 assets 同名 snake_case）。 */
+export type AssetDto_Serialize = {
+	id: string,
+	file_name: string,
+	original_file_name: string,
+	file_extension: string | null,
+	mime_type: string | null,
+	file_size: number,
+	sha256: string | null,
+	media_type: string,
+	duration_ms: number | null,
+	width: number | null,
+	height: number | null,
+	storage_status: string,
+	archived_at: string | null,
+	created_at: string,
+	updated_at: string,
+};
+
+export type AssetIdPayload = {
+	asset_id: string,
+};
+
+/**  物理位置 DTO（字段与 docs/04 §5.4 asset_locations 同名 snake_case）。 */
+export type AssetLocationDto = AssetLocationDto_Serialize | AssetLocationDto_Deserialize;
+
+/**  物理位置 DTO（字段与 docs/04 §5.4 asset_locations 同名 snake_case）。 */
+export type AssetLocationDto_Deserialize = {
+	id: string,
+	asset_id: string,
+	storage_root_id: string,
+	relative_path: string,
+	availability_status: string,
+	last_checked_at?: string | null,
+	created_at: string,
+};
+
+/**  物理位置 DTO（字段与 docs/04 §5.4 asset_locations 同名 snake_case）。 */
+export type AssetLocationDto_Serialize = {
+	id: string,
+	asset_id: string,
+	storage_root_id: string,
+	relative_path: string,
+	availability_status: string,
+	last_checked_at: string | null,
+	created_at: string,
+};
+
+export type AssetLocationIdPayload = {
+	asset_location_id: string,
+};
+
+/**  素材 + 标签聚合返回。 */
+export type AssetWithTagsDto = AssetWithTagsDto_Serialize | AssetWithTagsDto_Deserialize;
+
+/**  素材 + 标签聚合返回。 */
+export type AssetWithTagsDto_Deserialize = {
+	tags: TagDto_Deserialize[],
+} & AssetDto_Deserialize;
+
+/**  素材 + 标签聚合返回。 */
+export type AssetWithTagsDto_Serialize = {
+	tags: TagDto_Serialize[],
+} & AssetDto_Serialize;
 
 /**  A row from `audit_logs` (docs/04 §5.14, docs/16 §9.1). Snapshots are redacted. */
 export type AuditLogEntry = AuditLogEntry_Serialize | AuditLogEntry_Deserialize;
@@ -705,6 +812,26 @@ export type CreateResearchTaskPayload_Serialize = {
 	scope: string | null,
 };
 
+export type CreateStorageRootPayload = CreateStorageRootPayload_Serialize | CreateStorageRootPayload_Deserialize;
+
+export type CreateStorageRootPayload_Deserialize = {
+	storage_name: string,
+	storage_type: string,
+	root_path: string,
+	priority?: number | null,
+	is_default?: boolean | null,
+	capabilities_json?: string | null,
+};
+
+export type CreateStorageRootPayload_Serialize = {
+	storage_name: string,
+	storage_type: string,
+	root_path: string,
+	priority: number | null,
+	is_default: boolean | null,
+	capabilities_json: string | null,
+};
+
 /**  创建项目任务入参。 */
 export type CreateTaskPayload = CreateTaskPayload_Serialize | CreateTaskPayload_Deserialize;
 
@@ -827,6 +954,10 @@ export type HealthPayload_Serialize = {
 	items: HealthItem_Serialize[],
 };
 
+export type IdPayload = {
+	id: string,
+};
+
 /**  灵感 DTO（不暴露软删除时间戳）。 */
 export type InspirationDto = InspirationDto_Serialize | InspirationDto_Deserialize;
 
@@ -873,6 +1004,32 @@ export type ListAccountsQuery_Serialize = {
 	page_size: number | null,
 	sort_by: string | null,
 	sort_order: SortOrder | null,
+};
+
+export type ListAssetsQuery = ListAssetsQuery_Serialize | ListAssetsQuery_Deserialize;
+
+export type ListAssetsQuery_Deserialize = {
+	page?: number | null,
+	page_size?: number | null,
+	sort_by?: string | null,
+	sort_order?: SortOrder | null,
+	keyword?: string | null,
+	media_type?: string | null,
+	storage_status?: string | null,
+	tag_id?: string | null,
+	project_id?: string | null,
+};
+
+export type ListAssetsQuery_Serialize = {
+	page: number | null,
+	page_size: number | null,
+	sort_by: string | null,
+	sort_order: SortOrder | null,
+	keyword: string | null,
+	media_type: string | null,
+	storage_status: string | null,
+	tag_id: string | null,
+	project_id: string | null,
 };
 
 /**  灵感列表查询入参。 */
@@ -1005,6 +1162,22 @@ export type ListResearchTasksQuery_Deserialize = {
 export type ListResearchTasksQuery_Serialize = {
 	project_id: string | null,
 	task_status: string | null,
+	page: number | null,
+	page_size: number | null,
+	sort_by: string | null,
+	sort_order: SortOrder | null,
+};
+
+export type ListStorageRootsQuery = ListStorageRootsQuery_Serialize | ListStorageRootsQuery_Deserialize;
+
+export type ListStorageRootsQuery_Deserialize = {
+	page?: number | null,
+	page_size?: number | null,
+	sort_by?: string | null,
+	sort_order?: SortOrder | null,
+};
+
+export type ListStorageRootsQuery_Serialize = {
 	page: number | null,
 	page_size: number | null,
 	sort_by: string | null,
@@ -1463,6 +1636,41 @@ export type SettingsUpdateInput = {
 /**  Sort direction for list queries. */
 export type SortOrder = "asc" | "desc";
 
+/**  存储根 DTO（字段与 docs/04 §5.4 storage_roots 同名 snake_case）。 */
+export type StorageRootDto = StorageRootDto_Serialize | StorageRootDto_Deserialize;
+
+/**  存储根 DTO（字段与 docs/04 §5.4 storage_roots 同名 snake_case）。 */
+export type StorageRootDto_Deserialize = {
+	id: string,
+	storage_name: string,
+	storage_type: string,
+	root_path: string,
+	priority: number,
+	status: string,
+	last_checked_at?: string | null,
+	last_error?: string | null,
+	capabilities_json?: string | null,
+	is_default: boolean,
+	created_at: string,
+	updated_at: string,
+};
+
+/**  存储根 DTO（字段与 docs/04 §5.4 storage_roots 同名 snake_case）。 */
+export type StorageRootDto_Serialize = {
+	id: string,
+	storage_name: string,
+	storage_type: string,
+	root_path: string,
+	priority: number,
+	status: string,
+	last_checked_at: string | null,
+	last_error: string | null,
+	capabilities_json: string | null,
+	is_default: boolean,
+	created_at: string,
+	updated_at: string,
+};
+
 /**  A row from `system_logs` (docs/04 §5.14, docs/16 §9.2). */
 export type SystemLogEntry = SystemLogEntry_Serialize | SystemLogEntry_Deserialize;
 
@@ -1486,6 +1694,33 @@ export type SystemLogEntry_Serialize = {
 	message: string,
 	context: unknown,
 	created_at: string,
+};
+
+/**  标签 DTO（docs/04 V1.2.9 tags）。 */
+export type TagDto = TagDto_Serialize | TagDto_Deserialize;
+
+/**  标签 DTO（docs/04 V1.2.9 tags）。 */
+export type TagDto_Deserialize = {
+	id: string,
+	tag_code: string,
+	tag_name: string,
+	tag_category?: string | null,
+	description?: string | null,
+	status: string,
+	created_at: string,
+	updated_at: string,
+};
+
+/**  标签 DTO（docs/04 V1.2.9 tags）。 */
+export type TagDto_Serialize = {
+	id: string,
+	tag_code: string,
+	tag_name: string,
+	tag_category: string | null,
+	description: string | null,
+	status: string,
+	created_at: string,
+	updated_at: string,
 };
 
 /**  选题 DTO。 */
@@ -1608,6 +1843,11 @@ export type UpdateAccountPayload_Serialize = {
 	note: string | null,
 };
 
+export type UpdateAssetTagsPayload = {
+	asset_id: string,
+	tag_ids: string[],
+};
+
 /**  编辑灵感入参。 */
 export type UpdateInspirationPayload = UpdateInspirationPayload_Serialize | UpdateInspirationPayload_Deserialize;
 
@@ -1714,6 +1954,28 @@ export type UpdateResearchTaskPayload_Serialize = {
 	research_question: string | null,
 	objective: string | null,
 	scope: string | null,
+};
+
+export type UpdateStorageRootPayload = UpdateStorageRootPayload_Serialize | UpdateStorageRootPayload_Deserialize;
+
+export type UpdateStorageRootPayload_Deserialize = {
+	id: string,
+	storage_name?: string | null,
+	storage_type?: string | null,
+	root_path?: string | null,
+	priority?: number | null,
+	is_default?: boolean | null,
+	capabilities_json?: string | null,
+};
+
+export type UpdateStorageRootPayload_Serialize = {
+	id: string,
+	storage_name: string | null,
+	storage_type: string | null,
+	root_path: string | null,
+	priority: number | null,
+	is_default: boolean | null,
+	capabilities_json: string | null,
 };
 
 /**  编辑项目任务入参。 */
