@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Outlet, useNavigate } from "react-router-dom";
+import { Outlet, matchPath, useLocation, useNavigate } from "react-router-dom";
 import { useCreatorEventsBootstrap } from "../hooks";
 import { SHORTCUT_COMBOS, useShortcutRegistry, type ShortcutAction } from "../shortcuts";
 import { CommandPalette, type CommandGroup } from "../ui/command-palette/CommandPalette";
@@ -25,7 +25,11 @@ export function AppShell() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
   const { payload: bootstrapPayload } = useBootstrap();
+
+  // 项目工作台路由自带阶段上下文面板（W4-06）；框架内不再渲染应用级全局面板，避免右侧双面板。
+  const inWorkspace = matchPath("/projects/:projectId/*", location.pathname) !== null;
 
   // 应用级：挂载单一 Tauri 事件源到事件总线（StrictMode 安全，卸载即退订）。
   useCreatorEventsBootstrap();
@@ -71,7 +75,7 @@ export function AppShell() {
   return (
     <div className="flex h-screen flex-col bg-background text-foreground">
       <TopBar
-        panelOpen={panelOpen}
+        panelOpen={!inWorkspace && panelOpen}
         onTogglePanel={() => setPanelOpen((open) => !open)}
         onOpenPalette={() => setPaletteOpen(true)}
         onOpenNotifications={() => setNotificationsOpen(true)}
@@ -85,7 +89,7 @@ export function AppShell() {
             <Outlet />
           </AppErrorBoundary>
         </main>
-        {panelOpen ? <ContextPanel onClose={() => setPanelOpen(false)} /> : null}
+        {!inWorkspace && panelOpen ? <ContextPanel onClose={() => setPanelOpen(false)} /> : null}
       </div>
       <StatusBar />
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} groups={paletteGroups} />
