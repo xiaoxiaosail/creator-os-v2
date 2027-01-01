@@ -8,6 +8,8 @@ import { StartupPage } from "../pages/StartupPage";
 import { DesignSystemPage } from "../pages/DesignSystemPage";
 import { ProjectStagePage } from "../pages/project/ProjectStagePage";
 import { DashboardPage } from "../pages/dashboard/DashboardPage";
+import { ProjectListPage } from "../pages/projects/ProjectListPage";
+import { NewProjectWizardPage } from "../pages/projects/NewProjectWizardPage";
 import { NAV_ITEMS } from "./navigation";
 import { PROJECT_STAGES } from "./projectStages";
 
@@ -28,13 +30,6 @@ interface PlaceholderRoute {
  * 路由参数 ID 的 UUID 校验与对象不存在 / 归档状态页由对应业务页面任务接入。
  */
 const EXTRA_PLACEHOLDERS: readonly PlaceholderRoute[] = [
-  // 第三章：内容项目
-  {
-    path: "/projects/new",
-    title: "新建内容项目",
-    description: "向导式创建：基本信息 → 账号与目标 → 范围与默认阶段 → 确认创建（骨架占位）。",
-    priority: "P0",
-  },
   // 第四章：独立模块
   {
     path: "/topics/new",
@@ -216,6 +211,8 @@ export function AppRoutes() {
             element={
               item.path === "/" ? (
                 <DashboardPage />
+              ) : item.path === "/projects" ? (
+                <ProjectListPage />
               ) : (
                 <PlaceholderPage title={item.title} description={item.description} priority={item.priority} />
               )
@@ -237,6 +234,7 @@ export function AppRoutes() {
           />
         ))}
 
+        <Route path="/projects/new" element={<NewProjectWizardPage />} />
         <Route path="/projects/:projectId" element={<Navigate to="overview" replace />} />
         {/* docs/18 §3.1：`/scripts` 为 `/script` 文案阶段的别名，重定向到此。 */}
         <Route path="/projects/:projectId/scripts" element={<ScriptStageAliasRedirect />} />
