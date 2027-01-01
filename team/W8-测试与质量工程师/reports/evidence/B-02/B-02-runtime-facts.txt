@@ -1,25 +1,53 @@
-=== B-02 实机取证运行时事实（agent 自动化） ===
-采集时间: 2027-01-01 01:15:31 +08:00
+=== B-02 终证运行时事实（main 产物，agent 自动化取证） ===
+取证时间: 2027-01-01 09:08:20 +08:00
+取证角色: W8 测试与质量工程师（本子智能体环境下 GCU/omni_device_use 不可用，Computer Use 仅 MainAgent/Organizer；改用 Windows UIAutomation + PrintWindow 自动化取证，未使用全屏 CopyFromScreen，未带入用户桌面内容）
 主机: WIN-SD5S8ATO9FV
-OS: Microsoft Windows 11 专业版 | Version 10.0.26200 | Build 26200 | DisplayVersion 25H2 | UBR 10251
-WebView2 Runtime: 159.0.4402.78
-Node(仅记录主机环境): v22.23.2
+OS: Microsoft Windows 11 专业版 | Version 10.0.26200 | Build 26200 (UBR 10251, DisplayVersion 25H2) | 64 位
+PowerShell: 7.6.4
+WebView2 Runtime: 159.0.4402.78（C:\Program Files (x86)\Microsoft\EdgeWebView\Application\159.0.4402.78）
+Node（仅记录主机环境，CI 构建使用 Node 26.15.1 LTS）: v22.23.2
+
+--- 基准与 CI ---
+基准 commit: af3012d73c5ff4383e85573092636c26cd97206a（main HEAD，PR #17 合并提交）
+CI run: 53065963710（branch main，headSha af3012d7）
+  - Linux checks and unit tests: job 164321946571, conclusion success
+  - Windows test, Tauri build and bundle: job 164321946901, conclusion success
+Artifact: creator-os-windows-bundle（artifact id 18371514202，归档大小 5,548,434 B，created 2027-01-01T01:02:54Z）
+下载目录: C:\Users\Administrator\creator-os-work\B-02\final-af3012d7\
+下载时间: 2027-01-01 09:03:40 +08:00
 
 --- 被验产物 ---
-exe: C:\Users\Administrator\creator-os-work\B-02\artifact-d1c5fd6\creator-desktop.exe
-exe size: 8891392 bytes
-exe SHA256: BF5AB350ED9226A93C1A42F38A6A4B85A3C28818E66E9CB526D706E1A75C818D
-FileVersion: 0.1.0 | ProductVersion: 0.1.0 | ProductName: Creator OS
-NSIS 安装包: Creator OS_0.1.0_x64-setup.exe | 2572897 | SHA256=0BFEAAE5E5BB59A6C4AA5818F0B7E0AC97B2F5E7036C5B05460A403B978CDEEB
+exe: creator-desktop.exe
+exe size: 9,084,928 bytes
+exe SHA256: 0C313B76F545DFCE6989C7EC2A45ADF513F80E559E485790D591909A629BA51B
+FileVersion: 0.1.0 | ProductVersion: 0.1.0 | ProductName: Creator OS | FileDescription: Creator OS
+NSIS 安装包: bundle\nsis\Creator OS_0.1.0_x64-setup.exe
+NSIS size: 2,663,640 bytes
+NSIS SHA256: DD52B6323380A899A4ECDA45F1B6562ADD1CD75ACCD71F7C3F011A8029B1ED56
+应用标识: productName=Creator OS, version=0.1.0, identifier=com.creatoros.desktop
+窗口规格: 默认 1440x900，最小 1280x720（tauri.conf.json）
 
---- 运行中进程 ---
-ProcessId      : 38200
-ExecutablePath : C:\Users\Administrator\creator-os-work\B-02\artifact-d1c5fd6\creator-desktop.exe
-CommandLine    : "C:\Users\Administrator\creator-os-work\B-02\artifact-d1c5fd6\creator-desktop.exe" 
-CreationDate   : 2027/1/1 1:14:53
-Id StartTime        MainWindowTitle WorkingSetMB
-   -- ---------        --------------- ------------
-38200 2027/1/1 1:14:53 Creator OS             31.10
+--- 运行中进程（终证实例） ---
+ProcessId      : 27572
+MainWindowTitle: Creator OS
+MainWindowHandle: 10291862
+WorkingSetMB   : 38.98
+Threads        : 36
+StartTime      : 2027-01-01 09:07:30 +08:00
+AppData 数据目录: %LOCALAPPDATA%\com.creatoros.desktop（已由本次运行创建）
 
---- 应用数据目录探测 ---
-C:\Users\Administrator\AppData\Local\com.creatoros.desktop
+--- app_ping 贯通结果 ---
+入口: StatusBar「测试连接」按钮（data-testid=app-ping；结果位 data-testid=app-ping-result）
+链路: 前端 invokeCommand(commands.appPing) → Rust 命令 app_ping（PongPayload { message, trace_id }）→ 信封回传
+操作: UIA InvokePattern 触发按钮点击
+结果: StatusBar 结果位显示「返回：pong」（message=pong；trace_id 由 Rust TraceId::generate 生成且非空，成功路径按当前 StatusBar 设计仅展示 message，错误信封才追加 trace_id）
+UI 状态: 数据库：未接入 / NAS：未接入 / 同步：未接入 / 后台任务：未接入；版本 0.1.0
+
+--- 取证产物 ---
+窗口截图: B-02-creator-os-window.png（PrintWindow PW_RENDERFULLCONTENT=2，1456x939，PNG 53,740 B）
+AX 树: B-02-ax-tree.txt（UIAutomation ControlViewWalker 全树，77 元素）
+说明: data-testid 不在 UIA 默认暴露属性中；AX 树 Name/ClassName 为 UIA 原值，testid 映射对照源码 apps/desktop/src/shared/layout/StatusBar.tsx。
+
+--- 与预证（PR #11, head d1c5fd6）差异 ---
+预证产物: artifact-d1c5fd6，creator-desktop.exe 8,891,392 B，SHA256 BF5AB350…C818D；NSIS 2,573,868 B，SHA256 0BFEAAE5…CDEEB。
+本次终证基于 main 合并后产物 af3012d7，产物字节数与哈希均已刷新（见上）；app_ping 贯通结论一致（pong），预证不再作为终证依据。

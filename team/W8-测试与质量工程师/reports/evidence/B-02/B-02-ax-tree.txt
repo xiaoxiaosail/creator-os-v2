@@ -1,26 +1,85 @@
-Target: {"app":"C:\\Users\\Administrator\\creator-os-work\\B-02\\artifact-d1c5fd6\\creator-desktop.exe","window_id":30,"window_selection":"current","window_title":"Creator OS"}
-Window: "Creator OS"
-1 window "Creator OS", Value: "normal", actions: ["set_focus","window_close","window_maximize","window_minimize","window_restore"]
-	2 pane, Value: "", actions: ["set_focus"]
-		9 pane "Creator OS", Value: "", actions: ["scroll_into_view"]
-			10 pane, Value: "", disabled, actions: ["set_focus"]
-			11 pane "Creator OS - Web 内容", Value: "", actions: ["scroll_into_view"]
-				12 pane, Value: "", actions: ["scroll_into_view"]
-					13 pane, Value: "", actions: ["set_focus","scroll_into_view"]
-					14 pane, Value: "", actions: ["scroll_into_view"]
-						15 pane, Value: "", actions: ["scroll_into_view"]
-							16 document "Creator OS", Value: "http://tauri.localhost/", Identifier: "RootWebArea", actions: ["set_value","set_focus","scroll_into_view","scroll_line_up","scroll_line_down","scroll_line_left","scroll_line_right","scroll_page_up","scroll_page_down","scroll_page_left","scroll_page_right"]
-								23 group, Value: "", Identifier: "root", actions: ["invoke","scroll_into_view"]
-									18 group, Value: "", actions: ["scroll_into_view"]
-										19 text "Creator OS", Value: "", actions: ["scroll_into_view"]
-										20 text, Value: "脚手架临时示例，后续 W4 页面任务替换/移除", actions: ["scroll_into_view"]
-										21 text, Value: "app_ping: ", actions: ["scroll_into_view"]
-										22 text, Value: "pong", actions: ["scroll_into_view"]
-							17 pane, Value: "", actions: ["scroll_into_view"]
-	3 titlebar, Value: "Creator OS", actions: ["set_value","set_focus"]
-		4 menubar "系统", Value: "", Identifier: "MenuBar", actions: ["set_focus"]
-			8 menuitem "系统", Value: "collapsed", actions: ["set_focus","expand","collapse"]
-		5 button "最小化", Value: "", actions: ["invoke"]
-		6 button "最大化", Value: "", actions: ["invoke"]
-		7 button "关闭", Value: "", actions: ["invoke"]
-Focused element ID: 16
+# B-02 终证 AX 树（main 产物 af3012d7）
+- 取证时间: 2027-01-01 09:07 +08:00
+- 基准 commit: af3012d73c5ff4383e85573092636c26cd97206a；CI run 53065963710（Linux/Windows 双 job success）
+- 取证渠道: Windows UIAutomation（ControlViewWalker）自动化读取；本子智能体环境下 GCU/omni_device_use 不可用，未使用全屏截图。
+- 应用: creator-desktop.exe（Creator OS 0.1.0，identifier com.creatoros.desktop）
+- 状态: 已点击 StatusBar「测试连接」，app_ping 结果位显示「返回：pong」；14 项一级导航全部在树中。
+- 说明: data-testid 不在 UIA 默认属性中；Name/ClassName 为 UIA 原值，testid 映射对照源码 StatusBar.tsx（app-ping 容器、app-ping-result 结果位）。
+ControlType.Window | Name='Creator OS' | AutomationId='' | Class='Tauri Window' | Help='' | Rect=312,312,1456,939 | Offscreen=False
+  ControlType.Pane | Name='' | AutomationId='' | Class='WRY_WEBVIEW' | Help='' | Rect=320,343,1440,900 | Offscreen=False
+    ControlType.Pane | Name='Creator OS' | AutomationId='' | Class='Chrome_WidgetWin_1' | Help='' | Rect=320,343,1440,900 | Offscreen=False
+      ControlType.Pane | Name='' | AutomationId='' | Class='Intermediate D3D Window' | Help='' | Rect=320,343,1440,900 | Offscreen=False
+      ControlType.Pane | Name='Creator OS - Web 内容' | AutomationId='' | Class='RootView' | Help='' | Rect=320,343,1440,900 | Offscreen=False
+        ControlType.Pane | Name='' | AutomationId='' | Class='NonClientView' | Help='' | Rect=320,343,1440,900 | Offscreen=False
+          <error: Cannot convert value "∞" to type "System.Int32". Error: "Value was either too large or too small for an Int32.">
+          ControlType.Pane | Name='' | AutomationId='' | Class='NativeFrameView' | Help='' | Rect=320,343,1440,900 | Offscreen=False
+            ControlType.Pane | Name='' | AutomationId='' | Class='ClientView' | Help='' | Rect=320,343,1440,900 | Offscreen=False
+              ControlType.Document | Name='Creator OS' | AutomationId='RootWebArea' | Class='' | Help='' | Rect=320,343,1440,900 | Offscreen=False
+                ControlType.Group | Name='' | AutomationId='' | Class='' | Help='' | Rect=320,343,1440,900 | Offscreen=False
+                  ControlType.Group | Name='' | AutomationId='root' | Class='' | Help='' | Rect=320,343,1440,900 | Offscreen=False
+                    ControlType.Group | Name='' | AutomationId='' | Class='flex h-[var(--layout-topbar-height)] items-center gap-3 border-b border-border bg-background px-4' | Help='' | Rect=320,343,1440,56 | Offscreen=False
+                      ControlType.Hyperlink | Name='Creator OS' | AutomationId='' | Class='flex items-center gap-2 font-semibold text-foreground' | Help='' | Rect=336,356,113,29 | Offscreen=False
+                      ControlType.Button | Name='全局搜索（Ctrl+K）' | AutomationId='' | Class='ml-4 flex w-64 items-center gap-2 rounded-md border border-border bg-surface px-3 py-1.5 text-sm text-muted-foreground hover:bg-surface-2' | Help='打开命令面板（Ctrl+K）' | Rect=476,354,257,33 | Offscreen=False
+                      ControlType.Button | Name='快捷创建' | AutomationId='' | Class='flex h-9 w-9 items-center justify-center rounded-md text-secondary hover:bg-surface-2' | Help='快捷创建（骨架占位，由后续任务接入）' | Rect=1588,352,36,37 | Offscreen=False
+                      ControlType.Button | Name='通知' | AutomationId='' | Class='flex h-9 w-9 items-center justify-center rounded-md text-secondary hover:bg-surface-2' | Help='通知中心（骨架占位，由后续任务接入）' | Rect=1628,352,36,37 | Offscreen=False
+                      ControlType.Button | Name='关闭上下文面板' | AutomationId='' | Class='flex h-9 w-9 items-center justify-center rounded-md hover:bg-surface-2 text-primary' | Help='上下文面板开关' | Rect=1668,352,36,37 | Offscreen=False
+                      ControlType.Hyperlink | Name='系统设置' | AutomationId='' | Class='flex h-9 w-9 items-center justify-center rounded-md text-secondary hover:bg-surface-2' | Help='系统设置' | Rect=1708,352,36,37 | Offscreen=False
+                    ControlType.Group | Name='一级导航' | AutomationId='' | Class='flex flex-col border-r border-border bg-surface transition-[width] w-sidebar' | Help='' | Rect=320,399,220,816 | Offscreen=False
+                      ControlType.List | Name='' | AutomationId='' | Class='flex-1 space-y-1 overflow-y-auto p-2' | Help='' | Rect=320,399,219,723 | Offscreen=False
+                        ControlType.ListItem | Name='工作台' | AutomationId='' | Class='' | Help='' | Rect=328,407,203,36 | Offscreen=False
+                          ControlType.Hyperlink | Name='工作台' | AutomationId='' | Class='flex items-center gap-3 rounded-md px-3 py-2 text-sm bg-primary-soft text-primary' | Help='' | Rect=328,407,203,36 | Offscreen=False
+                        ControlType.ListItem | Name='内容项目' | AutomationId='' | Class='' | Help='' | Rect=328,447,203,36 | Offscreen=False
+                          ControlType.Hyperlink | Name='内容项目' | AutomationId='' | Class='flex items-center gap-3 rounded-md px-3 py-2 text-sm text-secondary hover:bg-surface-2' | Help='' | Rect=328,447,203,36 | Offscreen=False
+                        ControlType.ListItem | Name='选题中心' | AutomationId='' | Class='' | Help='' | Rect=328,487,203,36 | Offscreen=False
+                          ControlType.Hyperlink | Name='选题中心' | AutomationId='' | Class='flex items-center gap-3 rounded-md px-3 py-2 text-sm text-secondary hover:bg-surface-2' | Help='' | Rect=328,487,203,36 | Offscreen=False
+                        ControlType.ListItem | Name='素材中心' | AutomationId='' | Class='' | Help='' | Rect=328,527,203,36 | Offscreen=False
+                          ControlType.Hyperlink | Name='素材中心' | AutomationId='' | Class='flex items-center gap-3 rounded-md px-3 py-2 text-sm text-secondary hover:bg-surface-2' | Help='' | Rect=328,527,203,36 | Offscreen=False
+                        ControlType.ListItem | Name='研究中心' | AutomationId='' | Class='' | Help='' | Rect=328,567,203,36 | Offscreen=False
+                          ControlType.Hyperlink | Name='研究中心' | AutomationId='' | Class='flex items-center gap-3 rounded-md px-3 py-2 text-sm text-secondary hover:bg-surface-2' | Help='' | Rect=328,567,203,36 | Offscreen=False
+                        ControlType.ListItem | Name='脚本与分镜' | AutomationId='' | Class='' | Help='' | Rect=328,607,203,36 | Offscreen=False
+                          ControlType.Hyperlink | Name='脚本与分镜' | AutomationId='' | Class='flex items-center gap-3 rounded-md px-3 py-2 text-sm text-secondary hover:bg-surface-2' | Help='' | Rect=328,607,203,36 | Offscreen=False
+                        ControlType.ListItem | Name='评分中心' | AutomationId='' | Class='' | Help='' | Rect=328,647,203,36 | Offscreen=False
+                          ControlType.Hyperlink | Name='评分中心' | AutomationId='' | Class='flex items-center gap-3 rounded-md px-3 py-2 text-sm text-secondary hover:bg-surface-2' | Help='' | Rect=328,647,203,36 | Offscreen=False
+                        ControlType.ListItem | Name='预测中心' | AutomationId='' | Class='' | Help='' | Rect=328,687,203,36 | Offscreen=False
+                          ControlType.Hyperlink | Name='预测中心' | AutomationId='' | Class='flex items-center gap-3 rounded-md px-3 py-2 text-sm text-secondary hover:bg-surface-2' | Help='' | Rect=328,687,203,36 | Offscreen=False
+                        ControlType.ListItem | Name='运营分析' | AutomationId='' | Class='' | Help='' | Rect=328,727,203,36 | Offscreen=False
+                          ControlType.Hyperlink | Name='运营分析' | AutomationId='' | Class='flex items-center gap-3 rounded-md px-3 py-2 text-sm text-secondary hover:bg-surface-2' | Help='' | Rect=328,727,203,36 | Offscreen=False
+                        ControlType.ListItem | Name='创作实验' | AutomationId='' | Class='' | Help='' | Rect=328,767,203,36 | Offscreen=False
+                          ControlType.Hyperlink | Name='创作实验' | AutomationId='' | Class='flex items-center gap-3 rounded-md px-3 py-2 text-sm text-secondary hover:bg-surface-2' | Help='' | Rect=328,767,203,36 | Offscreen=False
+                        ControlType.ListItem | Name='商业分析' | AutomationId='' | Class='' | Help='' | Rect=328,807,203,36 | Offscreen=False
+                          ControlType.Hyperlink | Name='商业分析' | AutomationId='' | Class='flex items-center gap-3 rounded-md px-3 py-2 text-sm text-secondary hover:bg-surface-2' | Help='' | Rect=328,807,203,36 | Offscreen=False
+                        ControlType.ListItem | Name='知识库' | AutomationId='' | Class='' | Help='' | Rect=328,847,203,36 | Offscreen=False
+                          ControlType.Hyperlink | Name='知识库' | AutomationId='' | Class='flex items-center gap-3 rounded-md px-3 py-2 text-sm text-secondary hover:bg-surface-2' | Help='' | Rect=328,847,203,36 | Offscreen=False
+                        ControlType.ListItem | Name='AI 工作台' | AutomationId='' | Class='' | Help='' | Rect=328,887,203,36 | Offscreen=False
+                          ControlType.Hyperlink | Name='AI 工作台' | AutomationId='' | Class='flex items-center gap-3 rounded-md px-3 py-2 text-sm text-secondary hover:bg-surface-2' | Help='' | Rect=328,887,203,36 | Offscreen=False
+                        ControlType.ListItem | Name='系统管理' | AutomationId='' | Class='' | Help='' | Rect=328,927,203,36 | Offscreen=False
+                          ControlType.Hyperlink | Name='系统管理' | AutomationId='' | Class='flex items-center gap-3 rounded-md px-3 py-2 text-sm text-secondary hover:bg-surface-2' | Help='' | Rect=328,927,203,36 | Offscreen=False
+                      ControlType.Hyperlink | Name='设计令牌' | AutomationId='' | Class='flex items-center gap-3 rounded-md px-3 py-2 text-sm text-secondary hover:bg-surface-2' | Help='设计令牌' | Rect=328,1131,203,36 | Offscreen=False
+                      ControlType.Button | Name='折叠导航' | AutomationId='' | Class='flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-secondary hover:bg-surface-2' | Help='' | Rect=328,1171,203,36 | Offscreen=False
+                    ControlType.Group | Name='' | AutomationId='' | Class='flex-1 overflow-y-auto' | Help='' | Rect=540,399,900,816 | Offscreen=False
+                      ControlType.Group | Name='' | AutomationId='' | Class='flex flex-wrap items-center gap-3' | Help='' | Rect=564,423,852,28 | Offscreen=False
+                        ControlType.Text | Name='工作台' | AutomationId='' | Class='text-2xl font-semibold text-foreground' | Help='' | Rect=564,423,60,28 | Offscreen=False
+                        ControlType.Text | Name='P0' | AutomationId='' | Class='' | Help='' | Rect=644,428,15,16 | Offscreen=False
+                      ControlType.Text | Name='今日工作、内容项目进度、研究与 AI 任务、系统状态概览（骨架占位，数据由后续任务接入）。' | AutomationId='' | Class='' | Help='' | Rect=564,468,554,16 | Offscreen=False
+                      ControlType.Text | Name='当前为路由骨架占位页：本页业务内容与数据由后续任务接入，此处不展示示例数据。' | AutomationId='' | Class='' | Help='' | Rect=827,848,326,36 | Offscreen=False
+                    ControlType.Group | Name='上下文面板' | AutomationId='' | Class='flex w-panel flex-col border-l border-border bg-surface' | Help='' | Rect=1440,399,320,816 | Offscreen=False
+                      ControlType.Text | Name='上下文面板' | AutomationId='' | Class='' | Help='' | Rect=1481,418,65,17 | Offscreen=False
+                      ControlType.Button | Name='关闭上下文面板' | AutomationId='' | Class='ml-auto flex h-8 w-8 items-center justify-center rounded-md text-secondary hover:bg-surface-2' | Help='' | Rect=1712,410,32,33 | Offscreen=False
+                      ControlType.Text | Name='关联对象、版本历史、AI 任务、操作记录与建议将在此面板展示；当前为骨架占位，不展示示例数据。' | AutomationId='' | Class='' | Help='' | Rect=1468,808,265,54 | Offscreen=False
+                    ControlType.Group | Name='' | AutomationId='' | Class='flex h-[var(--layout-statusbar-height)] items-center gap-4 border-t border-border bg-surface px-4 text-xs text-muted-foreground' | Help='' | Rect=320,1215,1440,28 | Offscreen=False
+                      ControlType.Text | Name='数据库：未接入' | AutomationId='' | Class='' | Help='' | Rect=336,1221,84,16 | Offscreen=False
+                      ControlType.Text | Name='NAS：未接入' | AutomationId='' | Class='' | Help='' | Rect=436,1221,74,16 | Offscreen=False
+                      ControlType.Text | Name='同步：未接入' | AutomationId='' | Class='' | Help='' | Rect=525,1221,73,16 | Offscreen=False
+                      ControlType.Text | Name='后台任务：未接入' | AutomationId='' | Class='' | Help='' | Rect=613,1221,97,16 | Offscreen=False
+                      ControlType.Button | Name='测试连接' | AutomationId='' | Class='rounded-sm border border-border px-2 py-0.5 text-xs text-secondary hover:bg-surface-2 disabled:opacity-50' | Help='' | Rect=1533,1218,67,23 | Offscreen=False
+                      ControlType.Text | Name='返回：pong' | AutomationId='' | Class='' | Help='' | Rect=1607,1221,67,16 | Offscreen=False
+                      ControlType.Text | Name='版本 0.1.0' | AutomationId='' | Class='' | Help='' | Rect=1689,1221,55,16 | Offscreen=False
+                  <error: Cannot convert value "∞" to type "System.Int32". Error: "Value was either too large or too small for an Int32.">
+              <error: Cannot convert value "∞" to type "System.Int32". Error: "Value was either too large or too small for an Int32.">
+  ControlType.TitleBar | Name='Creator OS' | AutomationId='TitleBar' | Class='' | Help='' | Rect=320,320,1440,23 | Offscreen=False
+    ControlType.MenuBar | Name='系统菜单栏' | AutomationId='SystemMenuBar' | Class='' | Help='' | Rect=320,320,22,22 | Offscreen=False
+      ControlType.MenuItem | Name='系统' | AutomationId='Item 1' | Class='' | Help='' | Rect=320,320,22,22 | Offscreen=False
+    ControlType.Button | Name='最小化' | AutomationId='Minimize' | Class='' | Help='' | Rect=1621,313,47,30 | Offscreen=False
+    ControlType.Button | Name='最大化' | AutomationId='Maximize' | Class='' | Help='' | Rect=1668,313,46,30 | Offscreen=False
+    ControlType.Button | Name='关闭' | AutomationId='Close' | Class='' | Help='' | Rect=1714,313,47,30 | Offscreen=False
+
