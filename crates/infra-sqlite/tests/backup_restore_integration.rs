@@ -13,7 +13,7 @@ use sqlx::SqlitePool;
 use uuid::Uuid;
 
 use application::BackupRestoreService;
-use domain::port::BackupOperationsPort;
+use domain::port::{BackupOperationsPort, BackupRepository};
 use infra_sqlite::connection::connect;
 use infra_sqlite::migrations::MigrationRunner;
 use infra_sqlite::repository::SqliteBackupRepository;
