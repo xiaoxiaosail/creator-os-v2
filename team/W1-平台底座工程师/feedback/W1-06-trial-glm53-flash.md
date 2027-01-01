@@ -62,6 +62,14 @@
 4. **健康 DTO 位于组合根侧**（`src-tauri/src/health.rs`，同 P0 `PongPayload` 先例），未动冻结 `shared` 契约；若 W10 要求迁移到 shared，按意见单走 W14。
 5. 本地执行过 cargo check/fmt/clippy/test 与 pnpm bindings:generate/typecheck，均为工具性生成与自查步骤（W1-02 cargo metadata 先例）；验收证据以 GitHub Actions 双绿为准。
 
+## 六A、W10 审核意见整改记录（v1.1，2027-01-01）
+
+W10 审核结论 FAIL（4 项阻塞）。01（PR 正文固定 commit 回填）与 02（CI run/双绿回填）按意见已在 PR 正文落实（固定 commit fc34a62a…、run 53100906257），保留；03、04 整改如下：
+
+- **03（契约分层，W0 裁决不豁免）**：将 CredentialStore trait、CredentialError（端口错误类型）、SecretValue、CredentialReference、CredentialStatus 全部下沉到 `crates/domain/src/port.rs`（M0-N-08、docs/08 §6.1）；domain 不依赖 infra-security，端口错误为 domain 自有类型、Debug/Display 手工实现（无明文、掩码引用），与既有 domain 端口分层口径一致；`crates/infra-security` 改为实现该 trait 的适配器（InMemoryCredentialStore 实现 `domain::port::CredentialStore`，keyring 占位入口同样基于 domain 端口错误），并从 domain 再导出同名类型保持适配器调用面稳定。domain 侧新增 6 个端口契约测试（错误渲染无明文、错误码稳定、引用掩码、SecretValue 脱敏、无效引用拒绝、日志脱敏检索断言）。白名单临时增补仅触及 `crates/domain/src/port.rs`（W10 授权），未改 domain 其他业务逻辑。
+
+- **04（生产代码 expect）**：`crates/infra-security/src/memory.rs` 四个方法不再调用 lock().expect(...)，新增 lock_entries() 助手把锁中毒（持锁线程崩溃）映射为 CredentialError::Backend 明确错误（code=CREDENTIAL_STORE_LOCK_POISONED）；新增测试 poisoned_lock_maps_to_backend_error_instead_of_panic：持锁 panic 使互斥量中毒后，set/get/delete/status 四操作全部返回该 Backend 错误、不 panic、不伪造成功。生产代码（impl 块、keyring 入口、health 服务）已无 expect/panic；测试代码内 expect 不受此约束。
+- **整改后自查与 CI**：cargo fmt、cargo clippy --workspace --all-targets -- -D warnings 通过；cargo test --workspace 全过（domain 15 例、infra-security 7 例、src-tauri 25 例、W2-02 全部用例）；CI 双绿 run 编号随本次 push 回填至 PR 正文固定 commit 行。
 ## 七、完成后三问
 
 1. **下一步做什么**：本卡交付已提交，等候 W10 后端审核本 PR；本窗口无进行中的下一张卡。

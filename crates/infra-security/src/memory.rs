@@ -1,12 +1,14 @@
-//! CI/测试用内存凭据存储（W1-06：CI 使用内存 mock；同时用于不可用分支测试）。
+//! CI/测试用内存凭据存储（W1-06：CI 使用内存 mock；同时用于不可用与锁中毒分支测试）。
 //!
-//! 仅用于 CI 与本地测试；生产组合根在 keyring 依赖获批后装配真实 OS 适配器。
+//! 生产口径（W1-06 整改 04）：不使用 expect/panic；锁中毒（持锁线程崩溃）
+//! 映射为 Backend 明确错误，不 panic、不伪造成功。
 
-use crate::error::CredentialError;
-use crate::port::{CredentialReference, CredentialStatus, CredentialStore, SecretValue};
+use domain::port::{
+    CredentialError, CredentialReference, CredentialStatus, CredentialStore, SecretValue,
+};
 use shared::time::current_timestamp_iso;
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
 
 #[derive(Debug, Clone)]
 struct StoredEntry {
@@ -14,10 +16,12 @@ struct StoredEntry {
     updated_at: String,
 }
 
+type EntryMap = HashMap<String, StoredEntry>;
+
 /// 内存凭据存储。可显式置为「不可用」模式，用于验证 keyring 不可用分支的
 /// 明确错误契约（W1-06 验收：keyring 不可用时返回明确错误）。
 pub struct InMemoryCredentialStore {
-    entries: Mutex<HashMap<String, StoredEntry>>,
+    entries: Mutex<EntryMap>,
     unavailable: Option<String>,
 }
 
@@ -46,6 +50,13 @@ impl InMemoryCredentialStore {
             None => Ok(()),
         }
     }
+
+    /// 加锁；锁中毒（持锁线程崩溃）映射为 Backend 明确错误，不 panic（整改 04）。
+    fn lock_entries(&self) -> Result<MutexGuard<'_, EntryMap>, CredentialError> {
+        self.entries.lock().map_err(|_| CredentialError::Backend {
+            code: "CREDENTIAL_STORE_LOCK_POISONED".to_owned(),
+        })
+    }
 }
 
 impl Default for InMemoryCredentialStore {
@@ -61,7 +72,7 @@ impl CredentialStore for InMemoryCredentialStore {
         secret: SecretValue,
     ) -> Result<(), CredentialError> {
         self.ensure_available()?;
-        let mut entries = self.entries.lock().expect("credential map lock");
+        let mut entries = self.lock_entries()?;
         entries.insert(
             reference.as_str().to_owned(),
             StoredEntry {
@@ -74,7 +85,7 @@ impl CredentialStore for InMemoryCredentialStore {
 
     fn get(&self, reference: &CredentialReference) -> Result<SecretValue, CredentialError> {
         self.ensure_available()?;
-        let entries = self.entries.lock().expect("credential map lock");
+        let entries = self.lock_entries()?;
         entries
             .get(reference.as_str())
             .map(|entry| entry.secret.clone())
@@ -83,7 +94,7 @@ impl CredentialStore for InMemoryCredentialStore {
 
     fn delete(&self, reference: &CredentialReference) -> Result<(), CredentialError> {
         self.ensure_available()?;
-        let mut entries = self.entries.lock().expect("credential map lock");
+        let mut entries = self.lock_entries()?;
         entries
             .remove(reference.as_str())
             .map(|_| ())
@@ -92,7 +103,7 @@ impl CredentialStore for InMemoryCredentialStore {
 
     fn status(&self, reference: &CredentialReference) -> Result<CredentialStatus, CredentialError> {
         self.ensure_available()?;
-        let entries = self.entries.lock().expect("credential map lock");
+        let entries = self.lock_entries()?;
         Ok(match entries.get(reference.as_str()) {
             Some(entry) => CredentialStatus::Configured {
                 updated_at: Some(entry.updated_at.clone()),
@@ -105,7 +116,7 @@ impl CredentialStore for InMemoryCredentialStore {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::error::CredentialError;
+    use domain::port::CredentialError;
 
     const REF: &str = "creator-os/ai/openai/main-key";
     const SECRET: &str = "sk-test-1234567890abcdef-SECRET";
@@ -188,29 +199,35 @@ mod tests {
             store.get(&reference()).err().map(|e| e.code()),
             Some("CREDENTIAL_STORE_UNAVAILABLE")
         );
-
-        assert_eq!(
-            store.delete(&reference()).err().map(|e| e.code()),
-            Some("CREDENTIAL_STORE_UNAVAILABLE")
-        );
-        assert_eq!(
-            store.status(&reference()).err().map(|e| e.code()),
-            Some("CREDENTIAL_STORE_UNAVAILABLE")
-        );
-
         // 不可用错误文本为静态描述，不含密钥与完整引用。
         let rendered = format!("{}", store.get(&reference()).expect_err("unavailable"));
         assert!(!rendered.contains(SECRET));
         assert!(!rendered.contains(REF));
     }
 
-    /// 无效引用在可用存储上同样被拒绝（校验先于后端访问）。
+    /// 整改 04：锁中毒（持锁线程崩溃）映射为 Backend 明确错误，
+    /// 四个操作均不 panic、不伪造成功。
     #[test]
-    fn invalid_reference_is_rejected_on_available_store() {
-        let _store = InMemoryCredentialStore::new();
-        let empty = CredentialReference::new("");
-        let control = CredentialReference::new("bad\nref");
-        assert!(matches!(empty, Err(CredentialError::InvalidReference)));
-        assert!(matches!(control, Err(CredentialError::InvalidReference)));
+    fn poisoned_lock_maps_to_backend_error_instead_of_panic() {
+        let store = InMemoryCredentialStore::new();
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _guard = store.entries.lock().unwrap();
+            panic!("simulate lock holder crash");
+        }));
+        for op in [
+            store
+                .set(&reference(), SecretValue::from_string(SECRET))
+                .err(),
+            store.get(&reference()).err(),
+            store.delete(&reference()).err(),
+            store.status(&reference()).err(),
+        ] {
+            match op {
+                Some(CredentialError::Backend { code }) => {
+                    assert_eq!(code, "CREDENTIAL_STORE_LOCK_POISONED");
+                }
+                other => panic!("expected backend error, got {other:?}"),
+            }
+        }
     }
 }

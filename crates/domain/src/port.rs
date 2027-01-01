@@ -269,6 +269,179 @@ pub trait BackupOperationsPort {
     ) -> Result<PhysicalRestoreReport, AppError>;
 }
 
+// ---------------------------------------------------------------------------
+// CredentialStore 端口（W1-06 整改 03：契约分层，按 M0-N-08 与 docs/08 §6.1
+// 由 infra-security 下沉至 domain；infra-security 仅作为适配器实现）。
+// ---------------------------------------------------------------------------
+
+use std::fmt;
+
+/// Credential adapter error（端口错误类型；Debug/Display 手工实现，
+/// 保证不出现凭据明文，也不携带完整 secure_storage_ref，docs/16 §4.1）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CredentialError {
+    /// 凭据后端不可用（如 OS keyring 缺失/未链接）；reason 为静态描述，不含密钥。
+    Unavailable {
+        /// Static, secret-free explanation of why the backend is unavailable.
+        reason: String,
+    },
+    /// 引用的凭据条目不存在。
+    NotFound,
+    /// 凭据引用不合法（空值或包含控制字符）。
+    InvalidReference,
+    /// 后端内部故障的归一化错误码（如锁中毒、平台错误类别），不含明文。
+    Backend {
+        /// Normalized backend error category; never a secret or raw OS message.
+        code: String,
+    },
+}
+
+impl CredentialError {
+    /// 归一化错误码（供日志/审计记录；适配器内部码，不进入冻结 AppError 全集）。
+    pub fn code(&self) -> &'static str {
+        match self {
+            CredentialError::Unavailable { .. } => "CREDENTIAL_STORE_UNAVAILABLE",
+            CredentialError::NotFound => "CREDENTIAL_NOT_FOUND",
+            CredentialError::InvalidReference => "CREDENTIAL_REFERENCE_INVALID",
+            CredentialError::Backend { .. } => "CREDENTIAL_BACKEND_ERROR",
+        }
+    }
+}
+
+impl fmt::Display for CredentialError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            CredentialError::Unavailable { reason } => {
+                write!(f, "credential store unavailable ({reason})")
+            }
+            CredentialError::NotFound => write!(f, "credential entry not found"),
+            CredentialError::InvalidReference => write!(f, "credential reference invalid"),
+            CredentialError::Backend { code } => write!(f, "credential backend error ({code})"),
+        }
+    }
+}
+
+/// 凭据条目状态（status 查询结果；不存在是正常状态而非错误）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CredentialStatus {
+    /// 已配置；updated_at 为最近一次写入时间（UTC ISO-8601，可为空）。
+    Configured {
+        /// Latest write timestamp (UTC ISO-8601) when the backend records it.
+        updated_at: Option<String>,
+    },
+    /// 未配置。
+    NotConfigured,
+}
+
+/// 密钥载体：Debug/Display 永不暴露明文；明文只能经 expose() 显式取出
+/// （docs/16 §4.2：只有 Provider Adapter 发起请求前持有）。
+#[derive(Clone, PartialEq, Eq)]
+pub struct SecretValue {
+    bytes: Vec<u8>,
+}
+
+impl SecretValue {
+    /// 从字符串构造。
+    pub fn from_string(secret: impl Into<String>) -> Self {
+        Self {
+            bytes: secret.into().into_bytes(),
+        }
+    }
+
+    /// 从字节构造（密钥本质是字节序列）。
+    pub fn from_bytes(bytes: Vec<u8>) -> Self {
+        Self { bytes }
+    }
+
+    /// 显式取出明文；调用方负责不落日志/数据库/事件（docs/16 §4.2）。
+    pub fn expose(&self) -> &[u8] {
+        &self.bytes
+    }
+
+    /// 是否为空密钥。
+    pub fn is_empty(&self) -> bool {
+        self.bytes.is_empty()
+    }
+}
+
+impl fmt::Debug for SecretValue {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("SecretValue(REDACTED)")
+    }
+}
+
+impl fmt::Display for SecretValue {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("SecretValue(REDACTED)")
+    }
+}
+
+/// 凭据引用：指向安全存储中的条目（对应 ai_credentials_refs.secure_storage_ref）。
+/// 完整值不写入日志与界面（docs/16 §4.1）；Debug/Display 输出掩码形式。
+#[derive(Clone, PartialEq, Eq)]
+pub struct CredentialReference {
+    value: String,
+}
+
+impl CredentialReference {
+    /// 校验并构造引用（非空且不含控制字符）。
+    pub fn new(value: impl Into<String>) -> Result<Self, CredentialError> {
+        let value = value.into();
+        if value.is_empty() || value.chars().any(char::is_control) {
+            return Err(CredentialError::InvalidReference);
+        }
+        Ok(Self { value })
+    }
+
+    /// 完整引用值；仅限适配器内部与需要真实寻址的调用方使用。
+    pub fn as_str(&self) -> &str {
+        &self.value
+    }
+
+    /// 掩码形式：保留前 4 个字符，其余以 *** 代替。
+    pub fn masked(&self) -> String {
+        let prefix: String = self.value.chars().take(4).collect();
+        format!("{prefix}***")
+    }
+}
+
+impl fmt::Debug for CredentialReference {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.masked())
+    }
+}
+
+impl fmt::Display for CredentialReference {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.masked())
+    }
+}
+
+/// Credential storage 端口：set / get / delete / status（W1-06 验收口径）。
+///
+/// 实现约定：
+/// - keyring 后端不可用时必须返回 Unavailable 明确错误，不静默降级、不伪造成功；
+/// - get/delete 对不存在的条目返回 NotFound；
+/// - 任何实现不得把明文或完整引用写入错误、日志、数据库或事件；
+/// - 生产实现禁止 panic/expect：内部故障（如锁中毒）映射为 Backend 明确错误。
+pub trait CredentialStore: Send + Sync {
+    /// 写入（或覆盖）一个凭据条目。
+    fn set(
+        &self,
+        reference: &CredentialReference,
+        secret: SecretValue,
+    ) -> Result<(), CredentialError>;
+
+    /// 读取凭据明文；仅 Provider Adapter 发起请求前调用（docs/16 §4.2）。
+    fn get(&self, reference: &CredentialReference) -> Result<SecretValue, CredentialError>;
+
+    /// 删除凭据条目（docs/16 §4.3：删除前由上层确认无引用与进行中任务）。
+    fn delete(&self, reference: &CredentialReference) -> Result<(), CredentialError>;
+
+    /// 查询条目状态（已配置/未配置）；后端不可用返回明确错误。
+    fn status(&self, reference: &CredentialReference) -> Result<CredentialStatus, CredentialError>;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -347,5 +520,93 @@ mod tests {
         assert!(result.is_err());
         assert_eq!(uow.commits, 1);
         assert_eq!(uow.rollbacks, 1);
+    }
+}
+
+/// 下沉到 domain 的凭据端口契约测试（W1-06 整改 03 后口径）。
+#[cfg(test)]
+mod credential_port_tests {
+    use super::{CredentialError, CredentialReference, SecretValue};
+
+    const SECRET: &str = "sk-test-1234567890abcdef-SECRET";
+
+    fn all_errors() -> Vec<CredentialError> {
+        vec![
+            CredentialError::Unavailable {
+                reason: "os keyring missing".to_owned(),
+            },
+            CredentialError::NotFound,
+            CredentialError::InvalidReference,
+            CredentialError::Backend {
+                code: "platform_error".to_owned(),
+            },
+        ]
+    }
+
+    #[test]
+    fn error_display_and_debug_never_contain_secret() {
+        for error in all_errors() {
+            let rendered = format!("{error} | {error:?}");
+            assert!(!rendered.contains(SECRET), "secret leaked: {rendered}");
+        }
+    }
+
+    #[test]
+    fn error_codes_are_normalized_and_stable() {
+        assert_eq!(all_errors()[0].code(), "CREDENTIAL_STORE_UNAVAILABLE");
+        assert_eq!(all_errors()[1].code(), "CREDENTIAL_NOT_FOUND");
+        assert_eq!(all_errors()[2].code(), "CREDENTIAL_REFERENCE_INVALID");
+        assert_eq!(all_errors()[3].code(), "CREDENTIAL_BACKEND_ERROR");
+    }
+
+    /// 引用掩码：完整值不进日志；Debug/Display 均为掩码形式（docs/16 §4.1）。
+    #[test]
+    fn reference_display_is_masked() {
+        let reference =
+            CredentialReference::new("creator-os/ai/openai/main-key").expect("valid reference");
+        let rendered = format!("{reference} | {reference:?}");
+        assert!(!rendered.contains("creator-os/ai/openai/main-key"));
+        assert!(rendered.contains("***"));
+    }
+
+    /// SecretValue 的 Debug/Display 永不暴露明文（docs/16 §4.1/§4.2）。
+    #[test]
+    fn secret_value_debug_and_display_are_redacted() {
+        let secret = SecretValue::from_string(SECRET);
+        let rendered = format!("{secret:?} | {secret} | {:?}", vec![&secret]);
+        assert!(!rendered.contains(SECRET), "secret leaked: {rendered}");
+        assert!(rendered.contains("REDACTED"));
+    }
+
+    /// 无效引用在端口层即被拒绝（空值/控制字符）。
+    #[test]
+    fn invalid_reference_is_rejected() {
+        assert!(matches!(
+            CredentialReference::new(""),
+            Err(CredentialError::InvalidReference)
+        ));
+        assert!(matches!(
+            CredentialReference::new("bad\nref"),
+            Err(CredentialError::InvalidReference)
+        ));
+    }
+
+    /// 日志脱敏检索断言（docs/16 §4.2、docs/06 §13.2）：含明文密钥的日志行
+    /// 经 shared 脱敏过滤器后必须被掩码。
+    #[test]
+    fn log_line_with_secret_is_masked_by_shared_redactor() {
+        let reference = CredentialReference::new("creator-os/ai/openai/main-key").unwrap();
+        let error = CredentialError::NotFound;
+        let raw_log_line = format!(
+            "credential op failed: {error} ref={} secret={SECRET}",
+            reference.as_str()
+        );
+        let redacted = shared::redact::redact_str(&raw_log_line);
+        assert!(!redacted.contains(SECRET), "redaction missed: {redacted}");
+
+        // 本端口的日志口径：只输出归一化错误与掩码引用。
+        let normalized = format!("credential op failed: {error} ref={}", reference.masked());
+        assert!(!normalized.contains(SECRET));
+        assert!(!normalized.contains(reference.as_str()));
     }
 }

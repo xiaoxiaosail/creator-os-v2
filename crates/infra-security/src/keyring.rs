@@ -7,7 +7,7 @@
 //! `keyring` 依赖获批后，在本模块内以真实后端替换 `try_new` 实现即可，
 //! [`crate::port::CredentialStore`] 端口契约不变（遗留跟踪项见交付反馈）。
 
-use crate::error::CredentialError;
+use domain::port::CredentialError;
 
 /// keyring 后端不可用的静态原因（不含密钥、不含完整引用）。
 pub const UNAVAILABLE_REASON: &str = "OS keyring backend is not linked in this build \
