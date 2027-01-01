@@ -6,7 +6,7 @@
 use sqlx::SqlitePool;
 
 use domain::account::AccountAuditPort;
-use shared::audit::{ActorType, AuditEntry, OperationStatus};
+use shared::audit::AuditEntry;
 use shared::error::{AppError, ErrorCode};
 use shared::id::new_uuid;
 use shared::trace::TraceId;
@@ -38,14 +38,14 @@ impl AccountAuditPort for SqliteAuditRepository {
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)",
         )
         .bind(new_uuid())
-        .bind(actor_type_str(entry.actor_type))
+        .bind(entry.actor_type.as_str())
         .bind(entry.actor_id)
         .bind(entry.action_type)
         .bind(entry.resource_type)
         .bind(entry.resource_id)
         .bind(before)
         .bind(after)
-        .bind(operation_status_str(entry.operation_status))
+        .bind(entry.operation_status.as_str())
         .bind(entry.correlation_id)
         .bind(entry.request_id)
         .bind(entry.actor_source)
@@ -66,21 +66,5 @@ fn serialize_snapshot(snapshot: Option<serde_json::Value>) -> Result<Option<Stri
             .map(Some)
             .map_err(|_| AppError::from_code(ErrorCode::INTERNAL_ERROR, TraceId::generate())),
         None => Ok(None),
-    }
-}
-
-fn actor_type_str(value: ActorType) -> &'static str {
-    match value {
-        ActorType::User => "user",
-        ActorType::System => "system",
-        ActorType::Ai => "ai",
-    }
-}
-
-fn operation_status_str(value: OperationStatus) -> &'static str {
-    match value {
-        OperationStatus::Success => "success",
-        OperationStatus::Failure => "failure",
-        OperationStatus::Denied => "denied",
     }
 }

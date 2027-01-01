@@ -32,3 +32,4 @@ tauri = { workspace = true }
 tauri-specta = { workspace = true }
 tracing-subscriber = { workspace = true }
 worker = { path = "../../../crates/worker" }
+sqlx = { workspace = true }

@@ -64,13 +64,18 @@ async fn column_exists(pool: &SqlitePool, table: &str, column: &str) -> bool {
 }
 
 async fn seed_platform(pool: &SqlitePool, id: &str, code: &str) {
+    seed_platform_with_status(pool, id, code, "active").await;
+}
+
+async fn seed_platform_with_status(pool: &SqlitePool, id: &str, code: &str, status: &str) {
     sqlx::query(
         "INSERT INTO platforms (id, platform_code, platform_name, platform_type, status)
-         VALUES (?, ?, ?, 'video', 'active')",
+         VALUES (?, ?, ?, 'video', ?)",
     )
     .bind(id)
     .bind(code)
     .bind(format!("平台 {code}"))
+    .bind(status)
     .execute(pool)
     .await
     .expect("seed platform");
@@ -319,6 +324,46 @@ async fn audit_repo_persists_entry_with_trace_id() {
     assert_eq!(resource_type, "creator_account");
     assert_eq!(resource_id.as_deref(), Some("acc-1"));
     assert_eq!(persisted_trace.as_deref(), Some(trace.as_str()));
+
+    drop(pool);
+    cleanup(&path);
+}
+
+#[tokio::test]
+async fn inactive_platform_is_excluded_from_dictionary() {
+    let path = temp_db_path();
+    let pool = apply_all(&path).await;
+    seed_platform(&pool, "plat-1", "douyin").await;
+    seed_platform_with_status(&pool, "plat-2", "xiaohongshu", "inactive").await;
+
+    let repo = SqlitePlatformRepository::new(pool.clone());
+    let active = repo.list_active().await.expect("list active");
+    assert_eq!(active.len(), 1);
+    assert_eq!(active[0].platform_code, "douyin");
+
+    let inactive = repo
+        .find_active_by_id("plat-2")
+        .await
+        .expect("find inactive");
+    assert!(inactive.is_none());
+    let missing = repo.find_active_by_id("plat-1").await.expect("find active");
+    assert!(missing.is_some());
+
+    drop(pool);
+    cleanup(&path);
+}
+
+#[tokio::test]
+async fn account_with_unknown_platform_maps_foreign_key_violation() {
+    let path = temp_db_path();
+    let pool = apply_all(&path).await;
+
+    let repo = SqliteCreatorAccountRepository::new(pool.clone());
+    let err = repo
+        .create(&sample_account("acc-1", "no-such-platform", "handle-1"))
+        .await
+        .expect_err("foreign key violation must fail");
+    assert_eq!(err.code, "PRECONDITION_FAILED");
 
     drop(pool);
     cleanup(&path);

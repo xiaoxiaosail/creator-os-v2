@@ -91,12 +91,15 @@ where
     }
 
     /// 创建新账号。
-    pub async fn create(&self, input: CreateAccountInput) -> Result<CreatorAccount, AppError> {
-        let trace = TraceId::generate();
-        let name = require_text("name", &input.name, NAME_MAX, &trace)?;
-        let platform_id = require_text("platform_id", &input.platform_id, NAME_MAX, &trace)?;
+    pub async fn create(
+        &self,
+        input: CreateAccountInput,
+        trace: &TraceId,
+    ) -> Result<CreatorAccount, AppError> {
+        let name = require_text("name", &input.name, NAME_MAX, trace)?;
+        let platform_id = require_text("platform_id", &input.platform_id, NAME_MAX, trace)?;
         let account_identifier =
-            optional_text("account_identifier", input.account_identifier, &trace)?;
+            optional_text("account_identifier", input.account_identifier, trace)?;
         let profile = ProfileFields::from_optional(
             input.account_type,
             input.homepage_url,
@@ -109,7 +112,7 @@ where
             input.update_frequency,
             input.description,
             input.note,
-            &trace,
+            trace,
         )?;
 
         // 前置条件：所选平台必须存在且处于 active。
@@ -157,7 +160,7 @@ where
             &account.id,
             None,
             Some(snapshot(&account)),
-            &trace,
+            trace,
         )
         .await?;
 
@@ -165,13 +168,12 @@ where
     }
 
     /// 按 id 读取账号。
-    pub async fn get(&self, id: &str) -> Result<CreatorAccount, AppError> {
-        let trace = TraceId::generate();
-        let id = require_text("id", id, NAME_MAX, &trace)?;
+    pub async fn get(&self, id: &str, trace: &TraceId) -> Result<CreatorAccount, AppError> {
+        let id = require_text("id", id, NAME_MAX, trace)?;
         self.accounts
             .find_by_id(&id)
             .await?
-            .ok_or_else(|| AppError::from_code(ErrorCode::NOT_FOUND, trace))
+            .ok_or_else(|| AppError::from_code(ErrorCode::NOT_FOUND, trace.clone()))
     }
 
     /// 分页查询账号。
@@ -184,18 +186,21 @@ where
     }
 
     /// 编辑账号资料；已归档账号不可编辑。
-    pub async fn update(&self, input: UpdateAccountInput) -> Result<CreatorAccount, AppError> {
-        let trace = TraceId::generate();
-        let id = require_text("id", &input.id, NAME_MAX, &trace)?;
+    pub async fn update(
+        &self,
+        input: UpdateAccountInput,
+        trace: &TraceId,
+    ) -> Result<CreatorAccount, AppError> {
+        let id = require_text("id", &input.id, NAME_MAX, trace)?;
         if input.expected_revision < 1 {
             return Err(validation_failed(
                 "expected_revision",
                 "版本号必须 ≥ 1",
-                &trace,
+                trace,
             ));
         }
         let name = match input.name {
-            Some(value) => Some(require_text("name", &value, NAME_MAX, &trace)?),
+            Some(value) => Some(require_text("name", &value, NAME_MAX, trace)?),
             None => None,
         };
         let profile = ProfileFields::from_optional(
@@ -210,7 +215,7 @@ where
             input.update_frequency,
             input.description,
             input.note,
-            &trace,
+            trace,
         )?;
 
         let existing = self
@@ -224,7 +229,7 @@ where
                 ErrorCode::INVALID_STATE,
                 "已归档账号不可编辑",
                 Some(json!({ "resource_id": id })),
-                trace,
+                trace.clone(),
             ));
         }
 
@@ -255,7 +260,7 @@ where
         if affected == 0 {
             return Err(AppError::from_code(
                 ErrorCode::OPTIMISTIC_LOCK_FAILED,
-                trace,
+                trace.clone(),
             ));
         }
 
@@ -264,7 +269,7 @@ where
             &updated.id,
             Some(before),
             Some(snapshot(&updated)),
-            &trace,
+            trace,
         )
         .await?;
 
@@ -272,14 +277,17 @@ where
     }
 
     /// 归档账号（软删除；不物理删除历史数据）。
-    pub async fn archive(&self, input: ArchiveAccountInput) -> Result<CreatorAccount, AppError> {
-        let trace = TraceId::generate();
-        let id = require_text("id", &input.id, NAME_MAX, &trace)?;
+    pub async fn archive(
+        &self,
+        input: ArchiveAccountInput,
+        trace: &TraceId,
+    ) -> Result<CreatorAccount, AppError> {
+        let id = require_text("id", &input.id, NAME_MAX, trace)?;
         if input.expected_revision < 1 {
             return Err(validation_failed(
                 "expected_revision",
                 "版本号必须 ≥ 1",
-                &trace,
+                trace,
             ));
         }
 
@@ -294,7 +302,7 @@ where
                 ErrorCode::INVALID_STATE,
                 "账号已归档",
                 Some(json!({ "resource_id": id })),
-                trace,
+                trace.clone(),
             ));
         }
 
@@ -307,7 +315,7 @@ where
         if affected == 0 {
             return Err(AppError::from_code(
                 ErrorCode::OPTIMISTIC_LOCK_FAILED,
-                trace,
+                trace.clone(),
             ));
         }
 
@@ -324,7 +332,7 @@ where
             &archived.id,
             Some(before),
             Some(snapshot(&archived)),
-            &trace,
+            trace,
         )
         .await?;
 
@@ -677,7 +685,8 @@ mod tests {
     #[test]
     fn create_succeeds_and_records_audit() {
         let service = build_service();
-        let account = block_on(service.create(base_create())).expect("create ok");
+        let trace = TraceId::generate();
+        let account = block_on(service.create(base_create(), &trace)).expect("create ok");
         assert_eq!(account.status, AccountStatus::Active);
         assert_eq!(account.revision, 1);
 
@@ -686,54 +695,62 @@ mod tests {
         assert_eq!(audits[0].action_type, "account.create");
         assert_eq!(audits[0].resource_type, "creator_account");
         assert!(audits[0].after_snapshot.is_some());
+        assert_eq!(audits[0].trace_id.as_deref(), Some(trace.as_str()));
     }
 
     #[test]
     fn create_rejects_empty_name() {
         let service = build_service();
+        let trace = TraceId::generate();
         let mut input = base_create();
         input.name = "   ".to_owned();
-        let err = block_on(service.create(input)).expect_err("must reject");
+        let err = block_on(service.create(input, &trace)).expect_err("must reject");
         assert_eq!(err.code, "VALIDATION_FAILED");
     }
 
     #[test]
     fn create_rejects_missing_platform() {
         let service = build_service();
+        let trace = TraceId::generate();
         let mut input = base_create();
         input.platform_id = "no-such".to_owned();
-        let err = block_on(service.create(input)).expect_err("must reject");
+        let err = block_on(service.create(input, &trace)).expect_err("must reject");
         assert_eq!(err.code, "PRECONDITION_FAILED");
     }
 
     #[test]
     fn get_not_found_returns_not_found() {
         let service = build_service();
-        let err = block_on(service.get("missing")).expect_err("must reject");
+        let trace = TraceId::generate();
+        let err = block_on(service.get("missing", &trace)).expect_err("must reject");
         assert_eq!(err.code, "NOT_FOUND");
     }
 
     #[test]
     fn update_bumps_revision_and_audits_before_after() {
         let service = build_service();
-        let created = block_on(service.create(base_create())).expect("create ok");
+        let trace = TraceId::generate();
+        let created = block_on(service.create(base_create(), &trace)).expect("create ok");
 
-        let updated = block_on(service.update(UpdateAccountInput {
-            id: created.id.clone(),
-            expected_revision: 1,
-            name: Some("新名字".to_owned()),
-            account_type: None,
-            homepage_url: None,
-            positioning: None,
-            content_direction: None,
-            target_audience: None,
-            content_style: None,
-            operation_goal: None,
-            business_goal: None,
-            update_frequency: None,
-            description: None,
-            note: None,
-        }))
+        let updated = block_on(service.update(
+            UpdateAccountInput {
+                id: created.id.clone(),
+                expected_revision: 1,
+                name: Some("新名字".to_owned()),
+                account_type: None,
+                homepage_url: None,
+                positioning: None,
+                content_direction: None,
+                target_audience: None,
+                content_style: None,
+                operation_goal: None,
+                business_goal: None,
+                update_frequency: None,
+                description: None,
+                note: None,
+            },
+            &trace,
+        ))
         .expect("update ok");
         assert_eq!(updated.revision, 2);
         assert_eq!(updated.name, "新名字");
@@ -748,23 +765,27 @@ mod tests {
     #[test]
     fn update_stale_revision_is_optimistic_lock_failed() {
         let service = build_service();
-        let created = block_on(service.create(base_create())).expect("create ok");
-        let err = block_on(service.update(UpdateAccountInput {
-            id: created.id.clone(),
-            expected_revision: 99,
-            name: Some("新名字".to_owned()),
-            account_type: None,
-            homepage_url: None,
-            positioning: None,
-            content_direction: None,
-            target_audience: None,
-            content_style: None,
-            operation_goal: None,
-            business_goal: None,
-            update_frequency: None,
-            description: None,
-            note: None,
-        }))
+        let trace = TraceId::generate();
+        let created = block_on(service.create(base_create(), &trace)).expect("create ok");
+        let err = block_on(service.update(
+            UpdateAccountInput {
+                id: created.id.clone(),
+                expected_revision: 99,
+                name: Some("新名字".to_owned()),
+                account_type: None,
+                homepage_url: None,
+                positioning: None,
+                content_direction: None,
+                target_audience: None,
+                content_style: None,
+                operation_goal: None,
+                business_goal: None,
+                update_frequency: None,
+                description: None,
+                note: None,
+            },
+            &trace,
+        ))
         .expect_err("must reject");
         assert_eq!(err.code, "OPTIMISTIC_LOCK_FAILED");
     }
@@ -772,20 +793,27 @@ mod tests {
     #[test]
     fn archive_then_archive_again_is_invalid_state() {
         let service = build_service();
-        let created = block_on(service.create(base_create())).expect("create ok");
+        let trace = TraceId::generate();
+        let created = block_on(service.create(base_create(), &trace)).expect("create ok");
 
-        let archived = block_on(service.archive(ArchiveAccountInput {
-            id: created.id.clone(),
-            expected_revision: 1,
-        }))
+        let archived = block_on(service.archive(
+            ArchiveAccountInput {
+                id: created.id.clone(),
+                expected_revision: 1,
+            },
+            &trace,
+        ))
         .expect("archive ok");
         assert_eq!(archived.status, AccountStatus::Archived);
         assert_eq!(archived.revision, 2);
 
-        let err = block_on(service.archive(ArchiveAccountInput {
-            id: created.id.clone(),
-            expected_revision: 2,
-        }))
+        let err = block_on(service.archive(
+            ArchiveAccountInput {
+                id: created.id.clone(),
+                expected_revision: 2,
+            },
+            &trace,
+        ))
         .expect_err("must reject");
         assert_eq!(err.code, "INVALID_STATE");
     }
@@ -793,29 +821,36 @@ mod tests {
     #[test]
     fn archived_account_cannot_be_edited() {
         let service = build_service();
-        let created = block_on(service.create(base_create())).expect("create ok");
-        block_on(service.archive(ArchiveAccountInput {
-            id: created.id.clone(),
-            expected_revision: 1,
-        }))
+        let trace = TraceId::generate();
+        let created = block_on(service.create(base_create(), &trace)).expect("create ok");
+        block_on(service.archive(
+            ArchiveAccountInput {
+                id: created.id.clone(),
+                expected_revision: 1,
+            },
+            &trace,
+        ))
         .expect("archive ok");
 
-        let err = block_on(service.update(UpdateAccountInput {
-            id: created.id.clone(),
-            expected_revision: 2,
-            name: Some("改名".to_owned()),
-            account_type: None,
-            homepage_url: None,
-            positioning: None,
-            content_direction: None,
-            target_audience: None,
-            content_style: None,
-            operation_goal: None,
-            business_goal: None,
-            update_frequency: None,
-            description: None,
-            note: None,
-        }))
+        let err = block_on(service.update(
+            UpdateAccountInput {
+                id: created.id.clone(),
+                expected_revision: 2,
+                name: Some("改名".to_owned()),
+                account_type: None,
+                homepage_url: None,
+                positioning: None,
+                content_direction: None,
+                target_audience: None,
+                content_style: None,
+                operation_goal: None,
+                business_goal: None,
+                update_frequency: None,
+                description: None,
+                note: None,
+            },
+            &trace,
+        ))
         .expect_err("must reject");
         assert_eq!(err.code, "INVALID_STATE");
     }
@@ -823,11 +858,15 @@ mod tests {
     #[test]
     fn list_filters_by_status() {
         let service = build_service();
-        let created = block_on(service.create(base_create())).expect("create ok");
-        block_on(service.archive(ArchiveAccountInput {
-            id: created.id.clone(),
-            expected_revision: 1,
-        }))
+        let trace = TraceId::generate();
+        let created = block_on(service.create(base_create(), &trace)).expect("create ok");
+        block_on(service.archive(
+            ArchiveAccountInput {
+                id: created.id.clone(),
+                expected_revision: 1,
+            },
+            &trace,
+        ))
         .expect("archive ok");
 
         let page = PageRequest {

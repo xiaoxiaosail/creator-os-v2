@@ -12,7 +12,7 @@ use shared::pagination::{PageRequest, PageResult, SortOrder};
 use shared::trace::TraceId;
 use specta::Type;
 
-use crate::state::{AccountHandles, AppState};
+use crate::state::{resolve_handles, AppState};
 
 /// 平台字典条目 DTO。
 #[derive(Debug, Clone, Serialize, Type)]
@@ -104,25 +104,6 @@ pub struct ListAccountsQuery {
     pub page_size: Option<u32>,
     pub sort_by: Option<String>,
     pub sort_order: Option<SortOrder>,
-}
-
-fn not_ready(trace: &TraceId) -> AppError {
-    AppError::new(
-        ErrorCode::INTERNAL_ERROR,
-        "账号服务尚未初始化",
-        None,
-        trace.clone(),
-    )
-}
-
-fn resolve_handles<'a>(
-    state: &'a tauri::State<'_, AppState>,
-    trace: &TraceId,
-) -> Result<&'a AccountHandles, AppError> {
-    state
-        .account_handles
-        .as_ref()
-        .ok_or_else(|| not_ready(trace))
 }
 
 fn platform_dto(platform: Platform) -> PlatformDto {
@@ -221,7 +202,7 @@ pub async fn account_get(
 ) -> Result<AccountDto, AppError> {
     let trace = TraceId::generate();
     let handles = resolve_handles(&state, &trace)?;
-    let account = handles.account.get(&id).await?;
+    let account = handles.account.get(&id, &trace).await?;
     Ok(account_dto(account))
 }
 
@@ -249,7 +230,7 @@ pub async fn account_create(
         description: payload.description,
         note: payload.note,
     };
-    let account = handles.account.create(input).await?;
+    let account = handles.account.create(input, &trace).await?;
     Ok(account_dto(account))
 }
 
@@ -277,7 +258,7 @@ pub async fn account_update(
         description: payload.description,
         note: payload.note,
     };
-    let account = handles.account.update(input).await?;
+    let account = handles.account.update(input, &trace).await?;
     Ok(account_dto(account))
 }
 
@@ -293,6 +274,6 @@ pub async fn account_archive(
         id: payload.id,
         expected_revision: i64::from(payload.expected_revision),
     };
-    let account = handles.account.archive(input).await?;
+    let account = handles.account.archive(input, &trace).await?;
     Ok(account_dto(account))
 }
