@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "../shared/layout/AppShell";
 import { PlaceholderPage } from "../pages/PlaceholderPage";
@@ -7,6 +8,11 @@ import { DesignSystemPage } from "../pages/DesignSystemPage";
 import { ProjectStagePage } from "../pages/project/ProjectStagePage";
 import { NAV_ITEMS } from "./navigation";
 import { PROJECT_STAGES } from "./projectStages";
+
+/** 开发态组件展示页：懒加载，生产构建由 import.meta.env.DEV 守卫（docs/20 §6）。 */
+const ComponentsShowcase = lazy(() =>
+  import("../shared/ui/dev/ComponentsShowcase").then((module) => ({ default: module.ComponentsShowcase })),
+);
 
 interface PlaceholderRoute {
   path: string;
@@ -229,6 +235,18 @@ export function AppRoutes() {
         ))}
 
         <Route path="/design-system" element={<DesignSystemPage />} />
+        <Route
+          path="/dev/components"
+          element={
+            import.meta.env.DEV ? (
+              <Suspense fallback={null}>
+                <ComponentsShowcase />
+              </Suspense>
+            ) : (
+              <NotFoundPage />
+            )
+          }
+        />
         <Route path="/startup" element={<StartupPage />} />
         <Route path="/404" element={<NotFoundPage />} />
         <Route path="*" element={<NotFoundPage />} />
