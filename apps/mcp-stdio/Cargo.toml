@@ -4,9 +4,12 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+[lib]
+name = "creator_mcp_stdio"
+
 [lints]
 workspace = true
 
 [dependencies]
-serde = { workspace = true }
+mcp-server = { path = "../../crates/mcp-server" }
 serde_json = { workspace = true }

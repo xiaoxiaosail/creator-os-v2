@@ -11,5 +11,6 @@ name = "mcp_server"
 workspace = true
 
 [dependencies]
-application = { path = "../application" }
+serde = { workspace = true }
+serde_json = { workspace = true }
 shared = { path = "../shared" }

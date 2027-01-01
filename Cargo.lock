@@ -469,7 +469,7 @@ dependencies = [
 name = "creator-mcp-stdio"
 version = "0.1.0"
 dependencies = [
- "serde",
+ "mcp-server",
  "serde_json",
 ]
 
@@ -1878,7 +1878,8 @@ dependencies = [
 name = "mcp-server"
 version = "0.1.0"
 dependencies = [
- "application",
+ "serde",
+ "serde_json",
  "shared",
 ]
 
