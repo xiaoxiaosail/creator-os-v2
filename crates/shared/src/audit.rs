@@ -16,6 +16,17 @@ pub enum ActorType {
     Ai,
 }
 
+impl ActorType {
+    /// Persisted/serialized value for the `actor_type` column.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::User => "user",
+            Self::System => "system",
+            Self::Ai => "ai",
+        }
+    }
+}
+
 /// Outcome of the audited operation (maps to `operation_status`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "snake_case")]
@@ -23,6 +34,17 @@ pub enum OperationStatus {
     Success,
     Failure,
     Denied,
+}
+
+impl OperationStatus {
+    /// Persisted/serialized value for the `operation_status` column.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Success => "success",
+            Self::Failure => "failure",
+            Self::Denied => "denied",
+        }
+    }
 }
 
 /// One append-only audit record. `created_at` is stamped by the persistence layer.

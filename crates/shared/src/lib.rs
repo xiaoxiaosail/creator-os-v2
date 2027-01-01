@@ -12,6 +12,7 @@ pub mod event;
 pub mod id;
 pub mod pagination;
 pub mod redact;
+pub mod system;
 pub mod time;
 pub mod trace;
 
@@ -20,6 +21,10 @@ pub use error::{AppError, ErrorCode, ErrorLayer, Retryable};
 pub use event::EventEnvelope;
 pub use pagination::{PageRequest, PageResult, SortOrder};
 pub use redact::redact_str;
+pub use system::{
+    is_sensitive_setting_key, AuditLogEntry, BootstrapPayload, DatabaseStatus, MigrationEntry,
+    NotificationEntry, SettingEntry, SettingUpdateItem, SettingsUpdateInput, SystemLogEntry,
+};
 pub use time::current_timestamp_iso;
 pub use trace::TraceId;
 
