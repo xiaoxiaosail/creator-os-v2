@@ -22,16 +22,20 @@ function walk(dir: string): string[] {
 const coreInvokeImport =
   /import\s*\{[^}]*\binvoke\b[^}]*\}\s*from\s*["']@tauri-apps\/api\/core["']/;
 
+const GENERATED_BINDINGS = "bindings.ts";
+const SELF_FILE = "no-direct-invoke.test.ts";
+
 describe("不直接调用 Tauri invoke", () => {
   const files = walk(srcRoot).filter((file) => /\.(ts|tsx)$/.test(file));
 
   it("除生成的 bindings.ts 外，源码不导入 core 的 invoke、不引用 __TAURI_INVOKE", () => {
     for (const file of files) {
-      if (file.endsWith("ipc/bindings.ts")) continue;
-      if (file.endsWith("no-direct-invoke.test.ts")) continue;
+      const base = basename(file);
+      // 跨平台路径分隔符（/ 与 \）下均按文件名排除生成物与本测试自身。
+      if (base === GENERATED_BINDINGS || base === SELF_FILE) continue;
       const content = readFileSync(file, "utf8");
-      expect(content, `${basename(file)} 不得直接导入 invoke`).not.toMatch(coreInvokeImport);
-      expect(content, `${basename(file)} 不得引用 __TAURI_INVOKE`).not.toContain("__TAURI_INVOKE");
+      expect(content, `${base} 不得直接导入 invoke`).not.toMatch(coreInvokeImport);
+      expect(content, `${base} 不得引用 __TAURI_INVOKE`).not.toContain("__TAURI_INVOKE");
     }
   });
 });

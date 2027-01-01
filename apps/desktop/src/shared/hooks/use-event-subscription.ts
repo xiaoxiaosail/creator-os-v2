@@ -26,6 +26,9 @@ export function useCreatorEvent(
 
 export function useCreatorEventsBootstrap(): void {
   useEffect(() => {
+    // 测试 / 纯浏览器环境无 Tauri 运行时，不挂载事件源，也不记错误日志（生产环境注入 __TAURI_INTERNALS__）。
+    if (!tauriRuntimeAvailable()) return;
+
     let unlisten: (() => void) | undefined;
     let cancelled = false;
 
@@ -49,4 +52,11 @@ export function useCreatorEventsBootstrap(): void {
       unlisten?.();
     };
   }, []);
+}
+
+/** 判断当前是否运行在 Tauri 渲染进程内（v2 注入 `__TAURI_INTERNALS__`）。 */
+function tauriRuntimeAvailable(): boolean {
+  if (typeof window === "undefined") return false;
+  const w = window as unknown as Record<string, unknown>;
+  return Boolean(w.__TAURI_INTERNALS__ ?? w.__TAURI__);
 }
