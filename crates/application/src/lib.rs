@@ -14,6 +14,7 @@ pub mod project_service;
 pub mod research_service;
 pub mod rich_text;
 pub mod script_service;
+pub mod storyboard_service;
 pub mod system_service;
 pub mod topic_service;
 pub mod workflow_service;
@@ -43,6 +44,10 @@ pub use research_service::{
 };
 pub use script_service::{
     AddScriptVersionInput, CreateScriptInput, RestoreScriptVersionInput, ScriptService,
+};
+pub use storyboard_service::{
+    AddShotInput, CreateStoryboardInput, LinkAssetInput, NewStoryboardVersionInput,
+    ReorderShotsInput, ShotAssetInput, ShotDraft, StoryboardService, UpdateShotInput,
 };
 pub use system_service::SystemService;
 pub use topic_service::{
