@@ -1,4 +1,4 @@
-//! 账号域审计记录的 SQLite 适配器（实现 `domain::account::AccountAuditPort`）。
+//! 账号 / 项目域审计记录的 SQLite 适配器（实现 `AccountAuditPort` / `ProjectAuditPort`）。
 //!
 //! 审计表只追加（docs/04 V1.2.8、docs/16 §9.1）；快照在 shared `AuditEntry` 构造时
 //! 已完成脱敏，本模块只做 JSON 序列化与落库。
@@ -6,6 +6,7 @@
 use sqlx::SqlitePool;
 
 use domain::account::AccountAuditPort;
+use domain::project::ProjectAuditPort;
 use shared::audit::AuditEntry;
 use shared::error::{AppError, ErrorCode};
 use shared::id::new_uuid;
@@ -27,6 +28,18 @@ impl SqliteAuditRepository {
 
 impl AccountAuditPort for SqliteAuditRepository {
     async fn record(&self, entry: AuditEntry) -> Result<(), AppError> {
+        self.insert(entry).await
+    }
+}
+
+impl ProjectAuditPort for SqliteAuditRepository {
+    async fn record(&self, entry: AuditEntry) -> Result<(), AppError> {
+        self.insert(entry).await
+    }
+}
+
+impl SqliteAuditRepository {
+    async fn insert(&self, entry: AuditEntry) -> Result<(), AppError> {
         let before = serialize_snapshot(entry.before_snapshot)?;
         let after = serialize_snapshot(entry.after_snapshot)?;
 
