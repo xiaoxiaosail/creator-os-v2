@@ -1,5 +1,6 @@
 //! IPC command modules and central command registration.
 
+pub mod account;
 pub mod backup;
 pub mod system;
 
@@ -24,5 +25,11 @@ pub fn register(builder: Builder<Wry>) -> Builder<Wry> {
         backup::backup_list,
         backup::restore_preview,
         backup::restore_execute,
+        account::platform_list,
+        account::account_list,
+        account::account_get,
+        account::account_create,
+        account::account_update,
+        account::account_archive,
     ])
 }

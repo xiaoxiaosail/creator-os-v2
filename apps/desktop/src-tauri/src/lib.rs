@@ -13,7 +13,7 @@ use infra_sqlite::repository::{
     SqliteNotificationRepository, SqliteSettingsRepository, SqliteSystemLogRepository,
 };
 use infra_sqlite::{BackupPaths, SqliteBackupOperations};
-use state::AppState;
+use state::{AccountHandles, AppState};
 use tauri::Manager;
 use tauri_specta::Builder;
 
@@ -54,11 +54,14 @@ pub fn run() {
                 SqliteSystemLogRepository::new(pool.clone()),
                 SqliteAuditLogRepository::new(pool.clone()),
                 SqliteNotificationRepository::new(pool.clone()),
-                SqliteMigrationRepository::new(pool),
+                SqliteMigrationRepository::new(pool.clone()),
             ));
+            // 账号域句柄：连接池与迁移就绪后，按仓储 → 适配器 → 服务顺序装配（本卡组合根）。
+            let account_handles = AccountHandles::assemble(pool);
             app.manage(AppState {
                 service: Some(service),
                 backup_service: Some(backup_service),
+                account_handles: Some(account_handles),
             });
             Ok(())
         })
