@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { describeError, isRetryableError } from "../../shared/api";
 import { useIpcMutation, useIpcQuery } from "../../shared/hooks";
@@ -73,13 +73,15 @@ export function SettingsPage() {
   const [baseline, setBaseline] = useState<PreferenceState>(DEFAULTS);
 
   const entries = Array.isArray(query.data) ? query.data : [];
-
-  useEffect(() => {
+  const [loadedSignature, setLoadedSignature] = useState<string>("");
+  const signature = entries.map((entry) => `${entry.key}=${JSON.stringify(entry.value)}`).join("|");
+  // 数据到达后用后端快照回填本地表单与基线；签名未变不重复重置（React 渲染期按 props 调整状态）。
+  if (signature !== loadedSignature) {
     const next = stateFromEntries(entries);
+    setLoadedSignature(signature);
     setState(next);
     setBaseline(next);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query.data]);
+  }
 
   const dirty = useMemo(() => JSON.stringify(state) !== JSON.stringify(baseline), [state, baseline]);
 

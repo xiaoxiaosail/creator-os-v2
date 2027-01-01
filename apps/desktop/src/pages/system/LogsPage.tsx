@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { describeError, isRetryableError } from "../../shared/api";
 import { useIpcQuery } from "../../shared/hooks";
 import {
@@ -32,10 +32,6 @@ export function LogsPage() {
   const [level, setLevel] = useState<string | null>(null);
   const [page, setPage] = useState(1);
 
-  useEffect(() => {
-    setPage(1);
-  }, [level]);
-
   const logsQuery = useIpcQuery(SYSTEM_KEYS.logs(level, page), () => fetchLogs(page, level));
 
   const columns: TableColumn<SystemLogEntry>[] = [
@@ -65,7 +61,10 @@ export function LogsPage() {
             className="w-36"
             options={LEVEL_OPTIONS}
             value={level ?? ""}
-            onChange={(value) => setLevel(value === "" ? null : value)}
+            onChange={(value) => {
+              setLevel(value === "" ? null : value);
+              setPage(1);
+            }}
           />
         }
       />
