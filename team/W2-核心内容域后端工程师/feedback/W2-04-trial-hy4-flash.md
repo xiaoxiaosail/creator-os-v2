@@ -56,4 +56,22 @@
 2. **下一步的提示词给谁**：→ W10 后端审核工程师。可直接转发：「先重读你的 `prompt.md`/`guide.md`，再读 W0 裁决 W0-2027-01-01-W2-04、任务卡 `team/W2-核心内容域后端工程师/tasks/W2-04.md`、PR #35 固定 commit 与 CI 双绿记录，核对 `docs/BASELINE-SHA256.txt` 后按 W10 审核清单评审素材域迁移、领域/应用/SQLite 仓储、infra-storage 探测、10 个 IPC 命令与集成测试。」
 3. **用户是否需要等待**：需要等待（等 W10 审核结论；本窗口不合并、不自审）。
 
+## 七、W10 复审返工记录（W10-PR35-01 符号链接越界）· 内部 W2 接手
+
+- **接手背景**：WorkBuddy 外部额度用尽，W0 决定由内部 W2 在原分支继续整改；PR #35 保持 OPEN，不新建重复 PR；沿用试用分支名与反馈文件名，**保留 HY4 Flash 试用署名**（本节及提交信息均保留「试用模型：HY4 Flash（WorkBuddy）」）。
+- **阻塞项**：W10-PR35-01（W0 裁决 W0-2027-01-01-12 §二）：`resolve_within_root` 原仅词法拼接 + 前缀包含，root 内指向 root 外的符号链接会被 `metadata()` / `File::open()` 跟随，且无对应测试。
+- **修法**（`crates/infra-storage/src/lib.rs::resolve_within_root`，real-path 收口模式参照已合并 W1-05 `join_checked`）：
+  1. 词法成分仍由 `domain::is_safe_relative_path` 拦截（绝对路径 / 盘符 / UNC / `..` / `.` / NUL）；
+  2. root 先 `canonicalize` 并校验为目录（失败 `STORAGE_OFFLINE`）；
+  3. 拼接后向上定位最近存在的祖先做 `canonicalize`，其 real-path 必须 `starts_with(root_canon)`，越界返回 `VALIDATION_FAILED`；越界解析结果不再交给 `metadata()` / `File::open()` 跟随打开；
+  4. 领域层词法校验口径不变，符号链接逃逸在适配器边界强制收口；未新增第三方 crate，生产代码无 unwrap/expect/panic。
+- **测试**（`crates/infra-storage/src/lib.rs` tests）：
+  - `#[cfg(unix)]` `rejects_symlink_escape_to_external_file`：root 内 symlink → root 外文件，解析拒绝（`VALIDATION_FAILED`），根外密文仍在、根内无副本或逃逸产物；
+  - `#[cfg(unix)]` `rejects_symlink_escape_to_external_dir`：root 内目录 symlink → root 外目录，经其下相对路径访问拒绝；
+  - 跨平台 `allows_valid_relative_path_inside_root`：真实子目录 + 文件合法可达，real-path 落在根内（正反对照）；
+  - 跨平台 `rejects_unsafe_relative_paths`：补盘符 / UNC / 反斜杠词法越界拒绝断言；symlink 用例在 Windows 经条件编译跳过。
+- **基线同步**：返工前 `git fetch origin && git merge origin/main`（main `3a2e4cad05b426a2ee125a2ff4fa01e6267b838e`）；无命令 / 句柄 / DTO 变更，无需重生成 bindings。
+- **验证证据**：代码修复 commit `7b1aa9295a9711e3d198ea5f8b4b994cd0d3beb3`，CI run `53126947836`：`Linux checks and unit tests` SUCCESS、`Windows test, Tauri build and bundle` SUCCESS；末位 commit 与对应 CI run 以 PR #35 正文为准。
+- **剩余阻塞**：无新增阻塞；W10 跟踪项 T1–T11 不阻断本卡，随后续收口卡闭环。
+
 试用署名：试用模型：HY4 Flash（WorkBuddy）
