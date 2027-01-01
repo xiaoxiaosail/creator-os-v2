@@ -7,9 +7,11 @@
 //! W1-02：SQLx 迁移框架、0001–0099 号段系统基础表、迁移 checksum 与不可变校验。
 //! W3-01：0200–0299 号段 AI/MCP/Skills/工作流域表与核心聚合仓储适配器。
 
+pub mod backup_ops;
 pub mod connection;
 pub mod error;
 pub mod migrations;
 pub mod repository;
 
+pub use backup_ops::{BackupPaths, SqliteBackupOperations};
 pub use error::SqliteError;

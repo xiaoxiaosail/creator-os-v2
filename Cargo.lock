@@ -1610,8 +1610,11 @@ dependencies = [
 name = "infra-sqlite"
 version = "0.1.0"
 dependencies = [
+ "application",
  "domain",
+ "hex",
  "serde_json",
+ "sha2",
  "shared",
  "sqlx",
  "thiserror 2.0.28",

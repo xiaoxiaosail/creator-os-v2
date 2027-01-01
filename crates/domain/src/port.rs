@@ -5,6 +5,9 @@
 //! domain or application layers.
 
 use shared::audit::AuditEntry;
+use shared::backup::{
+    BackupManifest, BackupRecordEntry, NewBackupRecord, NewRestoreRecord, RestoreRecordEntry,
+};
 use shared::error::AppError;
 use shared::pagination::{PageResult, ValidatedPage};
 use shared::system::{
@@ -130,6 +133,122 @@ pub trait MigrationRepository {
 
     /// Read-only database status summary; no absolute file path is exposed.
     async fn database_status(&self) -> Result<DatabaseStatus, AppError>;
+}
+
+/// Persistence port for `backup_records` / `restore_records` (docs/04 §11, V1.2.15).
+///
+/// Each method owns its short database transaction; file IO and hashing happen outside
+/// the transaction boundary (docs/06 §5.4).
+#[allow(async_fn_in_trait)]
+pub trait BackupRepository {
+    /// Inserts a backup record starting from `pending`.
+    async fn insert_backup(&self, record: &NewBackupRecord) -> Result<BackupRecordEntry, AppError>;
+
+    /// Paged backup history, newest first.
+    async fn list_backups(&self, page: &ValidatedPage) -> Result<PageResult<BackupRecordEntry>, AppError>;
+
+    /// Loads one backup record; `NOT_FOUND` when absent.
+    async fn get_backup(&self, id: &str) -> Result<BackupRecordEntry, AppError>;
+
+    /// Marks a backup verified: snapshot/asset checksums, size, manifest reference,
+    /// schema version and `verified_at` are persisted in one short boundary.
+    async fn mark_backup_verified(
+        &self,
+        id: &str,
+        checksum: &str,
+        size: u64,
+        manifest_reference: &str,
+        verified_at: &str,
+        schema_version: u32,
+    ) -> Result<(), AppError>;
+
+    /// Marks a backup `failed` and records a safe, non-sensitive error message.
+    async fn mark_backup_failed(
+        &self,
+        id: &str,
+        error_code: &str,
+        error_message: &str,
+    ) -> Result<(), AppError>;
+
+    /// Inserts a restore record starting from `running`.
+    async fn insert_restore(&self, record: &NewRestoreRecord) -> Result<RestoreRecordEntry, AppError>;
+
+    /// Marks a restore completed with its verification result and restored schema version.
+    async fn mark_restore_completed(
+        &self,
+        id: &str,
+        verification_status: &str,
+        restored_schema_version: u32,
+    ) -> Result<(), AppError>;
+
+    /// Marks a restore `failed` with a safe error message; the pre-restore backup keeps
+    /// the original data recoverable.
+    async fn mark_restore_failed(
+        &self,
+        id: &str,
+        error_message: &str,
+    ) -> Result<(), AppError>;
+
+    /// Paged restore history, newest first.
+    async fn list_restores(&self, page: &ValidatedPage) -> Result<PageResult<RestoreRecordEntry>, AppError>;
+
+    /// Writes one audit entry in its own short boundary (docs/16 §9.1).
+    async fn record_audit(&self, entry: &AuditEntry) -> Result<(), AppError>;
+}
+
+/// Outcome of a physical snapshot produced outside any database transaction.
+pub struct PhysicalBackup {
+    pub manifest: BackupManifest,
+    /// Logical backup location label; no absolute path.
+    pub backup_location: String,
+    pub total_size: u64,
+    /// SHA-256 (hex) of the serialized manifest file.
+    pub manifest_checksum: String,
+}
+
+/// Read-only integrity verification report for an existing backup.
+pub struct VerificationReport {
+    pub ok: bool,
+    /// `PRAGMA integrity_check` result of the database snapshot; empty when no snapshot.
+    pub integrity_check: String,
+    pub checked_assets: u32,
+    pub missing_assets: Vec<String>,
+    pub hash_mismatches: Vec<String>,
+}
+
+/// Outcome of a physical restore that has already passed staged verification.
+pub struct PhysicalRestoreReport {
+    pub restored_schema_version: u32,
+    pub integrity_check: String,
+    pub restored_assets: u32,
+}
+
+/// Physical backup / restore operations port (infra adapter owns the filesystem and
+/// snapshot mechanics). The service orchestrates records, audit and failure rollback.
+#[allow(async_fn_in_trait)]
+pub trait BackupOperationsPort {
+    /// Produces a consistent SQLite snapshot (WAL-safe `VACUUM INTO`) plus the asset
+    /// inventory under the backup root. `backup_id` names the backup directory.
+    async fn create_backup(
+        &self,
+        backup_id: &str,
+        backup_type: &str,
+        scope: &str,
+        retention_until: Option<&str>,
+        reason: Option<&str>,
+    ) -> Result<PhysicalBackup, AppError>;
+
+    /// Re-verifies an existing backup: manifest parse, snapshot/asset hashes and
+    /// snapshot integrity check. Read-only; never mutates live data.
+    async fn verify_backup(&self, record: &BackupRecordEntry) -> Result<VerificationReport, AppError>;
+
+    /// Reads and parses the manifest recorded for a backup (read-only).
+    async fn read_manifest(&self, record: &BackupRecordEntry) -> Result<BackupManifest, AppError>;
+
+    /// Restores the verified snapshot and assets into the live data paths.
+    /// Staged integrity verification runs before any live replacement; on failure the
+    /// implementation must leave the original data intact.
+    async fn restore_backup(&self, record: &BackupRecordEntry) -> Result<PhysicalRestoreReport, AppError>;
 }
 
 #[cfg(test)]

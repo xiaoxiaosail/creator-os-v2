@@ -1,5 +1,6 @@
 //! IPC command modules and central command registration.
 
+pub mod backup;
 pub mod system;
 
 use tauri::Wry;
@@ -19,5 +20,9 @@ pub fn register(builder: Builder<Wry>) -> Builder<Wry> {
         system::notification_list,
         system::notification_mark_read,
         system::notification_mark_all_read,
+        backup::backup_create,
+        backup::backup_list,
+        backup::restore_preview,
+        backup::restore_execute,
     ])
 }

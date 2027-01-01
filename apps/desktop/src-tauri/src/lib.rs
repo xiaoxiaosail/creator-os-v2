@@ -5,13 +5,14 @@ mod state;
 
 use std::sync::Arc;
 
-use application::SystemService;
+use application::{BackupRestoreService, SystemService};
 use infra_sqlite::connection;
 use infra_sqlite::migrations::MigrationRunner;
 use infra_sqlite::repository::{
-    SqliteAuditLogRepository, SqliteMigrationRepository, SqliteNotificationRepository,
-    SqliteSettingsRepository, SqliteSystemLogRepository,
+    SqliteAuditLogRepository, SqliteBackupRepository, SqliteMigrationRepository,
+    SqliteNotificationRepository, SqliteSettingsRepository, SqliteSystemLogRepository,
 };
+use infra_sqlite::{BackupPaths, SqliteBackupOperations};
 use state::AppState;
 use tauri::Manager;
 use tauri_specta::Builder;
@@ -39,6 +40,15 @@ pub fn run() {
             tauri::async_runtime::block_on(async { runner.run(&pool).await })?;
 
             let pool = Arc::new(pool);
+            let backup_paths = BackupPaths {
+                database_file: db_path.clone(),
+                assets_root: data_dir.join("assets"),
+                backup_root: data_dir.join("backups"),
+            };
+            let backup_service = Arc::new(BackupRestoreService::new(
+                SqliteBackupRepository::new(pool.clone()),
+                SqliteBackupOperations::new(pool.clone(), backup_paths),
+            ));
             let service = Arc::new(SystemService::new(
                 SqliteSettingsRepository::new(pool.clone()),
                 SqliteSystemLogRepository::new(pool.clone()),
@@ -48,6 +58,7 @@ pub fn run() {
             ));
             app.manage(AppState {
                 service: Some(service),
+                backup_service: Some(backup_service),
             });
             Ok(())
         })
