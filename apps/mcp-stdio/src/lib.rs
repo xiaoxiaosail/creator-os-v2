@@ -153,6 +153,52 @@ mod tests {
     }
 
     #[test]
+    fn bad_param_frame_does_not_terminate_session() {
+        let dir = std::env::temp_dir();
+        let path = write_descriptor(
+            &dir,
+            "mcp-bridge-badframe.json",
+            SUPPORTED_PROTOCOL_VERSION,
+        );
+        let input = concat!(
+            r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":"not-an-object"}"#,
+            "\n",
+            r#"{"jsonrpc":"2.0","id":2,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}"#,
+            "\n",
+            r#"{"jsonrpc":"2.0","id":3,"method":"tools/list"}"#,
+            "\n",
+            r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":["project_query",{}]}"#,
+            "\n",
+            r#"{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"project_query","arguments":{}}}"#,
+            "\n",
+        );
+        let mut output = Vec::new();
+        run_session(EmptyRegistry, input.as_bytes(), &mut output, &path)
+            .expect("session survives bad parameter frames");
+        let _ = std::fs::remove_file(&path);
+
+        let text = String::from_utf8(output).expect("utf8");
+        let responses: Vec<serde_json::Value> = text
+            .lines()
+            .filter(|line| !line.is_empty())
+            .map(|line| serde_json::from_str(line).expect("response json"))
+            .collect();
+        // Five frames in, five responses out: the bad frames did not abort the loop.
+        assert_eq!(responses.len(), 5);
+        assert_eq!(responses[0]["error"]["code"], serde_json::Value::from(-32602));
+        assert!(responses[1]["result"].get("protocolVersion").is_some());
+        assert!(responses[2]["result"]["tools"]
+            .as_array()
+            .expect("tools")
+            .is_empty());
+        assert_eq!(responses[3]["error"]["code"], serde_json::Value::from(-32602));
+        assert_eq!(
+            responses[4]["result"]["structuredContent"]["error"]["code"],
+            serde_json::Value::from("NOT_FOUND")
+        );
+    }
+
+    #[test]
     fn missing_descriptor_is_core_unavailable() {
         let path = std::env::temp_dir().join("mcp-bridge-missing.json");
         let _ = std::fs::remove_file(&path);

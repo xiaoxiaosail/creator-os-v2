@@ -6,14 +6,15 @@
 //! this card mounts the [`EmptyRegistry`] placeholder.
 
 use serde_json::Value;
-use shared::error::AppError;
+use shared::error::{AppError, ErrorCode};
 use shared::trace::TraceId;
 
 use crate::bridge::{BridgeError, SUPPORTED_PROTOCOL_VERSION};
 use crate::protocol::{
     CallToolParams, CallToolResult, ContentItem, InitializeParams, InitializeResult, RpcRequest,
-    RpcResponse, ServerCapabilities, ServerInfo, ToolsCapability, CODE_INVALID_PARAMS,
-    CODE_INVALID_REQUEST, CODE_METHOD_NOT_FOUND, CODE_PARSE_ERROR, JSONRPC_VERSION, SCHEMA_VERSION,
+    RpcResponse, ServerCapabilities, ServerInfo, ToolsCapability, CODE_INTERNAL_ERROR,
+    CODE_INVALID_PARAMS, CODE_INVALID_REQUEST, CODE_METHOD_NOT_FOUND, CODE_PARSE_ERROR,
+    JSONRPC_VERSION, SCHEMA_VERSION,
 };
 use crate::registry::{EmptyRegistry, ToolRegistry};
 
@@ -100,11 +101,15 @@ impl<R: ToolRegistry> McpSession<R> {
         id: Option<Value>,
         params: Option<Value>,
     ) -> Result<Option<String>, BridgeError> {
-        let params: InitializeParams = params
-            .map(serde_json::from_value)
-            .transpose()
-            .map_err(|_| BridgeError::descriptor_invalid("initialize 参数不合法"))?
-            .unwrap_or_default();
+        let params: InitializeParams = match params {
+            Some(value) => match serde_json::from_value::<InitializeParams>(value) {
+                Ok(params) => params,
+                // Bad parameter shape is a frame-local validation failure: the
+                // session stays alive instead of promoting to a fatal bridge error.
+                Err(_) => return Ok(Some(invalid_params_frame(id, "initialize 参数不合法"))),
+            },
+            None => InitializeParams::default(),
+        };
 
         if let Some(client_version) = params.protocol_version.as_deref() {
             if client_version != SUPPORTED_PROTOCOL_VERSION {
@@ -134,7 +139,7 @@ impl<R: ToolRegistry> McpSession<R> {
                 version: env!("CARGO_PKG_VERSION").to_string(),
             },
         };
-        let response = RpcResponse::success(id, serde_json::to_value(result).expect("serialize"));
+        let response = RpcResponse::success(id, to_json_value(&result));
         Ok(Some(serialize_response(&response)))
     }
 
@@ -159,7 +164,7 @@ impl<R: ToolRegistry> McpSession<R> {
             .registry
             .list()
             .into_iter()
-            .map(|tool| serde_json::to_value(tool).expect("serialize"))
+            .map(|tool| to_json_value(&tool))
             .collect();
         let result = serde_json::json!({ "tools": tools });
         Ok(Some(serialize_response(&RpcResponse::success(id, result))))
@@ -175,8 +180,12 @@ impl<R: ToolRegistry> McpSession<R> {
         }
 
         let params: CallToolParams = match params {
-            Some(value) => serde_json::from_value(value)
-                .map_err(|_| BridgeError::descriptor_invalid("tools/call 参数不合法"))?,
+            Some(value) => match serde_json::from_value::<CallToolParams>(value) {
+                Ok(params) => params,
+                // Bad parameter shape is a frame-local validation failure: the
+                // session stays alive instead of promoting to a fatal bridge error.
+                Err(_) => return Ok(Some(invalid_params_frame(id, "tools/call 参数不合法"))),
+            },
             None => {
                 let response = RpcResponse::failure(
                     id.clone(),
@@ -192,7 +201,7 @@ impl<R: ToolRegistry> McpSession<R> {
             Ok(result) => {
                 let correlation_id = TraceId::generate();
                 let request_id = id.clone().map(|value| value.to_string());
-                let data = serde_json::to_value(&result).expect("serialize");
+                let data = to_json_value(&result);
                 let envelope = serde_json::json!({
                     "schema_version": SCHEMA_VERSION,
                     "ok": true,
@@ -207,8 +216,7 @@ impl<R: ToolRegistry> McpSession<R> {
                     is_error: false,
                     structured_content: Some(envelope),
                 };
-                let response =
-                    RpcResponse::success(id, serde_json::to_value(&wrapped).expect("serialize"));
+                let response = RpcResponse::success(id, to_json_value(&wrapped));
                 Ok(Some(serialize_response(&response)))
             }
             Err(error) => Ok(Some(serialize_response(&Self::error_response(id, &error)))),
@@ -217,17 +225,7 @@ impl<R: ToolRegistry> McpSession<R> {
 
     /// Builds the MCP `tools/call` error response from a business [`AppError`].
     fn error_response(id: Option<Value>, error: &AppError) -> RpcResponse {
-        let trace_id = error.trace_id.clone();
-        let envelope = serde_json::json!({
-            "schema_version": SCHEMA_VERSION,
-            "ok": false,
-            "error": {
-                "code": error.code,
-                "message": error.message,
-                "details": error.details,
-                "trace_id": trace_id,
-            },
-        });
+        let envelope = validation_envelope(error);
         let result = CallToolResult {
             content: vec![ContentItem::Text {
                 text: error.message.clone(),
@@ -235,13 +233,66 @@ impl<R: ToolRegistry> McpSession<R> {
             is_error: true,
             structured_content: Some(envelope),
         };
-        RpcResponse::success(id, serde_json::to_value(result).expect("serialize"))
+        RpcResponse::success(id, to_json_value(&result))
     }
 }
 
-/// Serializes a response to one compact JSON line.
+/// Renders an [`AppError`] into the docs/07 §3.4 structured error envelope.
+fn validation_envelope(error: &AppError) -> Value {
+    serde_json::json!({
+        "schema_version": SCHEMA_VERSION,
+        "ok": false,
+        "error": {
+            "code": error.code,
+            "message": error.message,
+            "details": error.details,
+            "trace_id": error.trace_id.clone(),
+        },
+    })
+}
+
+/// Builds a frame-local `-32602` invalid-params response carrying the frozen
+/// `VALIDATION_FAILED` §3.4 envelope. A bad parameter frame is answered on the
+/// current frame only; it never promotes to a fatal [`BridgeError`] that would
+/// terminate the session.
+fn invalid_params_frame(id: Option<Value>, message: &str) -> String {
+    let error = AppError::new(
+        ErrorCode::VALIDATION_FAILED,
+        message,
+        None,
+        TraceId::generate(),
+    );
+    let response = RpcResponse::failure(
+        id,
+        CODE_INVALID_PARAMS,
+        message.to_string(),
+        Some(validation_envelope(&error)),
+    );
+    serialize_response(&response)
+}
+
+/// Serializes a value into JSON, falling back to [`Value::Null`] when our own
+/// DTO cannot be serialized. Our DTOs derive [`serde::Serialize`] and hold only
+/// JSON-shaped fields; this guard keeps a recoverable frame from panicking.
+fn to_json_value<T: serde::Serialize>(value: &T) -> Value {
+    serde_json::to_value(value).unwrap_or(Value::Null)
+}
+
+/// Serializes a response to one compact JSON line. A serialization failure is
+/// rendered as a minimal `-32603` internal-error envelope instead of panicking.
 fn serialize_response(response: &RpcResponse) -> String {
-    serde_json::to_string(response).expect("response is serializable")
+    serde_json::to_string(response).unwrap_or_else(|_| {
+        let fallback = RpcResponse::failure(
+            response.id.clone(),
+            CODE_INTERNAL_ERROR,
+            "内部序列化错误",
+            None,
+        );
+        serde_json::to_string(&fallback).unwrap_or_else(|_| {
+            r#"{"jsonrpc":"2.0","id":null,"error":{"code":-32603,"message":"internal error"}}"#
+                .to_string()
+        })
+    })
 }
 
 #[cfg(test)]
@@ -360,5 +411,56 @@ mod tests {
         let resp = parse_line(&line);
         let error = resp["error"].clone();
         assert_eq!(error["code"], Value::from(CODE_INVALID_PARAMS));
+    }
+
+    #[test]
+    fn initialize_bad_params_answers_invalid_params_and_session_recovers() {
+        let mut session = McpSession::default();
+        // `params` is a string, not the initialize object: frame-local -32602.
+        let bad_init = r#"{"jsonrpc":"2.0","id":8,"method":"initialize","params":"not-an-object"}"#;
+        let line = session.handle_frame(bad_init).expect("ok").expect("response");
+        let resp = parse_line(&line);
+        let error = resp["error"].clone();
+        assert_eq!(error["code"], Value::from(CODE_INVALID_PARAMS));
+        let envelope = error["data"].clone();
+        assert_eq!(envelope["error"]["code"], Value::from("VALIDATION_FAILED"));
+        assert!(envelope["error"]["trace_id"].as_str().is_some());
+
+        // The session survived: a fresh handshake still completes, then tools/list works.
+        let good_init = r#"{"jsonrpc":"2.0","id":9,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}"#;
+        let line = session.handle_frame(good_init).expect("ok").expect("response");
+        let resp = parse_line(&line);
+        assert!(resp["result"].get("protocolVersion").is_some());
+
+        let list = r#"{"jsonrpc":"2.0","id":10,"method":"tools/list"}"#;
+        let line = session.handle_frame(list).expect("ok").expect("response");
+        let resp = parse_line(&line);
+        assert!(resp["result"]["tools"].as_array().is_some());
+    }
+
+    #[test]
+    fn tools_call_bad_params_answers_invalid_params_and_session_recovers() {
+        let mut session = McpSession::default();
+        let init = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}"#;
+        session.handle_frame(init).expect("ok");
+
+        // `params` is an array, not the tools/call object: frame-local -32602.
+        let bad_call = r#"{"jsonrpc":"2.0","id":11,"method":"tools/call","params":["project_query",{}]}"#;
+        let line = session.handle_frame(bad_call).expect("ok").expect("response");
+        let resp = parse_line(&line);
+        let error = resp["error"].clone();
+        assert_eq!(error["code"], Value::from(CODE_INVALID_PARAMS));
+        let envelope = error["data"].clone();
+        assert_eq!(envelope["error"]["code"], Value::from("VALIDATION_FAILED"));
+
+        // The session survived: a subsequent normal call still reaches the registry.
+        let good_call = r#"{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"project_query","arguments":{}}}"#;
+        let line = session.handle_frame(good_call).expect("ok").expect("response");
+        let resp = parse_line(&line);
+        assert_eq!(resp["result"]["isError"], Value::Bool(true));
+        assert_eq!(
+            resp["result"]["structuredContent"]["error"]["code"],
+            Value::from("NOT_FOUND")
+        );
     }
 }
