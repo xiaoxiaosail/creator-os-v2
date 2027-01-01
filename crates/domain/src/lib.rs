@@ -8,3 +8,4 @@ pub mod port;
 pub mod project;
 pub mod repository;
 pub mod status;
+pub mod topic;

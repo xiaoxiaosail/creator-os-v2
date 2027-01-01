@@ -76,6 +76,30 @@ export const commands = {
 	projectNoteList: (projectId: string, options?: InvokeOptions) => __TAURI_INVOKE<ProjectNoteDto_Serialize[]>("project_note_list", { projectId }, options),
 	/** 创建项目备注。 */
 	projectNoteCreate: (payload: CreateNotePayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ProjectNoteDto_Serialize>("project_note_create", { payload }, options),
+	/** 分页查询灵感。 */
+	inspirationList: (query: ListInspirationsQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PageResult<InspirationDto_Serialize>>("inspiration_list", { query }, options),
+	/** 按 id 读取灵感。 */
+	inspirationGet: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<InspirationDto_Serialize>("inspiration_get", { id }, options),
+	/** 创建灵感。 */
+	inspirationCreate: (payload: CreateInspirationPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<InspirationDto_Serialize>("inspiration_create", { payload }, options),
+	/** 编辑灵感。 */
+	inspirationUpdate: (payload: UpdateInspirationPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<InspirationDto_Serialize>("inspiration_update", { payload }, options),
+	/** 归档灵感。 */
+	inspirationArchive: (payload: ArchiveInspirationPayload, options?: InvokeOptions) => __TAURI_INVOKE<InspirationDto_Serialize>("inspiration_archive", { payload }, options),
+	/** 灵感转选题（保留原灵感与关联）。 */
+	inspirationConvertToTopic: (payload: ConvertInspirationPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TopicDto_Serialize>("inspiration_convert_to_topic", { payload }, options),
+	/** 分页查询选题。 */
+	topicList: (query: ListTopicsQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PageResult<TopicDto_Serialize>>("topic_list", { query }, options),
+	/** 按 id 读取选题。 */
+	topicGet: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<TopicDto_Serialize>("topic_get", { id }, options),
+	/** 创建选题。 */
+	topicCreate: (payload: CreateTopicPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TopicDto_Serialize>("topic_create", { payload }, options),
+	/** 编辑选题。 */
+	topicUpdate: (payload: UpdateTopicPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TopicDto_Serialize>("topic_update", { payload }, options),
+	/** 归档选题。 */
+	topicArchive: (payload: ArchiveTopicPayload, options?: InvokeOptions) => __TAURI_INVOKE<TopicDto_Serialize>("topic_archive", { payload }, options),
+	/** 选题转项目（保留选题记录与关联）。 */
+	topicConvertToProject: (payload: ConvertTopicToProjectPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ConvertedProjectDto_Serialize>("topic_convert_to_project", { payload }, options),
 };
 
 /** Built-in Tauri events */
@@ -212,8 +236,20 @@ export type ArchiveAccountPayload = {
 	expected_revision: number,
 };
 
+/**  归档灵感入参。 */
+export type ArchiveInspirationPayload = {
+	id: string,
+	expected_revision: number,
+};
+
 /**  归档项目入参。 */
 export type ArchiveProjectPayload = {
+	id: string,
+	expected_revision: number,
+};
+
+/**  归档选题入参。 */
+export type ArchiveTopicPayload = {
 	id: string,
 	expected_revision: number,
 };
@@ -382,6 +418,65 @@ export type BootstrapPayload = {
 	background_checks_deferred: boolean,
 };
 
+/**  灵感转选题入参。 */
+export type ConvertInspirationPayload = ConvertInspirationPayload_Serialize | ConvertInspirationPayload_Deserialize;
+
+/**  灵感转选题入参。 */
+export type ConvertInspirationPayload_Deserialize = {
+	inspiration_id: string,
+	title?: string | null,
+	core_angle?: string | null,
+};
+
+/**  灵感转选题入参。 */
+export type ConvertInspirationPayload_Serialize = {
+	inspiration_id: string,
+	title: string | null,
+	core_angle: string | null,
+};
+
+/**  选题转项目入参。 */
+export type ConvertTopicToProjectPayload = ConvertTopicToProjectPayload_Serialize | ConvertTopicToProjectPayload_Deserialize;
+
+/**  选题转项目入参。 */
+export type ConvertTopicToProjectPayload_Deserialize = {
+	topic_id: string,
+	project_name?: string | null,
+	creator_account_id: string,
+	platform_id: string,
+};
+
+/**  选题转项目入参。 */
+export type ConvertTopicToProjectPayload_Serialize = {
+	topic_id: string,
+	project_name: string | null,
+	creator_account_id: string,
+	platform_id: string,
+};
+
+/**  选题转项目后返回的项目摘要 DTO。 */
+export type ConvertedProjectDto = ConvertedProjectDto_Serialize | ConvertedProjectDto_Deserialize;
+
+/**  选题转项目后返回的项目摘要 DTO。 */
+export type ConvertedProjectDto_Deserialize = {
+	id: string,
+	project_name: string,
+	creator_account_id: string,
+	platform_id: string,
+	content_type?: string | null,
+	target_audience?: string | null,
+};
+
+/**  选题转项目后返回的项目摘要 DTO。 */
+export type ConvertedProjectDto_Serialize = {
+	id: string,
+	project_name: string,
+	creator_account_id: string,
+	platform_id: string,
+	content_type: string | null,
+	target_audience: string | null,
+};
+
 /**  创建账号入参。 */
 export type CreateAccountPayload = CreateAccountPayload_Serialize | CreateAccountPayload_Deserialize;
 
@@ -419,6 +514,27 @@ export type CreateAccountPayload_Serialize = {
 	update_frequency: string | null,
 	description: string | null,
 	note: string | null,
+};
+
+/**  创建灵感入参。 */
+export type CreateInspirationPayload = CreateInspirationPayload_Serialize | CreateInspirationPayload_Deserialize;
+
+/**  创建灵感入参。 */
+export type CreateInspirationPayload_Deserialize = {
+	title: string,
+	content?: string | null,
+	source_type?: string | null,
+	source_url?: string | null,
+	captured_at?: string | null,
+};
+
+/**  创建灵感入参。 */
+export type CreateInspirationPayload_Serialize = {
+	title: string,
+	content: string | null,
+	source_type: string | null,
+	source_url: string | null,
+	captured_at: string | null,
 };
 
 /**  创建项目备注入参。 */
@@ -488,6 +604,35 @@ export type CreateTaskPayload_Serialize = {
 	assigned_to: string | null,
 };
 
+/**  创建选题入参。 */
+export type CreateTopicPayload = CreateTopicPayload_Serialize | CreateTopicPayload_Deserialize;
+
+/**  创建选题入参。 */
+export type CreateTopicPayload_Deserialize = {
+	title: string,
+	core_angle?: string | null,
+	target_audience?: string | null,
+	audience_need?: string | null,
+	content_value?: string | null,
+	differentiation?: string | null,
+	content_type?: string | null,
+	marketing_goal?: string | null,
+	priority?: string | null,
+};
+
+/**  创建选题入参。 */
+export type CreateTopicPayload_Serialize = {
+	title: string,
+	core_angle: string | null,
+	target_audience: string | null,
+	audience_need: string | null,
+	content_value: string | null,
+	differentiation: string | null,
+	content_type: string | null,
+	marketing_goal: string | null,
+	priority: string | null,
+};
+
 /**
  *  Read-only database status summary (docs/17 §5.5 `database_status_get`).
  * 
@@ -502,6 +647,31 @@ export type DatabaseStatus = {
 	migration_count: number,
 	/**  Migrations recorded as failed in `database_migrations`. */
 	failed_migrations: number,
+};
+
+/**  灵感 DTO（不暴露软删除时间戳）。 */
+export type InspirationDto = InspirationDto_Serialize | InspirationDto_Deserialize;
+
+/**  灵感 DTO（不暴露软删除时间戳）。 */
+export type InspirationDto_Deserialize = {
+	id: string,
+	title: string,
+	content?: string | null,
+	source_type?: string | null,
+	source_url?: string | null,
+	captured_at?: string | null,
+	created_at: string,
+};
+
+/**  灵感 DTO（不暴露软删除时间戳）。 */
+export type InspirationDto_Serialize = {
+	id: string,
+	title: string,
+	content: string | null,
+	source_type: string | null,
+	source_url: string | null,
+	captured_at: string | null,
+	created_at: string,
 };
 
 /**  账号列表查询入参。 */
@@ -521,6 +691,27 @@ export type ListAccountsQuery_Deserialize = {
 export type ListAccountsQuery_Serialize = {
 	platform_id: string | null,
 	status: string | null,
+	page: number | null,
+	page_size: number | null,
+	sort_by: string | null,
+	sort_order: SortOrder | null,
+};
+
+/**  灵感列表查询入参。 */
+export type ListInspirationsQuery = ListInspirationsQuery_Serialize | ListInspirationsQuery_Deserialize;
+
+/**  灵感列表查询入参。 */
+export type ListInspirationsQuery_Deserialize = {
+	source_type?: string | null,
+	page?: number | null,
+	page_size?: number | null,
+	sort_by?: string | null,
+	sort_order?: SortOrder | null,
+};
+
+/**  灵感列表查询入参。 */
+export type ListInspirationsQuery_Serialize = {
+	source_type: string | null,
 	page: number | null,
 	page_size: number | null,
 	sort_by: string | null,
@@ -548,6 +739,31 @@ export type ListProjectsQuery_Serialize = {
 	platform_id: string | null,
 	project_status: string | null,
 	stage: string | null,
+	page: number | null,
+	page_size: number | null,
+	sort_by: string | null,
+	sort_order: SortOrder | null,
+};
+
+/**  选题列表查询入参。 */
+export type ListTopicsQuery = ListTopicsQuery_Serialize | ListTopicsQuery_Deserialize;
+
+/**  选题列表查询入参。 */
+export type ListTopicsQuery_Deserialize = {
+	topic_status?: string | null,
+	priority?: string | null,
+	content_type?: string | null,
+	page?: number | null,
+	page_size?: number | null,
+	sort_by?: string | null,
+	sort_order?: SortOrder | null,
+};
+
+/**  选题列表查询入参。 */
+export type ListTopicsQuery_Serialize = {
+	topic_status: string | null,
+	priority: string | null,
+	content_type: string | null,
 	page: number | null,
 	page_size: number | null,
 	sort_by: string | null,
@@ -869,6 +1085,45 @@ export type SystemLogEntry_Serialize = {
 	created_at: string,
 };
 
+/**  选题 DTO。 */
+export type TopicDto = TopicDto_Serialize | TopicDto_Deserialize;
+
+/**  选题 DTO。 */
+export type TopicDto_Deserialize = {
+	id: string,
+	title: string,
+	core_angle?: string | null,
+	target_audience?: string | null,
+	audience_need?: string | null,
+	content_value?: string | null,
+	differentiation?: string | null,
+	content_type?: string | null,
+	marketing_goal?: string | null,
+	priority?: string | null,
+	topic_status: string,
+	revision: number,
+	created_at: string,
+	updated_at: string,
+};
+
+/**  选题 DTO。 */
+export type TopicDto_Serialize = {
+	id: string,
+	title: string,
+	core_angle: string | null,
+	target_audience: string | null,
+	audience_need: string | null,
+	content_value: string | null,
+	differentiation: string | null,
+	content_type: string | null,
+	marketing_goal: string | null,
+	priority: string | null,
+	topic_status: string,
+	revision: number,
+	created_at: string,
+	updated_at: string,
+};
+
 /**  编辑账号入参。 */
 export type UpdateAccountPayload = UpdateAccountPayload_Serialize | UpdateAccountPayload_Deserialize;
 
@@ -906,6 +1161,31 @@ export type UpdateAccountPayload_Serialize = {
 	update_frequency: string | null,
 	description: string | null,
 	note: string | null,
+};
+
+/**  编辑灵感入参。 */
+export type UpdateInspirationPayload = UpdateInspirationPayload_Serialize | UpdateInspirationPayload_Deserialize;
+
+/**  编辑灵感入参。 */
+export type UpdateInspirationPayload_Deserialize = {
+	id: string,
+	expected_revision: number,
+	title?: string | null,
+	content?: string | null,
+	source_type?: string | null,
+	source_url?: string | null,
+	captured_at?: string | null,
+};
+
+/**  编辑灵感入参。 */
+export type UpdateInspirationPayload_Serialize = {
+	id: string,
+	expected_revision: number,
+	title: string | null,
+	content: string | null,
+	source_type: string | null,
+	source_url: string | null,
+	captured_at: string | null,
 };
 
 /**  编辑项目入参。 */
@@ -956,6 +1236,39 @@ export type UpdateTaskPayload_Serialize = {
 	priority: string | null,
 	due_at: string | null,
 	assigned_to: string | null,
+};
+
+/**  编辑选题入参。 */
+export type UpdateTopicPayload = UpdateTopicPayload_Serialize | UpdateTopicPayload_Deserialize;
+
+/**  编辑选题入参。 */
+export type UpdateTopicPayload_Deserialize = {
+	id: string,
+	expected_revision: number,
+	title?: string | null,
+	core_angle?: string | null,
+	target_audience?: string | null,
+	audience_need?: string | null,
+	content_value?: string | null,
+	differentiation?: string | null,
+	content_type?: string | null,
+	marketing_goal?: string | null,
+	priority?: string | null,
+};
+
+/**  编辑选题入参。 */
+export type UpdateTopicPayload_Serialize = {
+	id: string,
+	expected_revision: number,
+	title: string | null,
+	core_angle: string | null,
+	target_audience: string | null,
+	audience_need: string | null,
+	content_value: string | null,
+	differentiation: string | null,
+	content_type: string | null,
+	marketing_goal: string | null,
+	priority: string | null,
 };
 
 /* Tauri Specta runtime */

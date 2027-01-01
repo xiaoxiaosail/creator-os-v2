@@ -7,6 +7,7 @@ pub mod backup_restore_service;
 pub mod platform_service;
 pub mod project_service;
 pub mod system_service;
+pub mod topic_service;
 
 pub use account_service::{
     ArchiveAccountInput, CreateAccountInput, CreatorAccountService, UpdateAccountInput,
@@ -19,3 +20,8 @@ pub use project_service::{
     ProjectService, UpdateProjectInput, UpdateTaskInput,
 };
 pub use system_service::SystemService;
+pub use topic_service::{
+    ArchiveInspirationInput, ArchiveTopicInput, ConvertInspirationInput,
+    ConvertTopicToProjectInput, CreateInspirationInput, CreateTopicInput, InspirationService,
+    TopicService, UpdateInspirationInput, UpdateTopicInput,
+};
