@@ -16,6 +16,7 @@ pub fn register(builder: Builder<Wry>) -> Builder<Wry> {
         system::system_log_list,
         system::audit_log_list,
         system::app_bootstrap,
+        system::app_health_get,
         system::database_status_get,
         system::database_migration_list,
         system::notification_list,

@@ -15,6 +15,7 @@ use shared::system::{
 };
 use shared::trace::TraceId;
 
+use crate::health::HealthPayload;
 use crate::state::{AppState, AppSystemService};
 
 /// Payload returned by the scaffold `app_ping` command.
@@ -151,4 +152,23 @@ mod tests {
         assert_eq!(result.message, "pong");
         assert!(!result.trace_id.is_empty());
     }
+}
+
+/// Returns the fixed 5-item health snapshot (`app_health_get`; docs/17 §5.1).
+///
+/// P0 contract: only `db` is probed for real; `nas` / `background_jobs` / `mcp` /
+/// `ai_provider` report `disabled` with a reason — unimplemented checks are never
+/// reported as healthy (docs/06 §13.4, W1-06 non-goals).
+#[tauri::command]
+pub async fn app_health_get(state: State<'_, AppState>) -> Result<HealthPayload, AppError> {
+    let trace_id = TraceId::generate();
+    let health = state.health.as_ref().ok_or_else(|| {
+        AppError::new(
+            ErrorCode::INTERNAL_ERROR,
+            "健康检查服务尚未初始化",
+            None,
+            trace_id.clone(),
+        )
+    })?;
+    health.snapshot().await
 }

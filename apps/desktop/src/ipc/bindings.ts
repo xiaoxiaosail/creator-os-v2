@@ -21,6 +21,14 @@ export const commands = {
 	 * checks are deferred to the later health card.
 	 */
 	appBootstrap: (options?: InvokeOptions) => __TAURI_INVOKE<BootstrapPayload>("app_bootstrap", undefined, options),
+	/**
+	 * Returns the fixed 5-item health snapshot (`app_health_get`; docs/17 §5.1).
+	 * 
+	 * P0 contract: only `db` is probed for real; `nas` / `background_jobs` / `mcp` /
+	 * `ai_provider` report `disabled` with a reason — unimplemented checks are never
+	 * reported as healthy (docs/06 §13.4, W1-06 non-goals).
+	 */
+	appHealthGet: (options?: InvokeOptions) => __TAURI_INVOKE<HealthPayload_Serialize>("app_health_get", undefined, options),
 	/** Read-only database status summary (`database_status_get`); no file path is exposed. */
 	databaseStatusGet: (options?: InvokeOptions) => __TAURI_INVOKE<DatabaseStatus>("database_status_get", undefined, options),
 	/** Lists recorded migrations (`database_migration_list`). */
@@ -390,6 +398,60 @@ export type DatabaseStatus = {
 	migration_count: number,
 	/**  Migrations recorded as failed in `database_migrations`. */
 	failed_migrations: number,
+};
+
+/**
+ *  单个健康检查项。`detail` 只携带归一化摘要，不含 SQL、路径或凭据
+ *  （W10-N-04 口径）。
+ */
+export type HealthItem = HealthItem_Serialize | HealthItem_Deserialize;
+
+/**  健康项状态。 */
+export type HealthItemStatus = "healthy" | "degraded" | "unreachable" | "disabled";
+
+/**
+ *  单个健康检查项。`detail` 只携带归一化摘要，不含 SQL、路径或凭据
+ *  （W10-N-04 口径）。
+ */
+export type HealthItem_Deserialize = {
+	/**  检查项标识：`db` / `nas` / `background_jobs` / `mcp` / `ai_provider`。 */
+	name: string,
+	status: HealthItemStatus,
+	detail?: string | null,
+	/**  仅真实探测项携带；disabled 项为 `None`。 */
+	latency_ms?: number | null,
+};
+
+/**
+ *  单个健康检查项。`detail` 只携带归一化摘要，不含 SQL、路径或凭据
+ *  （W10-N-04 口径）。
+ */
+export type HealthItem_Serialize = {
+	/**  检查项标识：`db` / `nas` / `background_jobs` / `mcp` / `ai_provider`。 */
+	name: string,
+	status: HealthItemStatus,
+	detail: string | null,
+	/**  仅真实探测项携带；disabled 项为 `None`。 */
+	latency_ms: number | null,
+};
+
+/**  `app_health_get` 返回载荷（docs/17 §5.1：5 项健康摘要）。 */
+export type HealthPayload = HealthPayload_Serialize | HealthPayload_Deserialize;
+
+/**  `app_health_get` 返回载荷（docs/17 §5.1：5 项健康摘要）。 */
+export type HealthPayload_Deserialize = {
+	/**  快照生成时间（UTC ISO-8601）。 */
+	checked_at: string,
+	/**  固定 5 项，顺序与 docs/17 §5.1 一致。 */
+	items: HealthItem_Deserialize[],
+};
+
+/**  `app_health_get` 返回载荷（docs/17 §5.1：5 项健康摘要）。 */
+export type HealthPayload_Serialize = {
+	/**  快照生成时间（UTC ISO-8601）。 */
+	checked_at: string,
+	/**  固定 5 项，顺序与 docs/17 §5.1 一致。 */
+	items: HealthItem_Serialize[],
 };
 
 /**  账号列表查询入参。 */
