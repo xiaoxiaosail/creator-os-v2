@@ -31,6 +31,17 @@ export const commands = {
 	notificationMarkRead: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("notification_mark_read", { id }, options),
 	/** Marks every unread notification as read (`notification_mark_all_read`). */
 	notificationMarkAllRead: (options?: InvokeOptions) => __TAURI_INVOKE<number>("notification_mark_all_read", undefined, options),
+	/** Creates a manual backup of the database snapshot and file assets (`backup_create`). */
+	backupCreate: (input: BackupCreateInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<BackupCreateResult_Serialize>("backup_create", { input }, options),
+	/** Lists backup history, newest first (`backup_list`). */
+	backupList: (page: PageRequest_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PageResult<BackupRecordEntry_Serialize>>("backup_list", { page }, options),
+	/** Pre-restore preview: objects to be replaced plus risk notes (`restore_preview`). */
+	restorePreview: (backupId: string, options?: InvokeOptions) => __TAURI_INVOKE<RestorePreviewResult_Serialize>("restore_preview", { backupId }, options),
+	/**
+	 * Executes a verified restore; a pre-restore backup of the current state is created
+	 * first (`restore_execute`).
+	 */
+	restoreExecute: (backupId: string, options?: InvokeOptions) => __TAURI_INVOKE<RestoreExecuteResult_Serialize>("restore_execute", { backupId }, options),
 	/** 只读平台字典。 */
 	platformList: (options?: InvokeOptions) => __TAURI_INVOKE<PlatformDto[]>("platform_list", undefined, options),
 	/** 分页查询账号。 */
@@ -201,6 +212,113 @@ export type AuditLogEntry_Serialize = {
 	result_code?: string,
 	trace_id?: string,
 	created_at: string,
+};
+
+/**  Input payload for `backup_create` (docs/17 §5.5). */
+export type BackupCreateInput = BackupCreateInput_Serialize | BackupCreateInput_Deserialize;
+
+/**  Input payload for `backup_create` (docs/17 §5.5). */
+export type BackupCreateInput_Deserialize = {
+	/**  Optional backup scope; defaults to `database_and_assets`. */
+	scope?: string | null,
+	/**
+	 *  Optional human-readable reason; recorded in the backup manifest as a
+	 *  non-secret note (never a credential value).
+	 */
+	reason?: string | null,
+	/**  Retention period in days; omitted means keep until manually removed. */
+	retention_days?: number | null,
+};
+
+/**  Input payload for `backup_create` (docs/17 §5.5). */
+export type BackupCreateInput_Serialize = {
+	/**  Optional backup scope; defaults to `database_and_assets`. */
+	scope?: string,
+	/**
+	 *  Optional human-readable reason; recorded in the backup manifest as a
+	 *  non-secret note (never a credential value).
+	 */
+	reason?: string,
+	/**  Retention period in days; omitted means keep until manually removed. */
+	retention_days?: number,
+};
+
+/**  Result payload for `backup_create`. */
+export type BackupCreateResult = BackupCreateResult_Serialize | BackupCreateResult_Deserialize;
+
+/**  Result payload for `backup_create`. */
+export type BackupCreateResult_Deserialize = {
+	backup_record_id: string,
+	/**  Long-running operation correlation id (docs/17 §7); equals the backup record id. */
+	job_id: string,
+	status: string,
+	scope: string,
+	backup_size?: number,
+	checksum?: string | null,
+	manifest_reference?: string | null,
+	verified_at?: string | null,
+	asset_count: number,
+	database_included: boolean,
+};
+
+/**  Result payload for `backup_create`. */
+export type BackupCreateResult_Serialize = {
+	backup_record_id: string,
+	/**  Long-running operation correlation id (docs/17 §7); equals the backup record id. */
+	job_id: string,
+	status: string,
+	scope: string,
+	checksum?: string,
+	manifest_reference?: string,
+	verified_at?: string,
+	asset_count: number,
+	database_included: boolean,
+};
+
+/**  A row from `backup_records` (docs/04 §5.14, V1.2.8, V1.2.15). */
+export type BackupRecordEntry = BackupRecordEntry_Serialize | BackupRecordEntry_Deserialize;
+
+/**  A row from `backup_records` (docs/04 §5.14, V1.2.8, V1.2.15). */
+export type BackupRecordEntry_Deserialize = {
+	id: string,
+	backup_type: string,
+	/**  Logical backup location label; never an absolute filesystem path (docs/16 §3.1). */
+	backup_location: string,
+	backup_size?: number,
+	checksum?: string | null,
+	backup_status: string,
+	created_at: string,
+	completed_at?: string | null,
+	backup_scope?: string | null,
+	source_database_engine?: string | null,
+	database_schema_version?: number | null,
+	app_version?: string | null,
+	manifest_reference?: string | null,
+	encryption_status?: string | null,
+	verified_at?: string | null,
+	retention_until?: string | null,
+	error_message?: string | null,
+};
+
+/**  A row from `backup_records` (docs/04 §5.14, V1.2.8, V1.2.15). */
+export type BackupRecordEntry_Serialize = {
+	id: string,
+	backup_type: string,
+	/**  Logical backup location label; never an absolute filesystem path (docs/16 §3.1). */
+	backup_location: string,
+	checksum?: string,
+	backup_status: string,
+	created_at: string,
+	completed_at?: string,
+	backup_scope?: string,
+	source_database_engine?: string,
+	database_schema_version?: number,
+	app_version?: string,
+	manifest_reference?: string,
+	encryption_status?: string,
+	verified_at?: string,
+	retention_until?: string,
+	error_message?: string,
 };
 
 /**
@@ -386,6 +504,84 @@ export type PlatformDto = {
 export type PongPayload = {
 	message: string,
 	trace_id: string,
+};
+
+/**  Result payload for `restore_execute`. */
+export type RestoreExecuteResult = RestoreExecuteResult_Serialize | RestoreExecuteResult_Deserialize;
+
+/**  Result payload for `restore_execute`. */
+export type RestoreExecuteResult_Deserialize = {
+	restore_record_id: string,
+	backup_record_id: string,
+	pre_restore_backup_id?: string | null,
+	status: string,
+	verification_status?: string | null,
+	restored_schema_version?: number | null,
+	/**
+	 *  True when the in-process database pool was invalidated after a database
+	 *  restore: the application must be restarted before further writes; the
+	 *  backend rejects backup/restore operations until then (docs/04 V1.2.15
+	 *  第 10 步「恢复后台 worker 和业务访问」).
+	 */
+	restart_required: boolean,
+};
+
+/**  Result payload for `restore_execute`. */
+export type RestoreExecuteResult_Serialize = {
+	restore_record_id: string,
+	backup_record_id: string,
+	pre_restore_backup_id?: string,
+	status: string,
+	verification_status?: string,
+	restored_schema_version?: number,
+	/**
+	 *  True when the in-process database pool was invalidated after a database
+	 *  restore: the application must be restarted before further writes; the
+	 *  backend rejects backup/restore operations until then (docs/04 V1.2.15
+	 *  第 10 步「恢复后台 worker 和业务访问」).
+	 */
+	restart_required: boolean,
+};
+
+/**  One object that a restore would replace or reinstate (preview payload). */
+export type RestoreObject = RestoreObject_Serialize | RestoreObject_Deserialize;
+
+/**  One object that a restore would replace or reinstate (preview payload). */
+export type RestoreObject_Deserialize = {
+	/**  `database` or `asset`. */
+	kind: string,
+	/**  Logical snapshot / relative asset name; no absolute path. */
+	relative_name: string,
+	size_bytes?: number,
+	checksum?: string | null,
+};
+
+/**  One object that a restore would replace or reinstate (preview payload). */
+export type RestoreObject_Serialize = {
+	/**  `database` or `asset`. */
+	kind: string,
+	/**  Logical snapshot / relative asset name; no absolute path. */
+	relative_name: string,
+	checksum?: string,
+};
+
+/**  Preview payload for `restore_preview`: objects to be replaced plus risk notes. */
+export type RestorePreviewResult = RestorePreviewResult_Serialize | RestorePreviewResult_Deserialize;
+
+/**  Preview payload for `restore_preview`: objects to be replaced plus risk notes. */
+export type RestorePreviewResult_Deserialize = {
+	backup: BackupRecordEntry_Deserialize,
+	objects: RestoreObject_Deserialize[],
+	risks: string[],
+	manifest_present: boolean,
+};
+
+/**  Preview payload for `restore_preview`: objects to be replaced plus risk notes. */
+export type RestorePreviewResult_Serialize = {
+	backup: BackupRecordEntry_Serialize,
+	objects: RestoreObject_Serialize[],
+	risks: string[],
+	manifest_present: boolean,
 };
 
 /**  One stored system setting entry (`system_settings`). */
