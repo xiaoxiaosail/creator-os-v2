@@ -13,6 +13,16 @@ import { TopicCenterPage } from "../pages/topics/TopicCenterPage";
 import { ResearchCenterPage } from "../pages/research/ResearchCenterPage";
 import { ProjectWorkspacePage } from "../pages/project-workspace/ProjectWorkspacePage";
 import { StagePlaceholderPage } from "../pages/project-workspace/StagePlaceholderPage";
+import { SettingsLayout } from "../pages/system/SettingsLayout";
+import { SettingsPage } from "../pages/system/SettingsPage";
+import { StoragePage } from "../pages/system/StoragePage";
+import { DatabasePage } from "../pages/system/DatabasePage";
+import { BackupsPage } from "../pages/system/BackupsPage";
+import { McpPage } from "../pages/system/McpPage";
+import { LogsPage } from "../pages/system/LogsPage";
+import { AuditPage } from "../pages/system/AuditPage";
+import { HealthPage } from "../pages/system/HealthPage";
+import { AboutPage } from "../pages/system/AboutPage";
 import { NAV_ITEMS } from "./navigation";
 import { PROJECT_STAGES } from "./projectStages";
 
@@ -112,61 +122,6 @@ const EXTRA_PLACEHOLDERS: readonly PlaceholderRoute[] = [
     description: "服务商配置、模型列表与连接测试记录（骨架占位）。",
     priority: "P0",
   },
-  // 第四章 4.3：系统管理子路由
-  {
-    path: "/settings/storage",
-    title: "文件存储",
-    description: "本地存储根、NAS 设置与连接测试（骨架占位）。",
-    priority: "P0",
-  },
-  {
-    path: "/settings/database",
-    title: "数据库",
-    description: "数据库状态、迁移版本、完整性检查（骨架占位）。",
-    priority: "P0",
-  },
-  {
-    path: "/settings/backups",
-    title: "备份与恢复",
-    description: "备份记录、创建备份、恢复预览与恢复（骨架占位；危险操作二次确认由后续任务实现）。",
-    priority: "P0",
-  },
-  {
-    path: "/settings/mcp",
-    title: "MCP 服务",
-    description: "MCP 服务开关、传输方式、工具启用 / 停用与客户端连接（骨架占位）。",
-    priority: "P0",
-  },
-  {
-    path: "/settings/ai",
-    title: "AI 服务商与凭据",
-    description: "服务商、模型、路由与凭据状态（仅显示状态与掩码；P1 阶段完善，骨架占位）。",
-    priority: "P1",
-  },
-  {
-    path: "/settings/logs",
-    title: "系统日志",
-    description: "系统日志查看（骨架占位）。",
-    priority: "P0",
-  },
-  {
-    path: "/settings/audit",
-    title: "操作审计",
-    description: "操作审计记录（骨架占位）。",
-    priority: "P0",
-  },
-  {
-    path: "/settings/health",
-    title: "系统健康",
-    description: "数据库、NAS、后台任务、MCP、Provider 与磁盘空间健康状态（骨架占位）。",
-    priority: "P0",
-  },
-  {
-    path: "/settings/about",
-    title: "关于",
-    description: "应用版本、开源许可与数据库 schema 版本（骨架占位）。",
-    priority: "P0",
-  },
 ];
 
 /** docs/18 §3.1：`/scripts` 为 `/script` 文案阶段的别名，按 projectId 重定向到此。 */
@@ -183,7 +138,29 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route element={<AppShell />}>
-        {NAV_ITEMS.map((item) => (
+        <Route path="/settings" element={<SettingsLayout />}>
+          <Route index element={<SettingsPage />} />
+          <Route path="storage" element={<StoragePage />} />
+          <Route path="database" element={<DatabasePage />} />
+          <Route path="backups" element={<BackupsPage />} />
+          <Route path="mcp" element={<McpPage />} />
+          <Route path="logs" element={<LogsPage />} />
+          <Route path="audit" element={<AuditPage />} />
+          <Route path="health" element={<HealthPage />} />
+          <Route path="about" element={<AboutPage />} />
+          <Route
+            path="ai"
+            element={
+              <PlaceholderPage
+                title="AI 服务商与凭据"
+                description="服务商、模型、路由与凭据状态（仅显示状态与掩码；P1 阶段完善，骨架占位）。"
+                priority="P1"
+              />
+            }
+          />
+        </Route>
+
+        {NAV_ITEMS.filter((item) => item.id !== "settings").map((item) => (
           <Route
             key={item.id}
             path={item.path}
