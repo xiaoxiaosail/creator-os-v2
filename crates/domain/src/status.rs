@@ -264,7 +264,10 @@ status_enum! {
 }
 
 status_enum! {
-    /// Skill 生命周期状态（docs/11 §2.1、docs/04 V1.2.5 `skills.status`）。
+    /// Skill 生命周期状态（docs/11 §2.3、docs/04 V1.2.5 `skills.status`）。
+    ///
+    /// `draft` 提交启用为 `enabled`；`enabled` 可停用为 `disabled`；`disabled` 可重新启用；
+    /// 任一非归档状态可归档为 `archived`（终态，仅可查看）。
     SkillStatus {
         Draft = "draft",
         Enabled = "enabled",
@@ -273,9 +276,9 @@ status_enum! {
     }
     invalid = WORKFLOW_STATE_INVALID;
     transitions = {
-        Draft: [],
-        Enabled: [],
-        Disabled: [],
+        Draft: [Enabled, Archived],
+        Enabled: [Disabled, Archived],
+        Disabled: [Enabled, Archived],
         Archived: [],
     }
 }
