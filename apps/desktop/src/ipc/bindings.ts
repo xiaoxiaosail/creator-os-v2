@@ -6,13 +6,31 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 
 /** Commands */
 export const commands = {
-	/**
-	 * Temporary scaffold command proving the Rust → tauri-specta → frontend path.
-	 * 
-	 * Errors already travel through the unified [`AppError`] envelope; later system-domain
-	 * commands replace this placeholder (M0-N-09: no business commands in this card).
-	 */
+	/** Temporary scaffold command proving the Rust → tauri-specta → frontend path. */
 	appPing: (options?: InvokeOptions) => __TAURI_INVOKE<PongPayload>("app_ping", undefined, options),
+	/** Reads all stored non-sensitive settings (`settings_get`). */
+	settingsGet: (options?: InvokeOptions) => __TAURI_INVOKE<SettingEntry[]>("settings_get", undefined, options),
+	/** Upserts a batch of settings and records one audit entry (`settings_update`). */
+	settingsUpdate: (settings: SettingsUpdateInput, options?: InvokeOptions) => __TAURI_INVOKE<SettingEntry[]>("settings_update", { settings }, options),
+	/** Lists system logs, optionally filtered by level (`system_log_list`). */
+	systemLogList: (page: PageRequest_Deserialize, level: string | null, options?: InvokeOptions) => __TAURI_INVOKE<PageResult<SystemLogEntry_Serialize>>("system_log_list", { page, level }, options),
+	/** Lists audit records, optionally filtered by resource/action type (`audit_log_list`). */
+	auditLogList: (page: PageRequest_Deserialize, resourceType: string | null, actionType: string | null, options?: InvokeOptions) => __TAURI_INVOKE<PageResult<AuditLogEntry_Serialize>>("audit_log_list", { page, resourceType, actionType }, options),
+	/**
+	 * Bootstrap summary for the shell (`app_bootstrap`). Backgrounded NAS/health/index
+	 * checks are deferred to the later health card.
+	 */
+	appBootstrap: (options?: InvokeOptions) => __TAURI_INVOKE<BootstrapPayload>("app_bootstrap", undefined, options),
+	/** Read-only database status summary (`database_status_get`); no file path is exposed. */
+	databaseStatusGet: (options?: InvokeOptions) => __TAURI_INVOKE<DatabaseStatus>("database_status_get", undefined, options),
+	/** Lists recorded migrations (`database_migration_list`). */
+	databaseMigrationList: (page: PageRequest_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PageResult<MigrationEntry>>("database_migration_list", { page }, options),
+	/** Lists notifications; `only_unread` filters to unread records when true. */
+	notificationList: (page: PageRequest_Deserialize, onlyUnread: boolean | null, options?: InvokeOptions) => __TAURI_INVOKE<PageResult<NotificationEntry_Serialize>>("notification_list", { page, onlyUnread }, options),
+	/** Marks one notification as read (`notification_mark_read`). */
+	notificationMarkRead: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("notification_mark_read", { id }, options),
+	/** Marks every unread notification as read (`notification_mark_all_read`). */
+	notificationMarkAllRead: (options?: InvokeOptions) => __TAURI_INVOKE<number>("notification_mark_all_read", undefined, options),
 };
 
 /** Built-in Tauri events */
@@ -77,10 +95,206 @@ export type AppError_Serialize = {
 	trace_id: string,
 };
 
+/**  A row from `audit_logs` (docs/04 §5.14, docs/16 §9.1). Snapshots are redacted. */
+export type AuditLogEntry = AuditLogEntry_Serialize | AuditLogEntry_Deserialize;
+
+/**  A row from `audit_logs` (docs/04 §5.14, docs/16 §9.1). Snapshots are redacted. */
+export type AuditLogEntry_Deserialize = {
+	id: string,
+	actor_type: string,
+	actor_id?: string | null,
+	action_type: string,
+	resource_type: string,
+	resource_id?: string | null,
+	before_snapshot?: unknown,
+	after_snapshot?: unknown,
+	operation_status: string,
+	correlation_id?: string | null,
+	request_id?: string | null,
+	actor_source?: string | null,
+	reason?: string | null,
+	result_code?: string | null,
+	trace_id?: string | null,
+	created_at: string,
+};
+
+/**  A row from `audit_logs` (docs/04 §5.14, docs/16 §9.1). Snapshots are redacted. */
+export type AuditLogEntry_Serialize = {
+	id: string,
+	actor_type: string,
+	actor_id?: string,
+	action_type: string,
+	resource_type: string,
+	resource_id?: string,
+	operation_status: string,
+	correlation_id?: string,
+	request_id?: string,
+	actor_source?: string,
+	reason?: string,
+	result_code?: string,
+	trace_id?: string,
+	created_at: string,
+};
+
+/**
+ *  Payload for `app_bootstrap` (docs/17 §5.1).
+ * 
+ *  Bootstrap returns only the system-level summary required to render the shell.
+ *  NAS / health-check / index reconciliation are backgrounded and reported by the
+ *  later health card (docs/06 §17.2); platform list and recent access belong to the
+ *  account/content domain cards.
+ */
+export type BootstrapPayload = {
+	app_version: string,
+	database: DatabaseStatus,
+	unread_notification_count: number,
+	/**  Records that bootstrap did not block on backgrounded NAS/health/index checks. */
+	background_checks_deferred: boolean,
+};
+
+/**
+ *  Read-only database status summary (docs/17 §5.5 `database_status_get`).
+ * 
+ *  Security: no absolute database file path is returned to the frontend
+ *  (docs/16 §3.1, W1-04 非目标).
+ */
+export type DatabaseStatus = {
+	engine: string,
+	reachable: boolean,
+	/**  Latest successfully applied migration version; 0 when no migration applied yet. */
+	schema_version: number,
+	migration_count: number,
+	/**  Migrations recorded as failed in `database_migrations`. */
+	failed_migrations: number,
+};
+
+/**  A row from `database_migrations` (docs/04 §5.14, V1.2.8). */
+export type MigrationEntry = {
+	version: number,
+	name: string,
+	checksum: string,
+	applied_at: string,
+	execution_status: string,
+	execution_duration_ms: number,
+	app_version: string,
+	database_engine: string,
+};
+
+/**  A row from `notifications` (docs/04 V1.2 §notifications, PRD CORE-004). */
+export type NotificationEntry = NotificationEntry_Serialize | NotificationEntry_Deserialize;
+
+/**  A row from `notifications` (docs/04 V1.2 §notifications, PRD CORE-004). */
+export type NotificationEntry_Deserialize = {
+	id: string,
+	notification_type: string,
+	title: string,
+	body: string,
+	related_object_type?: string | null,
+	related_object_id?: string | null,
+	/**  Read timestamp, UTC ISO-8601; `None` means unread. */
+	read_at?: string | null,
+	created_at: string,
+};
+
+/**  A row from `notifications` (docs/04 V1.2 §notifications, PRD CORE-004). */
+export type NotificationEntry_Serialize = {
+	id: string,
+	notification_type: string,
+	title: string,
+	body: string,
+	related_object_type?: string,
+	related_object_id?: string,
+	/**  Read timestamp, UTC ISO-8601; `None` means unread. */
+	read_at?: string,
+	created_at: string,
+};
+
+/**  Pagination request as received from the frontend; all fields optional. */
+export type PageRequest = PageRequest_Serialize | PageRequest_Deserialize;
+
+/**  Pagination request as received from the frontend; all fields optional. */
+export type PageRequest_Deserialize = {
+	/**  1-based page number; defaults to 1. */
+	page?: number | null,
+	/**  Page size; defaults to 20, capped at 100. */
+	page_size?: number | null,
+	/**  Whitelisted sort field name. */
+	sort_by?: string | null,
+	sort_order?: SortOrder | null,
+};
+
+/**  Pagination request as received from the frontend; all fields optional. */
+export type PageRequest_Serialize = {
+	/**  1-based page number; defaults to 1. */
+	page?: number,
+	/**  Page size; defaults to 20, capped at 100. */
+	page_size?: number,
+	/**  Whitelisted sort field name. */
+	sort_by?: string,
+	sort_order?: SortOrder,
+};
+
+/**  Pagination response envelope. */
+export type PageResult<T> = {
+	items: T[],
+	total: number,
+	page: number,
+	page_size: number,
+};
+
 /**  Payload returned by the scaffold `app_ping` command. */
 export type PongPayload = {
 	message: string,
 	trace_id: string,
+};
+
+/**  One stored system setting entry (`system_settings`). */
+export type SettingEntry = {
+	/**  Setting key, dot-separated namespace. */
+	key: string,
+	/**  JSON value; values behind sensitive keys are redacted before persistence/read. */
+	value: unknown,
+	/**  Last update time, UTC ISO-8601. */
+	updated_at: string,
+};
+
+/**  One key/value pair submitted to `settings_update`. */
+export type SettingUpdateItem = {
+	key: string,
+	value: unknown,
+};
+
+/**  Payload for the `settings_update` command: a batch of upserted settings. */
+export type SettingsUpdateInput = {
+	settings: SettingUpdateItem[],
+};
+
+/**  Sort direction for list queries. */
+export type SortOrder = "asc" | "desc";
+
+/**  A row from `system_logs` (docs/04 §5.14, docs/16 §9.2). */
+export type SystemLogEntry = SystemLogEntry_Serialize | SystemLogEntry_Deserialize;
+
+/**  A row from `system_logs` (docs/04 §5.14, docs/16 §9.2). */
+export type SystemLogEntry_Deserialize = {
+	id: string,
+	log_level: string,
+	module_name: string,
+	event_code: string,
+	message: string,
+	context?: unknown,
+	created_at: string,
+};
+
+/**  A row from `system_logs` (docs/04 §5.14, docs/16 §9.2). */
+export type SystemLogEntry_Serialize = {
+	id: string,
+	log_level: string,
+	module_name: string,
+	event_code: string,
+	message: string,
+	context: unknown,
+	created_at: string,
 };
 
 /* Tauri Specta runtime */

@@ -15,9 +15,10 @@ impl TraceId {
         Self(Uuid::new_v4().to_string())
     }
 
-    /// Wraps an existing ID string; callers must guarantee it is non-empty.
-    pub fn new(id: String) -> Self {
-        Self(id)
+    /// Wraps an existing ID string. Returns `None` when the input is empty or
+    /// whitespace-only (W10-PR16-05: trace ID must be non-empty).
+    pub fn try_new(id: String) -> Option<Self> {
+        (!id.trim().is_empty()).then_some(Self(id))
     }
 
     pub fn as_str(&self) -> &str {
@@ -62,7 +63,8 @@ mod tests {
 
     #[test]
     fn serializes_as_plain_string() {
-        let id = TraceId::new("01JTRACE0000000000000000000".to_string());
+        let id = TraceId::try_new("01JTRACE0000000000000000000".to_string())
+            .expect("non-empty trace id");
         let value = serde_json::to_value(&id).expect("serialize");
         assert_eq!(
             value,
@@ -70,5 +72,11 @@ mod tests {
         );
         let restored: TraceId = serde_json::from_value(value).expect("deserialize");
         assert_eq!(restored, id);
+    }
+
+    #[test]
+    fn rejects_empty_or_whitespace_only_id() {
+        assert!(TraceId::try_new(String::new()).is_none());
+        assert!(TraceId::try_new("   ".to_string()).is_none());
     }
 }

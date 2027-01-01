@@ -198,15 +198,92 @@ fn redact_key_values(input: &str) -> String {
     out
 }
 
+/// Bare token prefixes that identify a credential even without a key name
+/// (docs/16 §3.2: 无键名裸令牌). Followed by provider-specific token charset.
+const BARE_TOKEN_PREFIXES: &[&str] = &[
+    "sk-ant-",
+    "sk-",
+    "rtk-",
+    "ghp_",
+    "gho_",
+    "ghs_",
+    "github_pat_",
+    "xoxb-",
+    "xoxp-",
+    "AKIA",
+    "glpat-",
+    "hf_",
+    "dp-",
+];
+
+fn is_token_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'=' | b'.')
+}
+
+/// Masks bare provider tokens (`sk-...`, `ghp_...`, …) that appear without a
+/// sensitive key name, and private-key PEM blocks.
+/// Masks a PEM private key block spanning its BEGIN/END markers, if present.
+fn redact_pem(input: &str) -> Option<String> {
+    let begin = input.find("-----BEGIN")?;
+    let begin_key = input[begin..].find("PRIVATE KEY-----")?;
+    let header_end = begin + begin_key + "PRIVATE KEY-----".len();
+    let end_rel = input[header_end..].find("-----END")?;
+    let end_block = header_end + end_rel;
+    let end_key = input[end_block..].find("PRIVATE KEY-----")?;
+    let block_end = end_block + end_key + "PRIVATE KEY-----".len();
+    Some(format!(
+        "{}{}{}",
+        &input[..begin],
+        MASK,
+        &input[block_end..]
+    ))
+}
+
+fn redact_bare_secrets(input: &str) -> String {
+    if let Some(masked) = redact_pem(input) {
+        return masked;
+    }
+
+    let bytes = input.as_bytes();
+    let mut out = String::with_capacity(input.len());
+    let mut i = 0;
+
+    while i < bytes.len() {
+        let mut matched: Option<&'static str> = None;
+        for prefix in BARE_TOKEN_PREFIXES {
+            let pb = prefix.as_bytes();
+            if bytes[i..].starts_with(pb) {
+                matched = Some(prefix);
+                break;
+            }
+        }
+
+        if let Some(prefix) = matched {
+            out.push_str(MASK);
+            i += prefix.len();
+            while i < bytes.len() && is_token_byte(bytes[i]) {
+                i += 1;
+            }
+            continue;
+        }
+
+        out.push(bytes[i] as char);
+        i += 1;
+    }
+    out
+}
+
 /// Redacts a plain text string, masking any embedded credentials or tokens.
 pub fn redact_str(input: &str) -> String {
     let after_conn = redact_connection_string(input);
     let after_bearer = redact_bearer(&after_conn);
-    redact_key_values(&after_bearer)
+    let after_bare = redact_bare_secrets(&after_bearer);
+    redact_key_values(&after_bare)
 }
 
-/// Recursively redacts a JSON value: string values behind sensitive keys are masked,
-/// and every nested string is itself passed through [`redact_str`].
+/// Recursively redacts a JSON value: any value (string or not) behind a sensitive
+/// key is masked as a whole; nested strings are themselves passed through
+/// [`redact_str`].
 pub fn redact_json(value: &Value) -> Value {
     match value {
         Value::Object(map) => Value::Object(
@@ -214,7 +291,9 @@ pub fn redact_json(value: &Value) -> Value {
                 .map(|(k, v)| {
                     let key_lower = k.to_lowercase();
                     let sensitive = SENSITIVE_KEYS.contains(&key_lower.as_str());
-                    let next = if sensitive && v.is_string() {
+                    let next = if sensitive {
+                        // Non-string secret containers (arrays/objects/numbers) are
+                        // masked as a whole instead of being drilled into (W10-PR16-04).
                         Value::String(MASK.to_string())
                     } else {
                         redact_json(v)
@@ -286,6 +365,47 @@ mod tests {
         let out = redact_str(input);
         assert!(!out.contains("hunter2-forged"));
         assert!(out.contains("password=<redacted>"));
+    }
+
+    #[test]
+    fn masks_bare_provider_token_without_key_name() {
+        let input = "called provider with sk-ant-forged-1234567890abcdef and done";
+        let out = redact_str(input);
+        assert!(!out.contains("sk-ant-forged-1234567890abcdef"));
+        assert!(out.contains("<redacted>"));
+        assert!(out.contains("and done"));
+    }
+
+    #[test]
+    fn masks_gh_pat_bare_token() {
+        let input = "token ghp_forgedABCDEF0987654321 used in header";
+        let out = redact_str(input);
+        assert!(!out.contains("ghp_forgedABCDEF0987654321"));
+    }
+
+    #[test]
+    fn masks_non_string_sensitive_value_as_whole() {
+        let input = serde_json::json!({
+            "api_key": ["sk-forged-1111", "sk-forged-2222"],
+            "note": "keep me"
+        });
+        let out = redact_json(&input);
+        assert_eq!(
+            out["api_key"],
+            serde_json::Value::String("<redacted>".to_string())
+        );
+        assert_eq!(
+            out["note"],
+            serde_json::Value::String("keep me".to_string())
+        );
+    }
+
+    #[test]
+    fn masks_pem_private_key_block() {
+        let input = "-----BEGIN PRIVATE KEY-----\nforged-body-line\n-----END PRIVATE KEY-----";
+        let out = redact_str(input);
+        assert!(!out.contains("forged-body-line"));
+        assert!(out.contains("<redacted>"));
     }
 
     #[test]

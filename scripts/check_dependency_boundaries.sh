@@ -3,8 +3,9 @@
 #
 # Asserts the layering direction application → domain → shared, and that `shared` and
 # `domain` never pull infrastructure crates or forbidden runtimes. Direct path/registry
-# dependencies declared in each crate's `[dependencies]` block are inspected; transitive
-# dependencies are enforced by the adapter crates staying behind the domain ports.
+# dependencies declared in each crate's `[dependencies]`, `[dev-dependencies]` and
+# `[build-dependencies]` blocks are inspected; transitive dependencies are enforced by
+# the adapter crates staying behind the domain ports.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -16,13 +17,18 @@ check() {
   local manifest="$1"
   local label="$1"
   shift 2
-  local name
+  local name section
   for name in "$@"; do
-    if awk '/^\[dependencies\]/{f=1;next} /^\[/{f=0} f' "$manifest" \
-      | grep -Eq "^[[:space:]]*${name}[[:space:]]*="; then
-      echo "BOUNDARY VIOLATION: ${label} depends on forbidden crate '${name}' (${manifest})"
-      FAIL=1
-    fi
+    for section in dependencies dev-dependencies build-dependencies; do
+      if awk -v sec="[${section}]" '
+        $0 == sec { f=1; next }
+        /^\[/{ f=0 }
+        f { print }
+      ' "$manifest" | grep -Eq "^[[:space:]]*${name}[[:space:]]*="; then
+        echo "BOUNDARY VIOLATION: ${label} depends on forbidden crate '${name}' in [${section}] (${manifest})"
+        FAIL=1
+      fi
+    done
   done
 }
 
