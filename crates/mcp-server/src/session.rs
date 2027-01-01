@@ -10,6 +10,7 @@ use shared::error::{AppError, ErrorCode};
 use shared::trace::TraceId;
 
 use crate::bridge::{BridgeError, SUPPORTED_PROTOCOL_VERSION};
+use crate::policy::CallContext;
 use crate::protocol::{
     CallToolParams, CallToolResult, ContentItem, InitializeParams, InitializeResult, RpcRequest,
     RpcResponse, ServerCapabilities, ServerInfo, ToolsCapability, CODE_INTERNAL_ERROR,
@@ -24,10 +25,11 @@ const METHOD_INITIALIZE: &str = "initialize";
 const METHOD_TOOLS_LIST: &str = "tools/list";
 const METHOD_TOOLS_CALL: &str = "tools/call";
 
-/// One MCP session over a single STDIO connection.
+/// One MCP session over a single STDIO or HTTP connection.
 pub struct McpSession<R: ToolRegistry> {
     registry: R,
     initialized: bool,
+    context: CallContext,
 }
 
 impl Default for McpSession<EmptyRegistry> {
@@ -39,9 +41,15 @@ impl Default for McpSession<EmptyRegistry> {
 impl<R: ToolRegistry> McpSession<R> {
     /// Creates a session backed by the given tool registry.
     pub fn new(registry: R) -> Self {
+        Self::with_context(registry, CallContext::default())
+    }
+
+    /// Creates a session carrying the caller context supplied by the transport.
+    pub fn with_context(registry: R, context: CallContext) -> Self {
         Self {
             registry,
             initialized: false,
+            context,
         }
     }
 
@@ -197,7 +205,11 @@ impl<R: ToolRegistry> McpSession<R> {
             }
         };
 
-        match self.registry.call(&params.name, params.arguments.as_ref()) {
+        match self.registry.call_with_context(
+            &params.name,
+            params.arguments.as_ref(),
+            &self.context,
+        ) {
             Ok(result) => {
                 let correlation_id = TraceId::generate();
                 let request_id = id.clone().map(|value| value.to_string());

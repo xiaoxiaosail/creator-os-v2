@@ -5,6 +5,7 @@ pub mod account_service;
 pub mod asset_service;
 pub mod audit_service;
 pub mod backup_restore_service;
+pub mod mcp_service;
 pub mod platform_service;
 pub mod project_service;
 pub mod research_service;
@@ -17,6 +18,7 @@ pub use account_service::{
 pub use asset_service::{parse_media_type, parse_storage_status, parse_storage_type, AssetService};
 pub use audit_service::AuditService;
 pub use backup_restore_service::BackupRestoreService;
+pub use mcp_service::{McpApprovalService, McpAuditService, McpToolCallAudit};
 pub use platform_service::PlatformService;
 pub use project_service::{
     AdvanceStageInput, ArchiveProjectInput, CreateNoteInput, CreateProjectInput, CreateTaskInput,
