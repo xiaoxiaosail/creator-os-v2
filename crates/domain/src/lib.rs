@@ -13,4 +13,5 @@ pub mod repository;
 pub mod research;
 pub mod script;
 pub mod status;
+pub mod storyboard;
 pub mod topic;

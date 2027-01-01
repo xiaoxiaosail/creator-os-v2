@@ -162,6 +162,30 @@ export const commands = {
 	scriptVersionCompare: (payload: CompareScriptVersionPayload, options?: InvokeOptions) => __TAURI_INVOKE<CompareScriptVersionDto_Serialize>("script_version_compare", { payload }, options),
 	/** 从历史版本恢复为新版本（复制源版本内容，记录恢复来源；历史版本不覆盖）。 */
 	scriptVersionRestore: (payload: RestoreScriptVersionPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ScriptVersionDto_Serialize>("script_version_restore", { payload }, options),
+	/** 分页查询分镜版本（可按项目过滤；版本号倒序）。 */
+	storyboardList: (query: ListStoryboardsQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PageResult<StoryboardVersionDto_Serialize>>("storyboard_list", { query }, options),
+	/** 按版本 id 读取分镜版本（含镜头与镜头素材，镜头编号升序）。 */
+	storyboardGet: (versionId: string, options?: InvokeOptions) => __TAURI_INVOKE<StoryboardVersionDto_Serialize>("storyboard_get", { versionId }, options),
+	/** 创建分镜（项目与文案版本必须存在且归属同一项目）。 */
+	storyboardCreate: (payload: CreateStoryboardPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<StoryboardVersionDto_Serialize>("storyboard_create", { payload }, options),
+	/** 追加新版本（可选基于历史版本复制镜头；历史版本不覆盖，记录恢复来源）。 */
+	storyboardVersionCreate: (payload: NewStoryboardVersionPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<StoryboardVersionDto_Serialize>("storyboard_version_create", { payload }, options),
+	/** 列出某版本镜头（编号升序，含素材）。 */
+	storyboardShotList: (versionId: string, options?: InvokeOptions) => __TAURI_INVOKE<StoryboardShotDto_Serialize[]>("storyboard_shot_list", { versionId }, options),
+	/** 追加一条镜头（含其素材关联）。 */
+	storyboardShotCreate: (payload: AddShotPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<StoryboardShotDto_Serialize>("storyboard_shot_create", { payload }, options),
+	/** 更新镜头可变字段。 */
+	storyboardShotUpdate: (payload: UpdateShotPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<StoryboardShotDto_Serialize>("storyboard_shot_update", { payload }, options),
+	/** 删除镜头。 */
+	storyboardShotDelete: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("storyboard_shot_delete", { id }, options),
+	/** 按给定顺序重排镜头编号。 */
+	storyboardShotReorder: (payload: ReorderShotsPayload, options?: InvokeOptions) => __TAURI_INVOKE<null>("storyboard_shot_reorder", { payload }, options),
+	/** 建立镜头-素材关联。 */
+	storyboardShotAssetAdd: (payload: LinkAssetPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ShotAssetDto>("storyboard_shot_asset_add", { payload }, options),
+	/** 列出镜头关联素材。 */
+	storyboardShotAssetList: (shotId: string, options?: InvokeOptions) => __TAURI_INVOKE<ShotAssetDto[]>("storyboard_shot_asset_list", { shotId }, options),
+	/** 删除镜头-素材关联。 */
+	storyboardShotAssetRemove: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("storyboard_shot_asset_remove", { id }, options),
 	/** 存储根分页列表（`storage_root_list`）。 */
 	storageRootList: (query: ListStorageRootsQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PageResult<StorageRootDto_Serialize>>("storage_root_list", { query }, options),
 	/** 创建存储根（`storage_root_create`）。 */
@@ -311,6 +335,41 @@ export type AddScriptVersionPayload_Serialize = {
 	hashtags: string[] | null,
 	change_summary: string | null,
 	version_source: string | null,
+};
+
+/**  追加镜头入参。 */
+export type AddShotPayload = AddShotPayload_Serialize | AddShotPayload_Deserialize;
+
+/**  追加镜头入参。 */
+export type AddShotPayload_Deserialize = {
+	storyboard_version_id: string,
+	shot_number: number,
+	duration_ms?: number | null,
+	shot_size?: string | null,
+	camera_movement?: string | null,
+	visual_description: string,
+	voiceover?: string | null,
+	subtitle?: string | null,
+	audio_notes?: string | null,
+	location?: string | null,
+	production_notes?: string | null,
+	assets?: ShotAssetPayload_Deserialize[] | null,
+};
+
+/**  追加镜头入参。 */
+export type AddShotPayload_Serialize = {
+	storyboard_version_id: string,
+	shot_number: number,
+	duration_ms: number | null,
+	shot_size: string | null,
+	camera_movement: string | null,
+	visual_description: string,
+	voiceover: string | null,
+	subtitle: string | null,
+	audio_notes: string | null,
+	location: string | null,
+	production_notes: string | null,
+	assets: ShotAssetPayload_Serialize[] | null,
 };
 
 /**  阶段推进入参。 */
@@ -1063,6 +1122,25 @@ export type CreateStorageRootPayload_Serialize = {
 	capabilities_json: string | null,
 };
 
+/**  创建分镜入参（绑定真实文案版本，同时写入首个版本及其镜头）。 */
+export type CreateStoryboardPayload = CreateStoryboardPayload_Serialize | CreateStoryboardPayload_Deserialize;
+
+/**  创建分镜入参（绑定真实文案版本，同时写入首个版本及其镜头）。 */
+export type CreateStoryboardPayload_Deserialize = {
+	project_id: string,
+	script_version_id: string,
+	created_by?: string | null,
+	shots?: ShotPayload_Deserialize[] | null,
+};
+
+/**  创建分镜入参（绑定真实文案版本，同时写入首个版本及其镜头）。 */
+export type CreateStoryboardPayload_Serialize = {
+	project_id: string,
+	script_version_id: string,
+	created_by: string | null,
+	shots: ShotPayload_Serialize[] | null,
+};
+
 /**  创建项目任务入参。 */
 export type CreateTaskPayload = CreateTaskPayload_Serialize | CreateTaskPayload_Deserialize;
 
@@ -1265,6 +1343,23 @@ export type InspirationDto_Serialize = {
 	source_url: string | null,
 	captured_at: string | null,
 	created_at: string,
+};
+
+/**  镜头-素材关联写入入参。 */
+export type LinkAssetPayload = LinkAssetPayload_Serialize | LinkAssetPayload_Deserialize;
+
+/**  镜头-素材关联写入入参。 */
+export type LinkAssetPayload_Deserialize = {
+	shot_id: string,
+	asset_id: string,
+	usage_type?: string | null,
+};
+
+/**  镜头-素材关联写入入参。 */
+export type LinkAssetPayload_Serialize = {
+	shot_id: string,
+	asset_id: string,
+	usage_type: string | null,
 };
 
 /**  账号列表查询入参。 */
@@ -1532,6 +1627,27 @@ export type ListStorageRootsQuery_Serialize = {
 	sort_order: SortOrder | null,
 };
 
+/**  分镜版本列表查询。 */
+export type ListStoryboardsQuery = ListStoryboardsQuery_Serialize | ListStoryboardsQuery_Deserialize;
+
+/**  分镜版本列表查询。 */
+export type ListStoryboardsQuery_Deserialize = {
+	project_id?: string | null,
+	page?: number | null,
+	page_size?: number | null,
+	sort_by?: string | null,
+	sort_order?: SortOrder | null,
+};
+
+/**  分镜版本列表查询。 */
+export type ListStoryboardsQuery_Serialize = {
+	project_id: string | null,
+	page: number | null,
+	page_size: number | null,
+	sort_by: string | null,
+	sort_order: SortOrder | null,
+};
+
 /**  选题列表查询入参。 */
 export type ListTopicsQuery = ListTopicsQuery_Serialize | ListTopicsQuery_Deserialize;
 
@@ -1567,6 +1683,25 @@ export type MigrationEntry = {
 	execution_duration_ms: number,
 	app_version: string,
 	database_engine: string,
+};
+
+/**  追加分镜版本入参（可选基于历史版本复制镜头）。 */
+export type NewStoryboardVersionPayload = NewStoryboardVersionPayload_Serialize | NewStoryboardVersionPayload_Deserialize;
+
+/**  追加分镜版本入参（可选基于历史版本复制镜头）。 */
+export type NewStoryboardVersionPayload_Deserialize = {
+	project_id: string,
+	source_version_id?: string | null,
+	created_by?: string | null,
+	shots?: ShotPayload_Deserialize[] | null,
+};
+
+/**  追加分镜版本入参（可选基于历史版本复制镜头）。 */
+export type NewStoryboardVersionPayload_Serialize = {
+	project_id: string,
+	source_version_id: string | null,
+	created_by: string | null,
+	shots: ShotPayload_Serialize[] | null,
 };
 
 /**  A row from `notifications` (docs/04 V1.2 §notifications, PRD CORE-004). */
@@ -1743,6 +1878,12 @@ export type ProjectTaskDto_Serialize = {
 	assigned_to: string | null,
 	created_at: string,
 	updated_at: string,
+};
+
+/**  镜头重排入参。 */
+export type ReorderShotsPayload = {
+	storyboard_version_id: string,
+	shot_ids: string[],
 };
 
 /**  研究证据 DTO。 */
@@ -2072,6 +2213,63 @@ export type SettingsUpdateInput = {
 	settings: SettingUpdateItem[],
 };
 
+/**  镜头-素材关联 DTO。 */
+export type ShotAssetDto = {
+	id: string,
+	shot_id: string,
+	asset_id: string,
+	usage_type: string,
+	created_at: string,
+};
+
+/**  镜头素材关联入参。 */
+export type ShotAssetPayload = ShotAssetPayload_Serialize | ShotAssetPayload_Deserialize;
+
+/**  镜头素材关联入参。 */
+export type ShotAssetPayload_Deserialize = {
+	asset_id: string,
+	usage_type?: string | null,
+};
+
+/**  镜头素材关联入参。 */
+export type ShotAssetPayload_Serialize = {
+	asset_id: string,
+	usage_type: string | null,
+};
+
+/**  镜头草稿入参。 */
+export type ShotPayload = ShotPayload_Serialize | ShotPayload_Deserialize;
+
+/**  镜头草稿入参。 */
+export type ShotPayload_Deserialize = {
+	shot_number: number,
+	duration_ms?: number | null,
+	shot_size?: string | null,
+	camera_movement?: string | null,
+	visual_description: string,
+	voiceover?: string | null,
+	subtitle?: string | null,
+	audio_notes?: string | null,
+	location?: string | null,
+	production_notes?: string | null,
+	assets?: ShotAssetPayload_Deserialize[] | null,
+};
+
+/**  镜头草稿入参。 */
+export type ShotPayload_Serialize = {
+	shot_number: number,
+	duration_ms: number | null,
+	shot_size: string | null,
+	camera_movement: string | null,
+	visual_description: string,
+	voiceover: string | null,
+	subtitle: string | null,
+	audio_notes: string | null,
+	location: string | null,
+	production_notes: string | null,
+	assets: ShotAssetPayload_Serialize[] | null,
+};
+
 /**  Sort direction for list queries. */
 export type SortOrder = "asc" | "desc";
 
@@ -2122,6 +2320,74 @@ export type StorageRootDto_Serialize = {
 	is_default: boolean,
 	created_at: string,
 	updated_at: string,
+};
+
+/**  镜头 DTO。 */
+export type StoryboardShotDto = StoryboardShotDto_Serialize | StoryboardShotDto_Deserialize;
+
+/**  镜头 DTO。 */
+export type StoryboardShotDto_Deserialize = {
+	id: string,
+	storyboard_version_id: string,
+	shot_number: number,
+	duration_ms?: number | null,
+	shot_size?: string | null,
+	camera_movement?: string | null,
+	visual_description: string,
+	voiceover?: string | null,
+	subtitle?: string | null,
+	audio_notes?: string | null,
+	location?: string | null,
+	production_notes?: string | null,
+	assets: ShotAssetDto[],
+};
+
+/**  镜头 DTO。 */
+export type StoryboardShotDto_Serialize = {
+	id: string,
+	storyboard_version_id: string,
+	shot_number: number,
+	duration_ms: number | null,
+	shot_size: string | null,
+	camera_movement: string | null,
+	visual_description: string,
+	voiceover: string | null,
+	subtitle: string | null,
+	audio_notes: string | null,
+	location: string | null,
+	production_notes: string | null,
+	assets: ShotAssetDto[],
+};
+
+/**  分镜版本 DTO（详情携带镜头；列表摘要镜头为空）。 */
+export type StoryboardVersionDto = StoryboardVersionDto_Serialize | StoryboardVersionDto_Deserialize;
+
+/**  分镜版本 DTO（详情携带镜头；列表摘要镜头为空）。 */
+export type StoryboardVersionDto_Deserialize = {
+	id: string,
+	project_id: string,
+	script_version_id: string,
+	version_number: number,
+	total_duration_ms?: number | null,
+	storyboard_status: string,
+	restored_from_version_id?: string | null,
+	created_by?: string | null,
+	created_at: string,
+	shots: StoryboardShotDto_Deserialize[],
+};
+
+/**  分镜版本 DTO（详情携带镜头；列表摘要镜头为空）。 */
+export type StoryboardVersionDto_Serialize = {
+	id: string,
+	project_id: string,
+	script_version_id: string,
+	version_number: number,
+	total_duration_ms: number | null,
+	storyboard_status: string,
+	restored_from_version_id: string | null,
+	created_by: string | null,
+	created_at: string,
+	shots: StoryboardShotDto_Serialize[],
 };
 
 /**  A row from `system_logs` (docs/04 §5.14, docs/16 §9.2). */
@@ -2407,6 +2673,37 @@ export type UpdateResearchTaskPayload_Serialize = {
 	research_question: string | null,
 	objective: string | null,
 	scope: string | null,
+};
+
+/**  镜头更新入参；`Option<Option<T>>` 区分“未传”与“置空”。 */
+export type UpdateShotPayload = UpdateShotPayload_Serialize | UpdateShotPayload_Deserialize;
+
+/**  镜头更新入参；`Option<Option<T>>` 区分“未传”与“置空”。 */
+export type UpdateShotPayload_Deserialize = {
+	id: string,
+	duration_ms?: number | null,
+	shot_size?: string | null,
+	camera_movement?: string | null,
+	visual_description?: string | null,
+	voiceover?: string | null,
+	subtitle?: string | null,
+	audio_notes?: string | null,
+	location?: string | null,
+	production_notes?: string | null,
+};
+
+/**  镜头更新入参；`Option<Option<T>>` 区分“未传”与“置空”。 */
+export type UpdateShotPayload_Serialize = {
+	id: string,
+	duration_ms: number | null,
+	shot_size: string | null,
+	camera_movement: string | null,
+	visual_description: string | null,
+	voiceover: string | null,
+	subtitle: string | null,
+	audio_notes: string | null,
+	location: string | null,
+	production_notes: string | null,
 };
 
 export type UpdateStorageRootPayload = UpdateStorageRootPayload_Serialize | UpdateStorageRootPayload_Deserialize;

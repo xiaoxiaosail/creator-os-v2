@@ -12,7 +12,7 @@ use application::{
     BackupRestoreService, ClaimEvidenceLinkService, CreatorAccountService, InspirationService,
     PlatformService, ProjectService, ResearchClaimService, ResearchEvidenceService,
     ResearchLinkService, ResearchReportService, ResearchSourceService, ResearchTaskService,
-    ScriptService, SystemService, TopicService,
+    ScriptService, StoryboardService, SystemService, TopicService,
 };
 use infra_ai::ContextBuilder;
 use infra_sqlite::account::{SqliteCreatorAccountRepository, SqlitePlatformRepository};
@@ -36,6 +36,7 @@ use infra_sqlite::research::{
     SqliteTopicResearchLinkRepository,
 };
 use infra_sqlite::script::SqliteScriptRepository;
+use infra_sqlite::storyboard::SqliteStoryboardRepository;
 use infra_sqlite::topic::{SqliteInspirationRepository, SqliteTopicRepository};
 use infra_sqlite::SqliteBackupOperations;
 use infra_storage::LocalFsAdapter;
@@ -305,6 +306,57 @@ pub(crate) fn resolve_script_handles<'a>(
         .ok_or_else(|| script_not_ready(trace))
 }
 
+/// 分镜域已装配的服务句柄（仓储 + 审计适配器已绑定连接池）。
+pub struct StoryboardHandles {
+    pub storyboard: StoryboardService<
+        SqliteStoryboardRepository,
+        SqliteProjectRepository,
+        SqliteScriptRepository,
+        SqliteAuditRepository,
+    >,
+}
+
+impl StoryboardHandles {
+    /// 由连接池组装分镜域服务句柄（组合根唯一装配点；`lib.rs` setup 与可达性测试共用此构造）。
+    ///
+    /// 构造顺序：分镜仓储 → 项目 / 文案仓储（归属校验）→ 审计适配器 → 分镜服务。
+    /// 仓储构造本身不触库，不会因数据库状态失败；连接打开与迁移失败已在 setup 前置处理。
+    pub fn assemble(pool: Arc<SqlitePool>) -> Self {
+        let storyboard_repo = SqliteStoryboardRepository::new(pool.as_ref().clone());
+        let project_repo = SqliteProjectRepository::new(pool.as_ref().clone());
+        let script_repo = SqliteScriptRepository::new(pool.as_ref().clone());
+        let audit_repo = SqliteAuditRepository::new(pool.as_ref().clone());
+        Self {
+            storyboard: StoryboardService::new(
+                storyboard_repo,
+                project_repo,
+                script_repo,
+                audit_repo,
+            ),
+        }
+    }
+}
+
+pub(crate) fn storyboard_not_ready(trace: &TraceId) -> AppError {
+    AppError::new(
+        ErrorCode::INTERNAL_ERROR,
+        "分镜服务尚未初始化",
+        None,
+        trace.clone(),
+    )
+}
+
+/// 解析分镜域句柄；组合根未装配时返回 `INTERNAL_ERROR` 安全错误。
+pub(crate) fn resolve_storyboard_handles<'a>(
+    state: &'a AppState,
+    trace: &TraceId,
+) -> Result<&'a StoryboardHandles, AppError> {
+    state
+        .storyboard_handles
+        .as_ref()
+        .ok_or_else(|| storyboard_not_ready(trace))
+}
+
 /// 解析账号域句柄；组合根未装配时返回 `INTERNAL_ERROR` 安全错误。
 pub(crate) fn resolve_handles<'a>(
     state: &'a AppState,
@@ -481,6 +533,7 @@ pub struct AppState {
     pub asset_handles: Option<AssetHandles>,
     pub script_handles: Option<ScriptHandles>,
     pub ai_task_handles: Option<AiTaskHandles>,
+    pub storyboard_handles: Option<StoryboardHandles>,
 }
 
 #[cfg(test)]
@@ -547,6 +600,7 @@ mod tests {
             asset_handles: None,
             script_handles: None,
             ai_task_handles: None,
+            storyboard_handles: None,
         };
 
         // 句柄解析（与命令层 `resolve_handles` 同一取值路径）。
@@ -655,6 +709,7 @@ mod tests {
             asset_handles: None,
             script_handles: None,
             ai_task_handles: None,
+            storyboard_handles: None,
         };
         let trace = TraceId::generate();
         match resolve_handles(&state, &trace) {
@@ -696,6 +751,7 @@ mod tests {
             asset_handles: None,
             script_handles: None,
             ai_task_handles: None,
+            storyboard_handles: None,
         };
         let resolved = state
             .project_handles
@@ -860,6 +916,7 @@ mod tests {
             asset_handles: None,
             script_handles: None,
             ai_task_handles: None,
+            storyboard_handles: None,
         };
         let resolved = state
             .topic_handles
@@ -950,6 +1007,7 @@ mod tests {
             asset_handles: None,
             script_handles: None,
             ai_task_handles: None,
+            storyboard_handles: None,
         };
         let resolved = state
             .research_handles
@@ -1237,6 +1295,7 @@ mod tests {
             asset_handles: None,
             script_handles: Some(handles),
             ai_task_handles: None,
+            storyboard_handles: None,
         };
         let resolved = state
             .script_handles

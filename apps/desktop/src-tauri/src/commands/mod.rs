@@ -7,6 +7,7 @@ pub mod backup;
 pub mod project;
 pub mod research;
 pub mod script;
+pub mod storyboard;
 pub mod system;
 pub mod topic;
 
@@ -88,6 +89,18 @@ pub fn register(builder: Builder<Wry>) -> Builder<Wry> {
         script::script_version_list,
         script::script_version_compare,
         script::script_version_restore,
+        storyboard::storyboard_list,
+        storyboard::storyboard_get,
+        storyboard::storyboard_create,
+        storyboard::storyboard_version_create,
+        storyboard::storyboard_shot_list,
+        storyboard::storyboard_shot_create,
+        storyboard::storyboard_shot_update,
+        storyboard::storyboard_shot_delete,
+        storyboard::storyboard_shot_reorder,
+        storyboard::storyboard_shot_asset_add,
+        storyboard::storyboard_shot_asset_list,
+        storyboard::storyboard_shot_asset_remove,
         asset::storage_root_list,
         asset::storage_root_create,
         asset::storage_root_update,
