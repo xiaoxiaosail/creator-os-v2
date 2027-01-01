@@ -10,6 +10,7 @@ use serde_json::Value;
 use shared::error::{AppError, ErrorCode};
 use shared::trace::TraceId;
 
+use crate::policy::CallContext;
 use crate::protocol::CallToolResult;
 
 /// One tool advertised by `tools/list` (docs/07 §3.8).
@@ -38,6 +39,18 @@ pub trait ToolRegistry {
     /// Executes one tool call. Business validation, permission checks and audit
     /// happen behind the application service in the concrete implementation.
     fn call(&self, name: &str, arguments: Option<&Value>) -> Result<CallToolResult, AppError>;
+
+    /// Executes one call with the caller context attached (HTTP transport).
+    /// The default implementation drops the context; context-aware registries
+    /// override it.
+    fn call_with_context(
+        &self,
+        name: &str,
+        arguments: Option<&Value>,
+        _ctx: &CallContext,
+    ) -> Result<CallToolResult, AppError> {
+        self.call(name, arguments)
+    }
 }
 
 /// Placeholder registry: advertises no tools and rejects every call.
