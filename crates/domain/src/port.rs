@@ -202,6 +202,7 @@ pub trait BackupRepository {
 }
 
 /// Outcome of a physical snapshot produced outside any database transaction.
+#[derive(Debug, Clone)]
 pub struct PhysicalBackup {
     pub manifest: BackupManifest,
     /// Logical backup location label; no absolute path.
@@ -212,6 +213,7 @@ pub struct PhysicalBackup {
 }
 
 /// Read-only integrity verification report for an existing backup.
+#[derive(Debug, Clone)]
 pub struct VerificationReport {
     pub ok: bool,
     /// `PRAGMA integrity_check` result of the database snapshot; empty when no snapshot.
@@ -222,6 +224,7 @@ pub struct VerificationReport {
 }
 
 /// Outcome of a physical restore that has already passed staged verification.
+#[derive(Debug, Clone)]
 pub struct PhysicalRestoreReport {
     pub restored_schema_version: u32,
     pub integrity_check: String,
