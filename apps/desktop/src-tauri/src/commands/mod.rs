@@ -93,5 +93,10 @@ pub fn register(builder: Builder<Wry>) -> Builder<Wry> {
         asset::asset_archive,
         asset::asset_location_list,
         asset::asset_verify,
+        asset::asset_import_start,
+        asset::asset_import_list,
+        asset::asset_import_get,
+        asset::asset_import_cancel,
+        asset::asset_import_retry,
     ])
 }

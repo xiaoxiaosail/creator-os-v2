@@ -14,6 +14,7 @@ pub mod audit;
 pub mod backup_ops;
 pub mod connection;
 pub mod error;
+pub mod import_job;
 pub mod migrations;
 pub mod project;
 pub mod repository;
@@ -23,3 +24,4 @@ pub mod topic;
 
 pub use backup_ops::{BackupPaths, SqliteBackupOperations};
 pub use error::SqliteError;
+pub use import_job::SqliteImportJobRepository;

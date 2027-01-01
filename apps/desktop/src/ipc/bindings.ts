@@ -174,6 +174,16 @@ export const commands = {
 	assetLocationList: (payload: AssetIdPayload, options?: InvokeOptions) => __TAURI_INVOKE<AssetLocationDto_Serialize[]>("asset_location_list", { payload }, options),
 	/** 校验物理位置与哈希并联动资产状态（`asset_verify`）。 */
 	assetVerify: (payload: AssetLocationIdPayload, options?: InvokeOptions) => __TAURI_INVOKE<AssetLocationDto_Serialize>("asset_verify", { payload }, options),
+	/** 启动文件导入（`asset_import_start`）：预检 → 复制 → 校验 → 完成；P0 同步执行并返回最终任务记录。 */
+	assetImportStart: (payload: StartImportPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ImportJobDto_Serialize>("asset_import_start", { payload }, options),
+	/** 导入任务分页列表（`asset_import_list`）。 */
+	assetImportList: (query: ListImportJobsQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PageResult<ImportJobDto_Serialize>>("asset_import_list", { query }, options),
+	/** 导入任务详情（`asset_import_get`）。 */
+	assetImportGet: (payload: IdPayload, options?: InvokeOptions) => __TAURI_INVOKE<ImportJobDto_Serialize>("asset_import_get", { payload }, options),
+	/** 取消导入（`asset_import_cancel`）。 */
+	assetImportCancel: (payload: IdPayload, options?: InvokeOptions) => __TAURI_INVOKE<ImportJobDto_Serialize>("asset_import_cancel", { payload }, options),
+	/** 失败任务重试（`asset_import_retry`）。 */
+	assetImportRetry: (payload: IdPayload, options?: InvokeOptions) => __TAURI_INVOKE<ImportJobDto_Serialize>("asset_import_retry", { payload }, options),
 };
 
 /** Built-in Tauri events */
@@ -1062,6 +1072,59 @@ export type IdPayload = {
 	id: string,
 };
 
+/**  导入任务 DTO（字段与 docs/04 §5.4 `file_import_jobs` 同名 snake_case）。 */
+export type ImportJobDto = ImportJobDto_Serialize | ImportJobDto_Deserialize;
+
+/**  导入任务 DTO（字段与 docs/04 §5.4 `file_import_jobs` 同名 snake_case）。 */
+export type ImportJobDto_Deserialize = {
+	id: string,
+	source_path: string,
+	target_storage_id: string,
+	asset_id?: string | null,
+	status: string,
+	progress: number,
+	original_file_name: string,
+	file_name?: string | null,
+	file_extension?: string | null,
+	mime_type?: string | null,
+	file_size?: number | null,
+	sha256?: string | null,
+	media_type?: string | null,
+	thumbnail_relative_path?: string | null,
+	thumbnail_status?: string | null,
+	error_message?: string | null,
+	error_code?: string | null,
+	attempt_count: number,
+	created_at: string,
+	completed_at?: string | null,
+	updated_at: string,
+};
+
+/**  导入任务 DTO（字段与 docs/04 §5.4 `file_import_jobs` 同名 snake_case）。 */
+export type ImportJobDto_Serialize = {
+	id: string,
+	source_path: string,
+	target_storage_id: string,
+	asset_id: string | null,
+	status: string,
+	progress: number,
+	original_file_name: string,
+	file_name: string | null,
+	file_extension: string | null,
+	mime_type: string | null,
+	file_size: number | null,
+	sha256: string | null,
+	media_type: string | null,
+	thumbnail_relative_path: string | null,
+	thumbnail_status: string | null,
+	error_message: string | null,
+	error_code: string | null,
+	attempt_count: number,
+	created_at: string,
+	completed_at: string | null,
+	updated_at: string,
+};
+
 /**  灵感 DTO（不暴露软删除时间戳）。 */
 export type InspirationDto = InspirationDto_Serialize | InspirationDto_Deserialize;
 
@@ -1134,6 +1197,24 @@ export type ListAssetsQuery_Serialize = {
 	storage_status: string | null,
 	tag_id: string | null,
 	project_id: string | null,
+};
+
+export type ListImportJobsQuery = ListImportJobsQuery_Serialize | ListImportJobsQuery_Deserialize;
+
+export type ListImportJobsQuery_Deserialize = {
+	page?: number | null,
+	page_size?: number | null,
+	sort_by?: string | null,
+	sort_order?: SortOrder | null,
+	status?: string | null,
+};
+
+export type ListImportJobsQuery_Serialize = {
+	page: number | null,
+	page_size: number | null,
+	sort_by: string | null,
+	sort_order: SortOrder | null,
+	status: string | null,
 };
 
 /**  灵感列表查询入参。 */
@@ -1851,6 +1932,20 @@ export type SettingsUpdateInput = {
 
 /**  Sort direction for list queries. */
 export type SortOrder = "asc" | "desc";
+
+export type StartImportPayload = StartImportPayload_Serialize | StartImportPayload_Deserialize;
+
+export type StartImportPayload_Deserialize = {
+	target_storage_id: string,
+	source_path: string,
+	media_type?: string | null,
+};
+
+export type StartImportPayload_Serialize = {
+	target_storage_id: string,
+	source_path: string,
+	media_type: string | null,
+};
 
 /**  存储根 DTO（字段与 docs/04 §5.4 storage_roots 同名 snake_case）。 */
 export type StorageRootDto = StorageRootDto_Serialize | StorageRootDto_Deserialize;
