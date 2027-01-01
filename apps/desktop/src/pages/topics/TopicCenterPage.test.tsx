@@ -255,8 +255,8 @@ describe("选题中心", () => {
 
     const editButton = await screen.findByRole("button", { name: "编辑" });
     const archiveButton = screen.getByRole("button", { name: "归档" });
-    expect(editButton).toBeDisabled();
-    expect(archiveButton).toBeDisabled();
+    expect(editButton.hasAttribute("disabled")).toBe(true);
+    expect(archiveButton.hasAttribute("disabled")).toBe(true);
     fireEvent.click(editButton);
     fireEvent.click(archiveButton);
     expect(mocks.inspirationUpdate).not.toHaveBeenCalled();
