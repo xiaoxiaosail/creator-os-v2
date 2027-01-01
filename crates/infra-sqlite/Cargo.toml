@@ -27,4 +27,5 @@ uuid = { workspace = true }
 # Test-only: wire the application service over the real SQLite adapters in the
 # backup/restore / import integration tests (prod code paths stay behind the domain ports).
 application = { path = "../application" }
+infra-ai = { path = "../infra-ai" }
 infra-storage = { path = "../infra-storage" }

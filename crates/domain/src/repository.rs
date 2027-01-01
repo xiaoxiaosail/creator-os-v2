@@ -7,11 +7,13 @@
 
 use std::future::Future;
 
+use serde::Serialize;
 use shared::error::AppError;
+use shared::pagination::{PageResult, ValidatedPage};
 
 use crate::status::{
-    AiTaskStatus, ApprovalStatus, BackgroundJobStatus, IdempotencyStatus, OutboxEventStatus,
-    WorkflowDefinitionStatus, WorkflowRunStatus,
+    AiTaskRunStatus, AiTaskStatus, ApprovalStatus, ArtifactReviewStatus, BackgroundJobStatus,
+    IdempotencyStatus, OutboxEventStatus, WorkflowDefinitionStatus, WorkflowRunStatus,
 };
 
 /// 新建 AI 任务命令。
@@ -36,7 +38,7 @@ pub struct NewAiTask {
 }
 
 /// AI 任务持久化记录。
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct AiTaskRecord {
     pub id: String,
     pub task_name: String,
@@ -60,6 +62,72 @@ pub struct AiTaskRecord {
     pub updated_at: String,
 }
 
+/// AI 任务列表过滤条件（面板查询；可见性裁剪由仓储 `*_visible` 方法负责）。
+#[derive(Debug, Clone, Default)]
+pub struct AiTaskListFilter {
+    pub task_status: Option<AiTaskStatus>,
+    pub task_type: Option<String>,
+    pub related_project_id: Option<String>,
+}
+
+/// 新建 AI 任务执行记录命令（一次领取 / 一次重试对应一条 run）。
+#[derive(Debug, Clone)]
+pub struct NewAiTaskRun {
+    pub id: String,
+    pub ai_task_id: String,
+    pub run_number: i32,
+    pub connection_snapshot_json: Option<String>,
+    pub input_snapshot_json: Option<String>,
+    pub execution_status: AiTaskRunStatus,
+    pub idempotency_key: Option<String>,
+    pub started_at: Option<String>,
+}
+
+/// AI 任务执行记录持久化记录。
+#[derive(Debug, Clone, Serialize)]
+pub struct AiTaskRunRecord {
+    pub id: String,
+    pub ai_task_id: String,
+    pub run_number: i32,
+    pub connection_snapshot_json: Option<String>,
+    pub input_snapshot_json: Option<String>,
+    pub output_snapshot_json: Option<String>,
+    pub execution_status: AiTaskRunStatus,
+    pub idempotency_key: Option<String>,
+    pub started_at: Option<String>,
+    pub completed_at: Option<String>,
+    pub error_code: Option<String>,
+    pub error_message: Option<String>,
+    pub created_at: String,
+}
+
+/// 新建 AI 任务产出物命令。
+#[derive(Debug, Clone)]
+pub struct NewAiTaskArtifact {
+    pub id: String,
+    pub ai_task_run_id: String,
+    pub artifact_type: String,
+    pub artifact_reference: String,
+    pub artifact_version: Option<String>,
+    pub target_object_type: Option<String>,
+    pub target_object_id: Option<String>,
+    pub review_status: ArtifactReviewStatus,
+}
+
+/// AI 任务产出物持久化记录。
+#[derive(Debug, Clone, Serialize)]
+pub struct AiTaskArtifactRecord {
+    pub id: String,
+    pub ai_task_run_id: String,
+    pub artifact_type: String,
+    pub artifact_reference: String,
+    pub artifact_version: Option<String>,
+    pub target_object_type: Option<String>,
+    pub target_object_id: Option<String>,
+    pub review_status: ArtifactReviewStatus,
+    pub created_at: String,
+}
+
 /// AI 任务仓储端口。
 pub trait AiTaskRepository {
     /// 插入一条 AI 任务并返回落库记录。
@@ -78,6 +146,100 @@ pub trait AiTaskRepository {
         id: &str,
         status: AiTaskStatus,
     ) -> impl Future<Output = Result<(), AppError>> + Send;
+
+    /// 更新任务终态状态与完成时间（调用方须先通过状态机校验合法转移）。
+    fn update_task_completed(
+        &self,
+        id: &str,
+        status: AiTaskStatus,
+        completed_at: Option<&str>,
+    ) -> impl Future<Output = Result<(), AppError>> + Send;
+
+    /// 面板分页查询任务（不做 MCP 客户端可见性裁剪）。
+    fn list(
+        &self,
+        filter: &AiTaskListFilter,
+        page: &ValidatedPage,
+    ) -> impl Future<Output = Result<PageResult<AiTaskRecord>, AppError>> + Send;
+
+    /// MCP 客户端可见任务分页：`external_mcp` 通道；未领取的 `submitted` 任务，
+    /// 或已分配给当前客户端的任务；`pending_submit` 与直接 API 任务不返回。
+    fn list_visible(
+        &self,
+        client_id: &str,
+        filter: &AiTaskListFilter,
+        page: &ValidatedPage,
+    ) -> impl Future<Output = Result<PageResult<AiTaskRecord>, AppError>> + Send;
+
+    /// 按 ID 查询当前客户端可见的任务；不可见或不存在返回 `Ok(None)`。
+    fn find_visible(
+        &self,
+        id: &str,
+        client_id: &str,
+    ) -> impl Future<Output = Result<Option<AiTaskRecord>, AppError>> + Send;
+
+    /// 原子领取任务：仅 `submitted` 且（未分配或已分配给当前客户端）可被领取；
+    /// 写入客户端 ID、开始时间并置 `running`；返回受影响行数（0 表示已被他人领取）。
+    fn claim(
+        &self,
+        id: &str,
+        client_id: &str,
+        now: &str,
+    ) -> impl Future<Output = Result<u32, AppError>> + Send;
+
+    /// 下一执行记录序号（从 1 递增）。
+    fn next_run_number(
+        &self,
+        ai_task_id: &str,
+    ) -> impl Future<Output = Result<i32, AppError>> + Send;
+
+    /// 插入一条执行记录并返回落库记录。
+    fn create_run(
+        &self,
+        new: NewAiTaskRun,
+    ) -> impl Future<Output = Result<AiTaskRunRecord, AppError>> + Send;
+
+    /// 按 ID 查询执行记录；不存在返回 `Ok(None)`。
+    fn find_run(
+        &self,
+        id: &str,
+    ) -> impl Future<Output = Result<Option<AiTaskRunRecord>, AppError>> + Send;
+
+    /// 按任务 + 幂等键查询执行记录（同键重放复用既有 run）。
+    fn find_run_by_idempotency(
+        &self,
+        ai_task_id: &str,
+        idempotency_key: &str,
+    ) -> impl Future<Output = Result<Option<AiTaskRunRecord>, AppError>> + Send;
+
+    /// 更新执行记录状态、错误信息与输出快照；完成时间按状态写入。
+    fn update_run(
+        &self,
+        id: &str,
+        status: AiTaskRunStatus,
+        error_code: Option<&str>,
+        error_message: Option<&str>,
+        output_snapshot_json: Option<&str>,
+        completed_at: Option<&str>,
+    ) -> impl Future<Output = Result<(), AppError>> + Send;
+
+    /// 查询任务最新一条执行记录；不存在返回 `Ok(None)`。
+    fn latest_run(
+        &self,
+        ai_task_id: &str,
+    ) -> impl Future<Output = Result<Option<AiTaskRunRecord>, AppError>> + Send;
+
+    /// 插入一条产出物并返回落库记录。
+    fn create_artifact(
+        &self,
+        new: NewAiTaskArtifact,
+    ) -> impl Future<Output = Result<AiTaskArtifactRecord, AppError>> + Send;
+
+    /// 按执行记录查询产出物，最新在前。
+    fn list_artifacts(
+        &self,
+        ai_task_run_id: &str,
+    ) -> impl Future<Output = Result<Vec<AiTaskArtifactRecord>, AppError>> + Send;
 }
 
 /// 新建执行前审批命令。

@@ -1,3 +1,9 @@
-//! AI provider adapters for Creator OS: HTTP clients, usage parsing and health checks.
+//! AI provider adapters for Creator OS: context construction, HTTP clients, usage
+//! parsing and health checks.
 //!
-//! M0 W1-01 provides only the crate skeleton.
+//! 本 crate 属于 infrastructure 层：实现 domain 定义的端口；`domain`、`shared`
+//! 不依赖本 crate（docs/06 §5.1）。
+
+pub mod context;
+
+pub use context::ContextBuilder;

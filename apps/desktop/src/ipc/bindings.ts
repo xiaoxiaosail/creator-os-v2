@@ -62,6 +62,14 @@ export const commands = {
 	accountUpdate: (payload: UpdateAccountPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<AccountDto_Serialize>("account_update", { payload }, options),
 	/** 归档账号。 */
 	accountArchive: (payload: ArchiveAccountPayload, options?: InvokeOptions) => __TAURI_INVOKE<AccountDto_Serialize>("account_archive", { payload }, options),
+	/** 创建待提交（`pending_submit`）AI 任务。 */
+	aiTaskCreate: (payload: CreateAiTaskPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<AiTaskDto_Serialize>("ai_task_create", { payload }, options),
+	/** 用户确认提交：`pending_submit → submitted`。 */
+	aiTaskSubmit: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<AiTaskDto_Serialize>("ai_task_submit", { id }, options),
+	/** 分页查询 AI 任务（面板视图，不做 MCP 客户端可见性裁剪）。 */
+	aiTaskList: (query: ListAiTasksQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PageResult<AiTaskDto_Serialize>>("ai_task_list", { query }, options),
+	/** 按 ID 读取 AI 任务。 */
+	aiTaskGet: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<AiTaskDto_Serialize>("ai_task_get", { id }, options),
 	/** 分页查询项目。 */
 	projectList: (query: ListProjectsQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PageResult<ProjectDto_Serialize>>("project_list", { query }, options),
 	/** 按 id 读取项目。 */
@@ -379,6 +387,57 @@ export type AdvanceStagePayload_Serialize = {
 	id: string,
 	expected_revision: number,
 	target_stage: string | null,
+};
+
+/**  AI 任务 DTO。 */
+export type AiTaskDto = AiTaskDto_Serialize | AiTaskDto_Deserialize;
+
+/**  AI 任务 DTO。 */
+export type AiTaskDto_Deserialize = {
+	id: string,
+	task_name: string,
+	task_type: string,
+	connection_type: string,
+	provider_id?: string | null,
+	model_id?: string | null,
+	client_id?: string | null,
+	source_module: string,
+	source_object_type?: string | null,
+	source_object_id?: string | null,
+	related_project_id?: string | null,
+	task_status: string,
+	priority: number,
+	input_summary?: string | null,
+	input_reference?: string | null,
+	created_by?: string | null,
+	started_at?: string | null,
+	completed_at?: string | null,
+	created_at: string,
+	updated_at: string,
+};
+
+/**  AI 任务 DTO。 */
+export type AiTaskDto_Serialize = {
+	id: string,
+	task_name: string,
+	task_type: string,
+	connection_type: string,
+	provider_id: string | null,
+	model_id: string | null,
+	client_id: string | null,
+	source_module: string,
+	source_object_type: string | null,
+	source_object_id: string | null,
+	related_project_id: string | null,
+	task_status: string,
+	priority: number,
+	input_summary: string | null,
+	input_reference: string | null,
+	created_by: string | null,
+	started_at: string | null,
+	completed_at: string | null,
+	created_at: string,
+	updated_at: string,
 };
 
 /**  Unified error envelope returned over IPC / MCP (docs/17 §3.2). */
@@ -705,6 +764,27 @@ export type CompareScriptVersionPayload = {
 	target_version_id: string,
 };
 
+/**  AI 任务上下文资源条目（创建时勾选；排除与非法引用由服务层裁剪）。 */
+export type ContextResourcePayload = ContextResourcePayload_Serialize | ContextResourcePayload_Deserialize;
+
+/**  AI 任务上下文资源条目（创建时勾选；排除与非法引用由服务层裁剪）。 */
+export type ContextResourcePayload_Deserialize = {
+	uri: string,
+	object_type: string,
+	object_id: string,
+	title?: string | null,
+	included: boolean,
+};
+
+/**  AI 任务上下文资源条目（创建时勾选；排除与非法引用由服务层裁剪）。 */
+export type ContextResourcePayload_Serialize = {
+	uri: string,
+	object_type: string,
+	object_id: string,
+	title: string | null,
+	included: boolean,
+};
+
 /**  灵感转选题入参。 */
 export type ConvertInspirationPayload = ConvertInspirationPayload_Serialize | ConvertInspirationPayload_Deserialize;
 
@@ -801,6 +881,43 @@ export type CreateAccountPayload_Serialize = {
 	update_frequency: string | null,
 	description: string | null,
 	note: string | null,
+};
+
+/**  创建 AI 任务入参。 */
+export type CreateAiTaskPayload = CreateAiTaskPayload_Serialize | CreateAiTaskPayload_Deserialize;
+
+/**  创建 AI 任务入参。 */
+export type CreateAiTaskPayload_Deserialize = {
+	task_name: string,
+	task_type: string,
+	connection_type: string,
+	provider_id?: string | null,
+	model_id?: string | null,
+	source_module: string,
+	source_object_type?: string | null,
+	source_object_id?: string | null,
+	related_project_id?: string | null,
+	priority?: number | null,
+	input_summary?: string | null,
+	resources: ContextResourcePayload_Deserialize[],
+	created_by?: string | null,
+};
+
+/**  创建 AI 任务入参。 */
+export type CreateAiTaskPayload_Serialize = {
+	task_name: string,
+	task_type: string,
+	connection_type: string,
+	provider_id: string | null,
+	model_id: string | null,
+	source_module: string,
+	source_object_type: string | null,
+	source_object_id: string | null,
+	related_project_id: string | null,
+	priority: number | null,
+	input_summary: string | null,
+	resources: ContextResourcePayload_Serialize[],
+	created_by: string | null,
 };
 
 /**  创建灵感入参。 */
@@ -1262,6 +1379,31 @@ export type ListAccountsQuery_Deserialize = {
 export type ListAccountsQuery_Serialize = {
 	platform_id: string | null,
 	status: string | null,
+	page: number | null,
+	page_size: number | null,
+	sort_by: string | null,
+	sort_order: SortOrder | null,
+};
+
+/**  AI 任务列表查询。 */
+export type ListAiTasksQuery = ListAiTasksQuery_Serialize | ListAiTasksQuery_Deserialize;
+
+/**  AI 任务列表查询。 */
+export type ListAiTasksQuery_Deserialize = {
+	task_status?: string | null,
+	task_type?: string | null,
+	related_project_id?: string | null,
+	page?: number | null,
+	page_size?: number | null,
+	sort_by?: string | null,
+	sort_order?: SortOrder | null,
+};
+
+/**  AI 任务列表查询。 */
+export type ListAiTasksQuery_Serialize = {
+	task_status: string | null,
+	task_type: string | null,
+	related_project_id: string | null,
 	page: number | null,
 	page_size: number | null,
 	sort_by: string | null,

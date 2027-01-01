@@ -1,6 +1,7 @@
 //! IPC command modules and central command registration.
 
 pub mod account;
+pub mod ai_task;
 pub mod asset;
 pub mod backup;
 pub mod project;
@@ -38,6 +39,10 @@ pub fn register(builder: Builder<Wry>) -> Builder<Wry> {
         account::account_create,
         account::account_update,
         account::account_archive,
+        ai_task::ai_task_create,
+        ai_task::ai_task_submit,
+        ai_task::ai_task_list,
+        ai_task::ai_task_get,
         project::project_list,
         project::project_get,
         project::project_create,
