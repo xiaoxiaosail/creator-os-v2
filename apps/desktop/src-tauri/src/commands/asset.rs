@@ -536,7 +536,12 @@ pub async fn asset_import_start(
         .transpose()?;
     let job = handles
         .import
-        .start_import(&payload.target_storage_id, &payload.source_path, media_type, &trace)
+        .start_import(
+            &payload.target_storage_id,
+            &payload.source_path,
+            media_type,
+            &trace,
+        )
         .await?;
     // 内容哈希重复时预检即复用已有素材并置为完成，不再走复制 / 校验链路。
     let executed = if job.status == ImportStatus::Completed {
