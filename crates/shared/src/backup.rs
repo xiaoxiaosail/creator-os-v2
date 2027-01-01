@@ -305,6 +305,9 @@ mod tests {
         assert!(value.get("checksum").is_none());
         assert!(value.get("completed_at").is_none());
         assert!(value.get("error_message").is_none());
-        assert_eq!(value["backup_scope"], serde_json::Value::from(SCOPE_DATABASE_AND_ASSETS));
+        assert_eq!(
+            value["backup_scope"],
+            serde_json::Value::from(SCOPE_DATABASE_AND_ASSETS)
+        );
     }
 }

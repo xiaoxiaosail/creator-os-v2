@@ -15,7 +15,7 @@ use shared::error::{AppError, ErrorCode};
 use shared::pagination::{PageRequest, PageResult};
 use shared::trace::TraceId;
 
-use crate::state::{AppState, AppBackupService};
+use crate::state::{AppBackupService, AppState};
 
 /// Resolves the initialized backup/restore service from Tauri state.
 fn backup_service<'a>(state: &'a State<'_, AppState>) -> Result<&'a AppBackupService, AppError> {
@@ -32,7 +32,9 @@ pub async fn backup_create(
     input: BackupCreateInput,
 ) -> Result<BackupCreateResult, AppError> {
     let trace_id = TraceId::generate();
-    backup_service(&state)?.backup_create(input, &trace_id).await
+    backup_service(&state)?
+        .backup_create(input, &trace_id)
+        .await
 }
 
 /// Lists backup history, newest first (`backup_list`).

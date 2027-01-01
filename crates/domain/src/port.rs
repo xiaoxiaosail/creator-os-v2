@@ -145,7 +145,10 @@ pub trait BackupRepository {
     async fn insert_backup(&self, record: &NewBackupRecord) -> Result<BackupRecordEntry, AppError>;
 
     /// Paged backup history, newest first.
-    async fn list_backups(&self, page: &ValidatedPage) -> Result<PageResult<BackupRecordEntry>, AppError>;
+    async fn list_backups(
+        &self,
+        page: &ValidatedPage,
+    ) -> Result<PageResult<BackupRecordEntry>, AppError>;
 
     /// Loads one backup record; `NOT_FOUND` when absent.
     async fn get_backup(&self, id: &str) -> Result<BackupRecordEntry, AppError>;
@@ -171,7 +174,10 @@ pub trait BackupRepository {
     ) -> Result<(), AppError>;
 
     /// Inserts a restore record starting from `running`.
-    async fn insert_restore(&self, record: &NewRestoreRecord) -> Result<RestoreRecordEntry, AppError>;
+    async fn insert_restore(
+        &self,
+        record: &NewRestoreRecord,
+    ) -> Result<RestoreRecordEntry, AppError>;
 
     /// Marks a restore completed with its verification result and restored schema version.
     async fn mark_restore_completed(
@@ -183,14 +189,13 @@ pub trait BackupRepository {
 
     /// Marks a restore `failed` with a safe error message; the pre-restore backup keeps
     /// the original data recoverable.
-    async fn mark_restore_failed(
-        &self,
-        id: &str,
-        error_message: &str,
-    ) -> Result<(), AppError>;
+    async fn mark_restore_failed(&self, id: &str, error_message: &str) -> Result<(), AppError>;
 
     /// Paged restore history, newest first.
-    async fn list_restores(&self, page: &ValidatedPage) -> Result<PageResult<RestoreRecordEntry>, AppError>;
+    async fn list_restores(
+        &self,
+        page: &ValidatedPage,
+    ) -> Result<PageResult<RestoreRecordEntry>, AppError>;
 
     /// Writes one audit entry in its own short boundary (docs/16 §9.1).
     async fn record_audit(&self, entry: &AuditEntry) -> Result<(), AppError>;
@@ -240,7 +245,10 @@ pub trait BackupOperationsPort {
 
     /// Re-verifies an existing backup: manifest parse, snapshot/asset hashes and
     /// snapshot integrity check. Read-only; never mutates live data.
-    async fn verify_backup(&self, record: &BackupRecordEntry) -> Result<VerificationReport, AppError>;
+    async fn verify_backup(
+        &self,
+        record: &BackupRecordEntry,
+    ) -> Result<VerificationReport, AppError>;
 
     /// Reads and parses the manifest recorded for a backup (read-only).
     async fn read_manifest(&self, record: &BackupRecordEntry) -> Result<BackupManifest, AppError>;
@@ -248,7 +256,10 @@ pub trait BackupOperationsPort {
     /// Restores the verified snapshot and assets into the live data paths.
     /// Staged integrity verification runs before any live replacement; on failure the
     /// implementation must leave the original data intact.
-    async fn restore_backup(&self, record: &BackupRecordEntry) -> Result<PhysicalRestoreReport, AppError>;
+    async fn restore_backup(
+        &self,
+        record: &BackupRecordEntry,
+    ) -> Result<PhysicalRestoreReport, AppError>;
 }
 
 #[cfg(test)]

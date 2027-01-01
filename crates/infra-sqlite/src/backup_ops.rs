@@ -22,10 +22,12 @@ use sha2::{Digest, Sha256};
 use sqlx::sqlite::SqliteConnectOptions;
 use sqlx::SqlitePool;
 
-use domain::port::{BackupOperationsPort, PhysicalBackup, PhysicalRestoreReport, VerificationReport};
+use domain::port::{
+    BackupOperationsPort, PhysicalBackup, PhysicalRestoreReport, VerificationReport,
+};
 use shared::backup::{
-    AssetBackupEntry, BackupManifest, BackupRecordEntry, DbSnapshotEntry,
-    SCOPE_ASSETS_ONLY, SCOPE_DATABASE_ONLY,
+    AssetBackupEntry, BackupManifest, BackupRecordEntry, DbSnapshotEntry, SCOPE_ASSETS_ONLY,
+    SCOPE_DATABASE_ONLY,
 };
 use shared::error::{AppError, ErrorCode};
 use shared::system::is_sensitive_setting_key;
@@ -75,12 +77,11 @@ impl SqliteBackupOperations {
     }
 
     async fn settings_summary(&self) -> Result<Option<serde_json::Value>, AppError> {
-        let rows: Vec<(String,)> = sqlx::query_as(
-            "SELECT setting_key FROM system_settings ORDER BY setting_key ASC",
-        )
-        .fetch_all(&*self.pool)
-        .await
-        .map_err(|_| map_sqlx(ErrorCode::DB_CORRUPT))?;
+        let rows: Vec<(String,)> =
+            sqlx::query_as("SELECT setting_key FROM system_settings ORDER BY setting_key ASC")
+                .fetch_all(&*self.pool)
+                .await
+                .map_err(|_| map_sqlx(ErrorCode::DB_CORRUPT))?;
         let keys: Vec<String> = rows
             .into_iter()
             .map(|(key,)| key)
@@ -178,10 +179,8 @@ impl BackupOperationsPort for SqliteBackupOperations {
             retention_until: retention_until.map(str::to_string),
         };
 
-        let manifest_bytes =
-            serde_json::to_vec_pretty(&manifest).map_err(|_| {
-                AppError::from_code(ErrorCode::INTERNAL_ERROR, TraceId::generate())
-            })?;
+        let manifest_bytes = serde_json::to_vec_pretty(&manifest)
+            .map_err(|_| AppError::from_code(ErrorCode::INTERNAL_ERROR, TraceId::generate()))?;
         std::fs::write(self.manifest_path(backup_id), &manifest_bytes)
             .map_err(map_io(ErrorCode::BACKUP_FAILED))?;
         let manifest_checksum = hex_encode(Sha256::digest(&manifest_bytes));
@@ -191,7 +190,11 @@ impl BackupOperationsPort for SqliteBackupOperations {
             .as_ref()
             .map(|db| db.size_bytes)
             .unwrap_or(0)
-            + manifest.assets.iter().map(|asset| asset.size_bytes).sum::<u64>();
+            + manifest
+                .assets
+                .iter()
+                .map(|asset| asset.size_bytes)
+                .sum::<u64>();
 
         Ok(PhysicalBackup {
             manifest,
@@ -201,7 +204,10 @@ impl BackupOperationsPort for SqliteBackupOperations {
         })
     }
 
-    async fn verify_backup(&self, record: &BackupRecordEntry) -> Result<VerificationReport, AppError> {
+    async fn verify_backup(
+        &self,
+        record: &BackupRecordEntry,
+    ) -> Result<VerificationReport, AppError> {
         let manifest = self.read_manifest(record).await?;
         let dir = self.backup_dir(&record.id);
         let mut missing_assets = Vec::new();
@@ -264,12 +270,14 @@ impl BackupOperationsPort for SqliteBackupOperations {
             ));
         }
         let bytes = std::fs::read(&path).map_err(map_io(ErrorCode::FILE_NOT_FOUND))?;
-        serde_json::from_slice(&bytes).map_err(|_| {
-            AppError::from_code(ErrorCode::DB_CORRUPT, TraceId::generate())
-        })
+        serde_json::from_slice(&bytes)
+            .map_err(|_| AppError::from_code(ErrorCode::DB_CORRUPT, TraceId::generate()))
     }
 
-    async fn restore_backup(&self, record: &BackupRecordEntry) -> Result<PhysicalRestoreReport, AppError> {
+    async fn restore_backup(
+        &self,
+        record: &BackupRecordEntry,
+    ) -> Result<PhysicalRestoreReport, AppError> {
         let manifest = self.read_manifest(record).await?;
         let dir = self.backup_dir(&record.id);
 
@@ -346,29 +354,52 @@ async fn integrity_check(path: &Path) -> Result<String, AppError> {
         .max_connections(1)
         .connect_with(options)
         .await
-        .map_err(|_| AppError::new(ErrorCode::DB_CORRUPT, "快照数据库无法打开", None, TraceId::generate()))?;
+        .map_err(|_| {
+            AppError::new(
+                ErrorCode::DB_CORRUPT,
+                "快照数据库无法打开",
+                None,
+                TraceId::generate(),
+            )
+        })?;
     let (integrity,): (String,) = sqlx::query_as("PRAGMA integrity_check")
         .fetch_one(&pool)
         .await
-        .map_err(|_| AppError::new(ErrorCode::DB_CORRUPT, "完整性校验执行失败", None, TraceId::generate()))?;
-    let fk_violations: Vec<(String, i64, String, i64)> =
+        .map_err(|_| {
+            AppError::new(
+                ErrorCode::DB_CORRUPT,
+                "完整性校验执行失败",
+                None,
+                TraceId::generate(),
+            )
+        })?;
+    let fk_violations: Vec<(String, Option<i64>, String, Option<i64>)> =
         sqlx::query_as("PRAGMA foreign_key_check")
             .fetch_all(&pool)
             .await
-            .map_err(|_| AppError::new(ErrorCode::DB_CORRUPT, "外键校验执行失败", None, TraceId::generate()))?;
+            .map_err(|_| {
+                AppError::new(
+                    ErrorCode::DB_CORRUPT,
+                    "外键校验执行失败",
+                    None,
+                    TraceId::generate(),
+                )
+            })?;
     pool.close().await;
 
     if integrity == "ok" && fk_violations.is_empty() {
         Ok("ok".to_string())
     } else {
-        Ok(format!("integrity={integrity}; fk_violations={}", fk_violations.len()))
+        Ok(format!(
+            "integrity={integrity}; fk_violations={}",
+            fk_violations.len()
+        ))
     }
 }
 
 fn hash_file(path: &Path) -> Result<(String, u64), AppError> {
-    let bytes = std::fs::read(path).map_err(|_| {
-        AppError::from_code(ErrorCode::FILE_NOT_FOUND, TraceId::generate())
-    })?;
+    let bytes = std::fs::read(path)
+        .map_err(|_| AppError::from_code(ErrorCode::FILE_NOT_FOUND, TraceId::generate()))?;
     let digest = Sha256::digest(&bytes);
     Ok((hex_encode(digest), bytes.len() as u64))
 }
@@ -388,7 +419,12 @@ fn collect_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), AppError> {
 
 fn relative_posix(path: &Path, base: &Path) -> Result<String, AppError> {
     let relative = path.strip_prefix(base).map_err(|_| {
-        AppError::new(ErrorCode::PATH_NOT_ALLOWED, "资产路径越界", None, TraceId::generate())
+        AppError::new(
+            ErrorCode::PATH_NOT_ALLOWED,
+            "资产路径越界",
+            None,
+            TraceId::generate(),
+        )
     })?;
     Ok(relative
         .components()

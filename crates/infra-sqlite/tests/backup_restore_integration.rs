@@ -53,7 +53,9 @@ async fn setup() -> Harness {
     let backup_root = data_dir.join("backups");
     std::fs::create_dir_all(&assets_root).expect("create assets root");
 
-    let pool = connect(&db_path).await.expect("open temporary sqlite database");
+    let pool = connect(&db_path)
+        .await
+        .expect("open temporary sqlite database");
     let runner = MigrationRunner::new("0.0.0-test");
     runner
         .run(&pool)
@@ -134,7 +136,10 @@ async fn backup_records_manifest_checksum_and_asset_inventory() {
         .expect("list backups");
     assert_eq!(listed.total, 1);
     let record = &listed.items[0];
-    assert_eq!(record.backup_scope, Some(SCOPE_DATABASE_AND_ASSETS.to_string()));
+    assert_eq!(
+        record.backup_scope,
+        Some(SCOPE_DATABASE_AND_ASSETS.to_string())
+    );
     assert!(record.backup_size.is_some());
     assert!(record.manifest_reference.is_some());
 
@@ -147,8 +152,14 @@ async fn backup_records_manifest_checksum_and_asset_inventory() {
     let manifest: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&manifest_path).expect("read manifest"))
             .expect("manifest parses");
-    assert_eq!(manifest["scope"], serde_json::Value::from(SCOPE_DATABASE_AND_ASSETS));
-    assert_eq!(manifest["assets"].as_array().expect("assets array").len(), 1);
+    assert_eq!(
+        manifest["scope"],
+        serde_json::Value::from(SCOPE_DATABASE_AND_ASSETS)
+    );
+    assert_eq!(
+        manifest["assets"].as_array().expect("assets array").len(),
+        1
+    );
     assert!(manifest["database"]["checksum_sha256"].is_string());
 }
 
@@ -160,7 +171,11 @@ async fn restore_reinstates_database_and_assets_after_pre_backup() {
     let backup = harness
         .service
         .backup_create(
-            BackupCreateInput { scope: None, reason: None, retention_days: None },
+            BackupCreateInput {
+                scope: None,
+                reason: None,
+                retention_days: None,
+            },
             &trace,
         )
         .await
@@ -188,7 +203,11 @@ async fn restore_reinstates_database_and_assets_after_pre_backup() {
     let pre_backup = harness
         .service
         .backup_create(
-            BackupCreateInput { scope: None, reason: Some("pre-restore".to_string()), retention_days: None },
+            BackupCreateInput {
+                scope: None,
+                reason: Some("pre-restore".to_string()),
+                retention_days: None,
+            },
             &trace,
         )
         .await
@@ -247,18 +266,20 @@ async fn restore_reinstates_database_and_assets_after_pre_backup() {
     .fetch_optional(&reopened)
     .await
     .expect("extra setting absent");
-    assert!(extra.is_none(), "uncommitted setting not in restored snapshot");
+    assert!(
+        extra.is_none(),
+        "uncommitted setting not in restored snapshot"
+    );
 
     let restored_asset = std::fs::read_to_string(&asset_path).expect("read restored asset");
     assert_eq!(restored_asset, "original content");
 
-    let restore_status: String = sqlx::query_scalar(
-        "SELECT restore_status FROM restore_records WHERE id = ?",
-    )
-    .bind(&restore_id)
-    .fetch_one(&reopened)
-    .await
-    .expect("restore record row");
+    let restore_status: String =
+        sqlx::query_scalar("SELECT restore_status FROM restore_records WHERE id = ?")
+            .bind(&restore_id)
+            .fetch_one(&reopened)
+            .await
+            .expect("restore record row");
     assert_eq!(restore_status, "completed");
 
     let backup_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM backup_records")
@@ -277,7 +298,11 @@ async fn tampered_backup_is_rejected_before_touching_live_data() {
     let backup = harness
         .service
         .backup_create(
-            BackupCreateInput { scope: None, reason: None, retention_days: None },
+            BackupCreateInput {
+                scope: None,
+                reason: None,
+                retention_days: None,
+            },
             &trace,
         )
         .await
@@ -297,7 +322,11 @@ async fn tampered_backup_is_rejected_before_touching_live_data() {
         .get_backup(&backup.backup_record_id)
         .await
         .expect("load record");
-    let report = harness.ops.verify_backup(&record).await.expect("verify runs");
+    let report = harness
+        .ops
+        .verify_backup(&record)
+        .await
+        .expect("verify runs");
     assert!(!report.ok);
     assert!(!report.hash_mismatches.is_empty());
 

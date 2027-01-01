@@ -8,11 +8,11 @@
 use domain::port::{BackupOperationsPort, BackupRepository, PhysicalBackup, VerificationReport};
 use shared::audit::{ActorType, AuditEntry, OperationStatus};
 use shared::backup::{
-    valid_backup_scope, BackupCreateInput, BackupCreateResult, BackupRecordEntry,
-    NewBackupRecord, NewRestoreRecord, RestoreExecuteResult, RestoreObject, RestorePreviewResult,
-    SCOPE_ASSETS_ONLY, SCOPE_DATABASE_AND_ASSETS, SCOPE_DATABASE_ONLY,
-    STATUS_COMPLETED, STATUS_FAILED, STATUS_VERIFIED,
-    VERIFICATION_OK, ENCRYPTION_NONE, BACKUP_TYPE_MANUAL, BACKUP_TYPE_PRE_RESTORE,
+    valid_backup_scope, BackupCreateInput, BackupCreateResult, BackupRecordEntry, NewBackupRecord,
+    NewRestoreRecord, RestoreExecuteResult, RestoreObject, RestorePreviewResult,
+    BACKUP_TYPE_MANUAL, BACKUP_TYPE_PRE_RESTORE, ENCRYPTION_NONE, SCOPE_ASSETS_ONLY,
+    SCOPE_DATABASE_AND_ASSETS, SCOPE_DATABASE_ONLY, STATUS_COMPLETED, STATUS_FAILED,
+    STATUS_VERIFIED, VERIFICATION_OK,
 };
 use shared::error::{AppError, ErrorCode};
 use shared::id::new_uuid;
@@ -54,7 +54,9 @@ where
                 return Err(AppError::new(
                     ErrorCode::VALIDATION_FAILED,
                     "retention_days 超出允许上限",
-                    Some(serde_json::json!({ "field": "retention_days", "max": MAX_RETENTION_DAYS })),
+                    Some(
+                        serde_json::json!({ "field": "retention_days", "max": MAX_RETENTION_DAYS }),
+                    ),
                     trace_id.clone(),
                 ));
             }
@@ -172,7 +174,10 @@ where
             risks.push("备份完整性校验未通过".to_string());
         }
         if !verification.missing_assets.is_empty() {
-            risks.push(format!("缺少 {} 个资产文件", verification.missing_assets.len()));
+            risks.push(format!(
+                "缺少 {} 个资产文件",
+                verification.missing_assets.len()
+            ));
         }
         if !verification.hash_mismatches.is_empty() {
             risks.push("部分资产哈希与 manifest 不一致".to_string());
@@ -282,7 +287,11 @@ where
         };
 
         self.backups
-            .mark_restore_completed(&restore_id, VERIFICATION_OK, physical.restored_schema_version)
+            .mark_restore_completed(
+                &restore_id,
+                VERIFICATION_OK,
+                physical.restored_schema_version,
+            )
             .await?;
 
         let after = serde_json::json!({
@@ -357,7 +366,9 @@ where
             }
         };
         if !verification.ok {
-            let code = if !verification.hash_mismatches.is_empty() || !verification.missing_assets.is_empty() {
+            let code = if !verification.hash_mismatches.is_empty()
+                || !verification.missing_assets.is_empty()
+            {
                 ErrorCode::HASH_MISMATCH
             } else {
                 ErrorCode::DB_CORRUPT
@@ -444,10 +455,11 @@ fn validate_scope(scope: &str, trace_id: &TraceId) -> Result<(), AppError> {
         return Err(AppError::new(
             ErrorCode::VALIDATION_FAILED,
             "备份范围不合法",
-            Some(serde_json::json!({ "field": "scope", "allowed": [SCOPE_DATABASE_AND_ASSETS, SCOPE_DATABASE_ONLY, SCOPE_ASSETS_ONLY] })),
+            Some(
+                serde_json::json!({ "field": "scope", "allowed": [SCOPE_DATABASE_AND_ASSETS, SCOPE_DATABASE_ONLY, SCOPE_ASSETS_ONLY] }),
+            ),
             trace_id.clone(),
         ));
     }
     Ok(())
 }
-

@@ -9,9 +9,7 @@ use sqlx::{Row, SqlitePool};
 
 use domain::port::BackupRepository;
 use shared::audit::AuditEntry;
-use shared::backup::{
-    BackupRecordEntry, NewBackupRecord, NewRestoreRecord, RestoreRecordEntry,
-};
+use shared::backup::{BackupRecordEntry, NewBackupRecord, NewRestoreRecord, RestoreRecordEntry};
 use shared::error::{AppError, ErrorCode};
 use shared::id::new_uuid;
 use shared::pagination::{PageResult, ValidatedPage};
@@ -32,10 +30,7 @@ impl SqliteBackupRepository {
 }
 
 impl BackupRepository for SqliteBackupRepository {
-    async fn insert_backup(
-        &self,
-        record: &NewBackupRecord,
-    ) -> Result<BackupRecordEntry, AppError> {
+    async fn insert_backup(&self, record: &NewBackupRecord) -> Result<BackupRecordEntry, AppError> {
         sqlx::query(
             "INSERT INTO backup_records
                 (id, backup_type, backup_location, backup_size, checksum, backup_status,
@@ -86,7 +81,10 @@ impl BackupRepository for SqliteBackupRepository {
         .await
         .map_err(SqliteError::Access)?;
 
-        let items = rows.iter().map(map_backup_row).collect::<Result<Vec<_>, _>>()?;
+        let items = rows
+            .iter()
+            .map(map_backup_row)
+            .collect::<Result<Vec<_>, _>>()?;
         Ok(PageResult {
             items,
             total: total as u32,
@@ -237,11 +235,7 @@ impl BackupRepository for SqliteBackupRepository {
         Ok(())
     }
 
-    async fn mark_restore_failed(
-        &self,
-        id: &str,
-        error_message: &str,
-    ) -> Result<(), AppError> {
+    async fn mark_restore_failed(&self, id: &str, error_message: &str) -> Result<(), AppError> {
         sqlx::query(
             "UPDATE restore_records
              SET restore_status = 'failed',
@@ -281,7 +275,10 @@ impl BackupRepository for SqliteBackupRepository {
         .await
         .map_err(SqliteError::Access)?;
 
-        let items = rows.iter().map(map_restore_row).collect::<Result<Vec<_>, _>>()?;
+        let items = rows
+            .iter()
+            .map(map_restore_row)
+            .collect::<Result<Vec<_>, _>>()?;
         Ok(PageResult {
             items,
             total: total as u32,
@@ -352,7 +349,9 @@ fn map_backup_row(row: &sqlx::sqlite::SqliteRow) -> Result<BackupRecordEntry, Ap
     Ok(BackupRecordEntry {
         id: row.try_get("id").map_err(SqliteError::Access)?,
         backup_type: row.try_get("backup_type").map_err(SqliteError::Access)?,
-        backup_location: row.try_get("backup_location").map_err(SqliteError::Access)?,
+        backup_location: row
+            .try_get("backup_location")
+            .map_err(SqliteError::Access)?,
         backup_size: size.map(|v| v as u64),
         checksum: row.try_get("checksum").map_err(SqliteError::Access)?,
         backup_status: row.try_get("backup_status").map_err(SqliteError::Access)?,
@@ -364,12 +363,16 @@ fn map_backup_row(row: &sqlx::sqlite::SqliteRow) -> Result<BackupRecordEntry, Ap
             .map_err(SqliteError::Access)?,
         database_schema_version: schema_version.map(|v| v as u32),
         app_version: row.try_get("app_version").map_err(SqliteError::Access)?,
-        manifest_reference: row.try_get("manifest_reference").map_err(SqliteError::Access)?,
+        manifest_reference: row
+            .try_get("manifest_reference")
+            .map_err(SqliteError::Access)?,
         encryption_status: row
             .try_get("encryption_status")
             .map_err(SqliteError::Access)?,
         verified_at: row.try_get("verified_at").map_err(SqliteError::Access)?,
-        retention_until: row.try_get("retention_until").map_err(SqliteError::Access)?,
+        retention_until: row
+            .try_get("retention_until")
+            .map_err(SqliteError::Access)?,
         error_message: row.try_get("error_message").map_err(SqliteError::Access)?,
     })
 }
@@ -380,7 +383,9 @@ fn map_restore_row(row: &sqlx::sqlite::SqliteRow) -> Result<RestoreRecordEntry, 
         .map_err(SqliteError::Access)?;
     Ok(RestoreRecordEntry {
         id: row.try_get("id").map_err(SqliteError::Access)?,
-        backup_record_id: row.try_get("backup_record_id").map_err(SqliteError::Access)?,
+        backup_record_id: row
+            .try_get("backup_record_id")
+            .map_err(SqliteError::Access)?,
         pre_restore_backup_id: row
             .try_get("pre_restore_backup_id")
             .map_err(SqliteError::Access)?,
