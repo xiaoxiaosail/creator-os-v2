@@ -8,7 +8,11 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use domain::asset::{is_safe_relative_path, StorageProbePort, StorageProbeResult, StorageRoot};
+use domain::asset_import::{
+    extension_of, media_type_for_extension, mime_for_extension, ImportStoragePort, SourceFileInfo,
+};
 use shared::error::{AppError, ErrorCode};
+use shared::id::new_uuid;
 use shared::trace::TraceId;
 
 /// 本地磁盘 / NAS(SMB/UNC) 存储探测适配器。
@@ -147,6 +151,124 @@ impl StorageProbePort for LocalFsAdapter {
                 sha256: None,
                 error: Some("STORAGE_OFFLINE".to_owned()),
             }),
+        }
+    }
+}
+
+impl ImportStoragePort for LocalFsAdapter {
+    async fn inspect_source(&self, source_path: &str) -> Result<SourceFileInfo, AppError> {
+        let trace = TraceId::generate();
+        let path = Path::new(source_path);
+        let meta = path
+            .metadata()
+            .map_err(|_| AppError::from_code(ErrorCode::FILE_NOT_FOUND, trace.clone()))?;
+        if !meta.is_file() {
+            return Err(AppError::from_code(ErrorCode::VALIDATION_FAILED, trace));
+        }
+        if meta.len() == 0 {
+            return Err(AppError::from_code(ErrorCode::VALIDATION_FAILED, trace));
+        }
+        let file_name = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or(source_path)
+            .to_owned();
+        let extension = extension_of(&file_name);
+        let media_type = media_type_for_extension(extension.as_deref());
+        let mime_type = mime_for_extension(extension.as_deref());
+        Ok(SourceFileInfo {
+            file_name,
+            file_size: i64::try_from(meta.len()).unwrap_or(0),
+            extension,
+            mime_type,
+            media_type,
+        })
+    }
+
+    async fn hash_source(&self, source_path: &str) -> Result<String, AppError> {
+        let trace = TraceId::generate();
+        let mut file = File::open(Path::new(source_path))
+            .map_err(|_| AppError::from_code(ErrorCode::FILE_NOT_FOUND, trace.clone()))?;
+        sha256_reader(&mut file).map_err(|_| AppError::from_code(ErrorCode::STORAGE_OFFLINE, trace))
+    }
+
+    async fn hash_location(
+        &self,
+        root: &StorageRoot,
+        relative_path: &str,
+    ) -> Result<String, AppError> {
+        let trace = TraceId::generate();
+        let resolved = Self::resolve_within_root(&root.root_path, relative_path, &trace)?;
+        let mut file = File::open(&resolved)
+            .map_err(|_| AppError::from_code(ErrorCode::STORAGE_OFFLINE, trace.clone()))?;
+        sha256_reader(&mut file).map_err(|_| AppError::from_code(ErrorCode::STORAGE_OFFLINE, trace))
+    }
+
+    async fn copy_into(
+        &self,
+        root: &StorageRoot,
+        relative_path: &str,
+        source_path: &str,
+    ) -> Result<(), AppError> {
+        let trace = TraceId::generate();
+        let resolved = Self::resolve_within_root(&root.root_path, relative_path, &trace)?;
+        if let Some(parent) = resolved.parent() {
+            std::fs::create_dir_all(parent)
+                .map_err(|_| AppError::from_code(ErrorCode::STORAGE_OFFLINE, trace.clone()))?;
+        }
+        std::fs::copy(source_path, &resolved)
+            .map_err(|_| AppError::from_code(ErrorCode::STORAGE_OFFLINE, trace))?;
+        Ok(())
+    }
+
+    async fn generate_thumbnail(
+        &self,
+        root: &StorageRoot,
+        source_relative_path: &str,
+    ) -> Result<Option<String>, AppError> {
+        let trace = TraceId::generate();
+        let source = Self::resolve_within_root(&root.root_path, source_relative_path, &trace)?;
+        let ext = extension_of(source_relative_path).unwrap_or_default();
+        // 图片可直接作为缩略图；音频无画面帧；仅视频走 FFmpeg 抽帧。
+        let is_image = matches!(
+            ext.as_str(),
+            "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "svg"
+        );
+        let is_video = matches!(
+            ext.as_str(),
+            "mp4" | "mov" | "avi" | "mkv" | "webm" | "m4v" | "flv"
+        );
+        if is_image || !is_video {
+            return Ok(None);
+        }
+
+        // 探测 FFmpeg：不可用（或执行失败）一律降级，不使导入失败。
+        let probe = std::process::Command::new("ffmpeg")
+            .arg("-version")
+            .output();
+        let available = matches!(probe, Ok(out) if out.status.success());
+        if !available {
+            return Ok(None);
+        }
+
+        let thumb_rel = format!("thumbnails/{}.jpg", new_uuid());
+        let thumb_path = Self::resolve_within_root(&root.root_path, &thumb_rel, &trace)?;
+        if let Some(parent) = thumb_path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let rendered = std::process::Command::new("ffmpeg")
+            .arg("-y")
+            .arg("-i")
+            .arg(&source)
+            .arg("-ss")
+            .arg("00:00:01")
+            .arg("-frames:v")
+            .arg("1")
+            .arg(&thumb_path)
+            .output();
+        match rendered {
+            Ok(out) if out.status.success() => Ok(Some(thumb_rel)),
+            _ => Ok(None),
         }
     }
 }

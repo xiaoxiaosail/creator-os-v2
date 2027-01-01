@@ -5,6 +5,7 @@
 
 pub mod account;
 pub mod asset;
+pub mod asset_import;
 pub mod port;
 pub mod project;
 pub mod repository;

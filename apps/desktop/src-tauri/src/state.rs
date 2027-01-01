@@ -7,7 +7,7 @@
 
 use std::sync::Arc;
 
-use application::AssetService;
+use application::{AssetService, ImportService};
 use application::{
     BackupRestoreService, ClaimEvidenceLinkService, CreatorAccountService, InspirationService,
     PlatformService, ProjectService, ResearchClaimService, ResearchEvidenceService,
@@ -19,12 +19,14 @@ use infra_sqlite::asset::{
     SqliteAssetRepository, SqliteAssetTagRepository, SqliteStorageRootRepository,
 };
 use infra_sqlite::audit::SqliteAuditRepository;
+use infra_sqlite::import_job::SqliteImportJobRepository;
 use infra_sqlite::project::{
     SqliteProjectNoteRepository, SqliteProjectRepository, SqliteProjectTaskRepository,
 };
 use infra_sqlite::repository::{
     SqliteAuditLogRepository, SqliteBackupRepository, SqliteMigrationRepository,
-    SqliteNotificationRepository, SqliteSettingsRepository, SqliteSystemLogRepository,
+    SqliteNotificationRepository, SqliteOutboxRepository, SqliteSettingsRepository,
+    SqliteSystemLogRepository,
 };
 use infra_sqlite::research::{
     SqliteClaimEvidenceLinkRepository, SqliteResearchClaimRepository,
@@ -367,17 +369,41 @@ pub struct AssetHandles {
         LocalFsAdapter,
         SqliteAuditRepository,
     >,
+    pub import: ImportService<
+        SqliteImportJobRepository,
+        SqliteAssetRepository,
+        SqliteStorageRootRepository,
+        LocalFsAdapter,
+        SqliteOutboxRepository,
+        SqliteAuditRepository,
+    >,
 }
 
 impl AssetHandles {
     pub fn assemble(pool: Arc<SqlitePool>) -> Self {
+        let pool = pool.as_ref().clone();
+        let asset_repo = SqliteAssetRepository::new(pool.clone());
+        let root_repo = SqliteStorageRootRepository::new(pool.clone());
+        let tag_repo = SqliteAssetTagRepository::new(pool.clone());
+        let import_repo = SqliteImportJobRepository::new(pool.clone());
+        let outbox_repo = SqliteOutboxRepository::new(pool.clone());
+        let audit_repo = SqliteAuditRepository::new(pool.clone());
+        let storage = LocalFsAdapter::new();
         Self {
             asset: AssetService::new(
-                SqliteAssetRepository::new(pool.as_ref().clone()),
-                SqliteStorageRootRepository::new(pool.as_ref().clone()),
-                SqliteAssetTagRepository::new(pool.as_ref().clone()),
-                LocalFsAdapter::new(),
-                SqliteAuditRepository::new(pool.as_ref().clone()),
+                asset_repo.clone(),
+                root_repo.clone(),
+                tag_repo,
+                storage.clone(),
+                audit_repo.clone(),
+            ),
+            import: ImportService::new(
+                import_repo,
+                asset_repo,
+                root_repo,
+                storage,
+                outbox_repo,
+                audit_repo,
             ),
         }
     }

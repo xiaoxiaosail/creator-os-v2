@@ -1617,6 +1617,7 @@ dependencies = [
  "chrono",
  "domain",
  "hex",
+ "infra-storage",
  "serde_json",
  "sha2",
  "shared",

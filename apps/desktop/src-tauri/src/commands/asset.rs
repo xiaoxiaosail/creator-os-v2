@@ -5,8 +5,9 @@
 
 use application::{parse_media_type, parse_storage_status, parse_storage_type};
 use domain::asset::AssetListQuery;
+use domain::asset_import::{ImportJob, ImportListQuery, ImportStatus};
 use serde::{Deserialize, Serialize};
-use shared::error::AppError;
+use shared::error::{AppError, ErrorCode};
 use shared::pagination::{PageRequest, PageResult};
 use shared::trace::TraceId;
 use specta::Type;
@@ -439,4 +440,182 @@ pub async fn asset_verify(
         .verify_asset_location(&payload.asset_location_id, &trace)
         .await?;
     Ok(AssetLocationDto::from(location))
+}
+
+// ---------------------------------------------------------------------------
+// 素材导入任务（W2-05；docs/17 §5.3 `asset_import_start`、§7 长任务）
+// ---------------------------------------------------------------------------
+
+/// 导入任务 DTO（字段与 docs/04 §5.4 `file_import_jobs` 同名 snake_case）。
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct ImportJobDto {
+    pub id: String,
+    pub source_path: String,
+    pub target_storage_id: String,
+    pub asset_id: Option<String>,
+    pub status: String,
+    pub progress: i32,
+    pub original_file_name: String,
+    pub file_name: Option<String>,
+    pub file_extension: Option<String>,
+    pub mime_type: Option<String>,
+    pub file_size: Option<i32>,
+    pub sha256: Option<String>,
+    pub media_type: Option<String>,
+    pub thumbnail_relative_path: Option<String>,
+    pub thumbnail_status: Option<String>,
+    pub error_message: Option<String>,
+    pub error_code: Option<String>,
+    pub attempt_count: i32,
+    pub created_at: String,
+    pub completed_at: Option<String>,
+    pub updated_at: String,
+}
+
+impl From<ImportJob> for ImportJobDto {
+    fn from(job: ImportJob) -> Self {
+        Self {
+            id: job.id,
+            source_path: job.source_path,
+            target_storage_id: job.target_storage_id,
+            asset_id: job.asset_id,
+            status: job.status.as_str().to_owned(),
+            progress: job.progress,
+            original_file_name: job.original_file_name,
+            file_name: job.file_name,
+            file_extension: job.file_extension,
+            mime_type: job.mime_type,
+            file_size: job.file_size.map(i32_bound),
+            sha256: job.sha256,
+            media_type: job.media_type.map(|m| m.as_str().to_owned()),
+            thumbnail_relative_path: job.thumbnail_relative_path,
+            thumbnail_status: job.thumbnail_status,
+            error_message: job.error_message,
+            error_code: job.error_code,
+            attempt_count: job.attempt_count,
+            created_at: job.created_at,
+            completed_at: job.completed_at,
+            updated_at: job.updated_at,
+        }
+    }
+}
+
+#[derive(Debug, Deserialize, Type)]
+pub struct StartImportPayload {
+    pub target_storage_id: String,
+    pub source_path: String,
+    pub media_type: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Type)]
+pub struct ListImportJobsQuery {
+    pub page: Option<u32>,
+    pub page_size: Option<u32>,
+    pub sort_by: Option<String>,
+    pub sort_order: Option<shared::pagination::SortOrder>,
+    pub status: Option<String>,
+}
+
+fn parse_import_status(value: &str, trace: &TraceId) -> Result<ImportStatus, AppError> {
+    ImportStatus::from_code(value)
+        .ok_or_else(|| AppError::from_code(ErrorCode::VALIDATION_FAILED, trace.clone()))
+}
+
+/// 启动文件导入（`asset_import_start`）：预检 → 复制 → 校验 → 完成；P0 同步执行并返回最终任务记录。
+#[tauri::command]
+pub async fn asset_import_start(
+    state: tauri::State<'_, crate::state::AppState>,
+    payload: StartImportPayload,
+) -> Result<ImportJobDto, AppError> {
+    let trace = TraceId::generate();
+    let handles = handles(&state, &trace)?;
+    let media_type = payload
+        .media_type
+        .as_deref()
+        .map(|v| parse_media_type(v, &trace))
+        .transpose()?;
+    let job = handles
+        .import
+        .start_import(
+            &payload.target_storage_id,
+            &payload.source_path,
+            media_type,
+            &trace,
+        )
+        .await?;
+    // 内容哈希重复时预检即复用已有素材并置为完成，不再走复制 / 校验链路。
+    let executed = if job.status == ImportStatus::Completed {
+        job
+    } else {
+        handles.import.execute_import(&job.id, &trace).await?
+    };
+    Ok(ImportJobDto::from(executed))
+}
+
+/// 导入任务分页列表（`asset_import_list`）。
+#[tauri::command]
+pub async fn asset_import_list(
+    state: tauri::State<'_, crate::state::AppState>,
+    query: ListImportJobsQuery,
+) -> Result<PageResult<ImportJobDto>, AppError> {
+    let trace = TraceId::generate();
+    let handles = handles(&state, &trace)?;
+    let page = PageRequest {
+        page: query.page,
+        page_size: query.page_size,
+        sort_by: query.sort_by,
+        sort_order: query.sort_order,
+    }
+    .validated(&trace)?;
+    let status = query
+        .status
+        .as_deref()
+        .map(|v| parse_import_status(v, &trace))
+        .transpose()?;
+    let result = handles
+        .import
+        .list_imports(&ImportListQuery { status }, &page)
+        .await?;
+    Ok(PageResult {
+        items: result.items.into_iter().map(ImportJobDto::from).collect(),
+        total: result.total,
+        page: result.page,
+        page_size: result.page_size,
+    })
+}
+
+/// 导入任务详情（`asset_import_get`）。
+#[tauri::command]
+pub async fn asset_import_get(
+    state: tauri::State<'_, crate::state::AppState>,
+    payload: IdPayload,
+) -> Result<ImportJobDto, AppError> {
+    let trace = TraceId::generate();
+    let handles = handles(&state, &trace)?;
+    let job = handles.import.get_import(&payload.id, &trace).await?;
+    Ok(ImportJobDto::from(job))
+}
+
+/// 取消导入（`asset_import_cancel`）。
+#[tauri::command]
+pub async fn asset_import_cancel(
+    state: tauri::State<'_, crate::state::AppState>,
+    payload: IdPayload,
+) -> Result<ImportJobDto, AppError> {
+    let trace = TraceId::generate();
+    let handles = handles(&state, &trace)?;
+    let job = handles.import.cancel_import(&payload.id, &trace).await?;
+    Ok(ImportJobDto::from(job))
+}
+
+/// 失败任务重试（`asset_import_retry`）。
+#[tauri::command]
+pub async fn asset_import_retry(
+    state: tauri::State<'_, crate::state::AppState>,
+    payload: IdPayload,
+) -> Result<ImportJobDto, AppError> {
+    let trace = TraceId::generate();
+    let handles = handles(&state, &trace)?;
+    let job = handles.import.retry_import(&payload.id, &trace).await?;
+    Ok(ImportJobDto::from(job))
 }
