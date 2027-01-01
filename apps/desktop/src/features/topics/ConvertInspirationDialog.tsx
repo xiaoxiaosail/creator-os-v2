@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   commands,
@@ -21,8 +21,9 @@ interface ConvertInspirationDialogProps {
  */
 export function ConvertInspirationDialog({ inspiration, onClose }: ConvertInspirationDialogProps) {
   const queryClient = useQueryClient();
-  const [title, setTitle] = useState("");
-  const [coreAngle, setCoreAngle] = useState("");
+  // 父级按灵感 key 重挂载；初始值挂载时从灵感读取。
+  const [title, setTitle] = useState(inspiration?.title ?? "");
+  const [coreAngle, setCoreAngle] = useState(inspiration?.content ?? "");
 
   const mutation = useIpcMutation(
     (payload: ConvertInspirationPayload_Deserialize) => commands.inspirationConvertToTopic(payload),
@@ -31,11 +32,6 @@ export function ConvertInspirationDialog({ inspiration, onClose }: ConvertInspir
       onSuccess: () => onClose(),
     },
   );
-
-  useEffect(() => {
-    setTitle(inspiration?.title ?? "");
-    setCoreAngle(inspiration?.content ?? "");
-  }, [inspiration]);
 
   if (!inspiration) return null;
 

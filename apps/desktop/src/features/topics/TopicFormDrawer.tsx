@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   commands,
@@ -128,14 +128,9 @@ function Field({
 export function TopicFormDrawer({ form, onClose }: TopicFormDrawerProps) {
   const topic = form?.mode === "edit" ? form.topic : null;
   const queryClient = useQueryClient();
-  const [values, setValues] = useState<TopicFormValues>(emptyValues);
+  // 父级按实体 key 重挂载；初始值在挂载时从 form 读取，不在 effect 内复位。
+  const [values, setValues] = useState<TopicFormValues>(() => (topic ? valuesFromTopic(topic) : emptyValues()));
   const [errors, setErrors] = useState<Record<string, string>>({});
-
-  useEffect(() => {
-    if (!form) return;
-    setValues(topic ? valuesFromTopic(topic) : emptyValues());
-    setErrors({});
-  }, [form, topic]);
 
   const mutation = useIpcMutation(
     (payload: CreateTopicPayload_Deserialize | UpdateTopicPayload_Deserialize) =>

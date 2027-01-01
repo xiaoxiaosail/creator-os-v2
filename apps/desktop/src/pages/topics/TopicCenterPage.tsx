@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useLocation, useParams, useSearchParams } from "react-router-dom";
 import { Lightbulb, Plus, Search } from "lucide-react";
 import { describeError, isRetryableError } from "../../shared/api";
@@ -379,21 +379,15 @@ export function TopicCenterPage() {
   const routeTopicId = params.topicId ?? null;
 
   const [topicDetailId, setTopicDetailId] = useState<string | null>(routeTopicId);
-  const [topicForm, setTopicForm] = useState<TopicFormState | null>(null);
+  const [topicForm, setTopicForm] = useState<TopicFormState | null>(() =>
+    location.pathname === "/topics/new" || searchParams.get("new") === "topic"
+      ? { mode: "create" }
+      : null,
+  );
   const [convertTopic, setConvertTopic] = useState<TopicDto | null>(null);
   const [inspirationDetailId, setInspirationDetailId] = useState<string | null>(null);
   const [inspirationFormOpen, setInspirationFormOpen] = useState(false);
   const [convertInspiration, setConvertInspiration] = useState<InspirationDto | null>(null);
-
-  useEffect(() => {
-    if (routeTopicId) setTopicDetailId(routeTopicId);
-  }, [routeTopicId]);
-
-  useEffect(() => {
-    if (location.pathname === "/topics/new" || searchParams.get("new") === "topic") {
-      setTopicForm({ mode: "create" });
-    }
-  }, [location.pathname, searchParams]);
 
   const switchTab = (next: string) => {
     setSearchParams((prev) => {
@@ -449,22 +443,34 @@ export function TopicCenterPage() {
         {tab === "calendar" ? <CalendarPanel /> : null}
       </div>
 
-      <TopicFormDrawer form={topicForm} onClose={() => setTopicForm(null)} />
+      <TopicFormDrawer
+        key={topicForm && topicForm.mode === "edit" ? topicForm.topic.id : "topic-create"}
+        form={topicForm}
+        onClose={() => setTopicForm(null)}
+      />
       <TopicDetailDrawer
         topicId={topicDetailId}
         onClose={() => setTopicDetailId(null)}
         onEdit={openTopicEdit}
         onConvert={(topic) => setConvertTopic(topic)}
       />
-      <ConvertTopicDialog topic={convertTopic} onClose={() => setConvertTopic(null)} />
+      <ConvertTopicDialog key={convertTopic?.id ?? "topic-convert-none"} topic={convertTopic} onClose={() => setConvertTopic(null)} />
 
-      <InspirationFormDrawer open={inspirationFormOpen} onClose={() => setInspirationFormOpen(false)} />
+      <InspirationFormDrawer
+        key={inspirationFormOpen ? "inspiration-open" : "inspiration-closed"}
+        open={inspirationFormOpen}
+        onClose={() => setInspirationFormOpen(false)}
+      />
       <InspirationDetailDrawer
         inspirationId={inspirationDetailId}
         onClose={() => setInspirationDetailId(null)}
         onConvert={(item) => setConvertInspiration(item)}
       />
-      <ConvertInspirationDialog inspiration={convertInspiration} onClose={() => setConvertInspiration(null)} />
+      <ConvertInspirationDialog
+        key={convertInspiration?.id ?? "inspiration-convert-none"}
+        inspiration={convertInspiration}
+        onClose={() => setConvertInspiration(null)}
+      />
     </section>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   commands,
@@ -33,9 +33,10 @@ interface ConvertTopicDialogProps {
  */
 export function ConvertTopicDialog({ topic, onClose }: ConvertTopicDialogProps) {
   const queryClient = useQueryClient();
+  // 父级按选题 key 重挂载；初始值挂载时从选题读取。
   const [accountId, setAccountId] = useState<string | null>(null);
   const [platformId, setPlatformId] = useState<string | null>(null);
-  const [projectName, setProjectName] = useState("");
+  const [projectName, setProjectName] = useState(topic?.title ?? "");
   const [accountError, setAccountError] = useState<string | undefined>(undefined);
 
   const accountsQuery = useIpcQuery(TOPIC_KEYS.accounts(), () =>
@@ -57,13 +58,6 @@ export function ConvertTopicDialog({ topic, onClose }: ConvertTopicDialogProps) 
       onSuccess: () => onClose(),
     },
   );
-
-  useEffect(() => {
-    setAccountId(null);
-    setPlatformId(null);
-    setProjectName(topic?.title ?? "");
-    setAccountError(undefined);
-  }, [topic]);
 
   if (!topic) return null;
 
