@@ -3,6 +3,9 @@ import { Outlet, useNavigate } from "react-router-dom";
 import { useCreatorEventsBootstrap } from "../hooks";
 import { SHORTCUT_COMBOS, useShortcutRegistry, type ShortcutAction } from "../shortcuts";
 import { CommandPalette, type CommandGroup } from "../ui/command-palette/CommandPalette";
+import { NotificationPanel } from "../notifications";
+import { AppErrorBoundary } from "../../app/error-boundary";
+import { RestartRequiredBanner, useBootstrap } from "../../app/bootstrap";
 import { NAV_ITEMS } from "../../app/navigation";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
@@ -20,7 +23,9 @@ export function AppShell() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [panelOpen, setPanelOpen] = useState(true);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const navigate = useNavigate();
+  const { payload: bootstrapPayload } = useBootstrap();
 
   // 应用级：挂载单一 Tauri 事件源到事件总线（StrictMode 安全，卸载即退订）。
   useCreatorEventsBootstrap();
@@ -69,16 +74,24 @@ export function AppShell() {
         panelOpen={panelOpen}
         onTogglePanel={() => setPanelOpen((open) => !open)}
         onOpenPalette={() => setPaletteOpen(true)}
+        onOpenNotifications={() => setNotificationsOpen(true)}
+        unreadCount={bootstrapPayload?.unread_notification_count ?? 0}
       />
       <div className="flex flex-1 overflow-hidden">
         <Sidebar collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed((v) => !v)} />
         <main className="flex-1 overflow-y-auto">
-          <Outlet />
+          <RestartRequiredBanner />
+          <AppErrorBoundary level="route">
+            <Outlet />
+          </AppErrorBoundary>
         </main>
         {panelOpen ? <ContextPanel onClose={() => setPanelOpen(false)} /> : null}
       </div>
       <StatusBar />
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} groups={paletteGroups} />
+      {notificationsOpen ? (
+        <NotificationPanel open={notificationsOpen} onClose={() => setNotificationsOpen(false)} />
+      ) : null}
     </div>
   );
 }
