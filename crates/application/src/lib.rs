@@ -12,6 +12,7 @@ pub mod job_service;
 pub mod mcp_service;
 pub mod outbox_service;
 pub mod platform_service;
+pub mod production_service;
 pub mod project_service;
 pub mod research_service;
 pub mod rich_text;
@@ -39,6 +40,10 @@ pub use job_service::{JobService, SubmitJobInput};
 pub use mcp_service::{McpApprovalService, McpAuditService, McpToolCallAudit};
 pub use outbox_service::OutboxService;
 pub use platform_service::PlatformService;
+pub use production_service::{
+    CreateProductionInput, NewProductionVersionInput, ProductionService,
+    UpdateProductionRecordInput,
+};
 pub use project_service::{
     AdvanceStageInput, ArchiveProjectInput, CreateNoteInput, CreateProjectInput, CreateTaskInput,
     ProjectService, UpdateProjectInput, UpdateTaskInput,

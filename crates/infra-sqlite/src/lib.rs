@@ -16,6 +16,7 @@ pub mod connection;
 pub mod error;
 pub mod import_job;
 pub mod migrations;
+pub mod production;
 pub mod project;
 pub mod repository;
 pub mod research;

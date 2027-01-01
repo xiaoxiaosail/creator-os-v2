@@ -8,6 +8,7 @@ pub mod ai_task;
 pub mod asset;
 pub mod asset_import;
 pub mod port;
+pub mod production;
 pub mod project;
 pub mod repository;
 pub mod research;
