@@ -20,6 +20,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -73,7 +75,9 @@ jobs:
         run: bash scripts/check_dependency_boundaries.sh
 
       - name: Migration checksum and range check
-        run: bash scripts/check_migrations.sh
+        run: |
+          git fetch origin main --no-tags
+          bash scripts/check_migrations.sh --base origin/main
 
       - name: Bindings check
         run: pnpm bindings:check
