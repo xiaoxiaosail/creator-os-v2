@@ -4,7 +4,7 @@
  */
 
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { InspirationDto, PageResult, TopicDto } from "../../ipc/bindings";
@@ -73,7 +73,10 @@ function renderPage(initialEntry = "/topics") {
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[initialEntry]}>
-        <TopicCenterPage />
+        <Routes>
+          <Route path="/topics/:topicId" element={<TopicCenterPage />} />
+          <Route path="/topics/*" element={<TopicCenterPage />} />
+        </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -136,9 +139,9 @@ describe("选题中心", () => {
 
     expect(await screen.findByText("选题甲")).toBeTruthy();
     expect(screen.getByText("选题乙")).toBeTruthy();
-    expect(screen.getByText("待立项")).toBeTruthy();
-    expect(screen.getByText("高")).toBeTruthy();
-    expect(screen.getByText("短视频")).toBeTruthy();
+    expect(screen.getAllByText("待立项").length).toBe(2);
+    expect(screen.getAllByText("高").length).toBe(2);
+    expect(screen.getAllByText("短视频").length).toBe(2);
 
     fireEvent.click(screen.getByText("选题甲"));
     await waitFor(() => expect(mocks.topicGet).toHaveBeenCalledWith("t1"));
@@ -153,7 +156,7 @@ describe("选题中心", () => {
     renderPage();
     await screen.findByText("暂无选题");
 
-    fireEvent.click(screen.getByRole("button", { name: /新建选题/ }));
+    fireEvent.click(screen.getAllByRole("button", { name: /新建选题/ })[0]);
     const titleInput = await screen.findByLabelText("选题名称");
     fireEvent.change(titleInput, { target: { value: "新选题" } });
     fireEvent.click(screen.getByRole("button", { name: "创建选题" }));
