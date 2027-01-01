@@ -5,6 +5,8 @@ import { HashRouter } from "react-router-dom";
 import App from "./App";
 import { createQueryClient } from "./shared/hooks";
 import { ToastProvider } from "./shared/ui/toast/ToastProvider";
+import { AppErrorBoundary } from "./app/error-boundary";
+import { BootstrapGate, BootstrapProvider, RestartRequiredProvider } from "./app/bootstrap";
 import "./styles/index.css";
 
 const queryClient = createQueryClient();
@@ -19,7 +21,15 @@ ReactDOM.createRoot(rootElement).render(
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
         <HashRouter>
-          <App />
+          <RestartRequiredProvider>
+            <AppErrorBoundary level="root">
+              <BootstrapProvider>
+                <BootstrapGate>
+                  <App />
+                </BootstrapGate>
+              </BootstrapProvider>
+            </AppErrorBoundary>
+          </RestartRequiredProvider>
         </HashRouter>
       </ToastProvider>
     </QueryClientProvider>
