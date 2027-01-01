@@ -138,6 +138,22 @@ export const commands = {
 	researchReportReview: (payload: ReviewResearchReportPayload, options?: InvokeOptions) => __TAURI_INVOKE<ResearchReportDto_Serialize>("research_report_review", { payload }, options),
 	/** 关联选题与研究任务 / 报告（docs/17 §5.2）。 */
 	topicLinkResearch: (payload: TopicLinkResearchPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TopicResearchLinkDto_Serialize>("topic_link_research", { payload }, options),
+	/** 分页查询文案。 */
+	scriptList: (query: ListScriptsQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PageResult<ScriptDto_Serialize>>("script_list", { query }, options),
+	/** 按 id 读取文案（携带当前版本号与派生纯文本）。 */
+	scriptGet: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ScriptDto_Serialize>("script_get", { id }, options),
+	/** 创建文案（同时写入版本 1）。 */
+	scriptCreate: (payload: CreateScriptPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ScriptDto_Serialize>("script_create", { payload }, options),
+	/** 追加新版本（历史版本永不覆盖）。 */
+	scriptVersionCreate: (payload: AddScriptVersionPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ScriptVersionDto_Serialize>("script_version_create", { payload }, options),
+	/** 按版本 id 读取版本。 */
+	scriptVersionGet: (versionId: string, options?: InvokeOptions) => __TAURI_INVOKE<ScriptVersionDto_Serialize>("script_version_get", { versionId }, options),
+	/** 按文案列出全部历史版本（版本号升序）。 */
+	scriptVersionList: (scriptId: string, options?: InvokeOptions) => __TAURI_INVOKE<ScriptVersionDto_Serialize[]>("script_version_list", { scriptId }, options),
+	/** 对比两个版本（均须属于同一文案；只读不写）。 */
+	scriptVersionCompare: (payload: CompareScriptVersionPayload, options?: InvokeOptions) => __TAURI_INVOKE<CompareScriptVersionDto_Serialize>("script_version_compare", { payload }, options),
+	/** 从历史版本恢复为新版本（复制源版本内容，记录恢复来源；历史版本不覆盖）。 */
+	scriptVersionRestore: (payload: RestoreScriptVersionPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ScriptVersionDto_Serialize>("script_version_restore", { payload }, options),
 	/** 存储根分页列表（`storage_root_list`）。 */
 	storageRootList: (query: ListStorageRootsQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PageResult<StorageRootDto_Serialize>>("storage_root_list", { query }, options),
 	/** 创建存储根（`storage_root_create`）。 */
@@ -244,6 +260,39 @@ export type AccountDto_Serialize = {
 	revision: number,
 	created_at: string,
 	updated_at: string,
+};
+
+/**  追加版本入参。 */
+export type AddScriptVersionPayload = AddScriptVersionPayload_Serialize | AddScriptVersionPayload_Deserialize;
+
+/**  追加版本入参。 */
+export type AddScriptVersionPayload_Deserialize = {
+	script_id: string,
+	expected_revision: number,
+	title?: string | null,
+	opening: string,
+	body: string,
+	ending: string,
+	call_to_action: string,
+	publish_caption: string,
+	hashtags?: string[] | null,
+	change_summary?: string | null,
+	version_source?: string | null,
+};
+
+/**  追加版本入参。 */
+export type AddScriptVersionPayload_Serialize = {
+	script_id: string,
+	expected_revision: number,
+	title: string | null,
+	opening: string,
+	body: string,
+	ending: string,
+	call_to_action: string,
+	publish_caption: string,
+	hashtags: string[] | null,
+	change_summary: string | null,
+	version_source: string | null,
 };
 
 /**  阶段推进入参。 */
@@ -563,6 +612,30 @@ export type BootstrapPayload = {
 	background_checks_deferred: boolean,
 };
 
+/**  版本对比结果 DTO（源 / 目标版本；只读，不写库）。 */
+export type CompareScriptVersionDto = CompareScriptVersionDto_Serialize | CompareScriptVersionDto_Deserialize;
+
+/**  版本对比结果 DTO（源 / 目标版本；只读，不写库）。 */
+export type CompareScriptVersionDto_Deserialize = {
+	script_id: string,
+	source: ScriptVersionDto_Deserialize,
+	target: ScriptVersionDto_Deserialize,
+};
+
+/**  版本对比结果 DTO（源 / 目标版本；只读，不写库）。 */
+export type CompareScriptVersionDto_Serialize = {
+	script_id: string,
+	source: ScriptVersionDto_Serialize,
+	target: ScriptVersionDto_Serialize,
+};
+
+/**  版本对比入参。 */
+export type CompareScriptVersionPayload = {
+	script_id: string,
+	source_version_id: string,
+	target_version_id: string,
+};
+
 /**  灵感转选题入参。 */
 export type ConvertInspirationPayload = ConvertInspirationPayload_Serialize | ConvertInspirationPayload_Deserialize;
 
@@ -810,6 +883,37 @@ export type CreateResearchTaskPayload_Serialize = {
 	research_question: string | null,
 	objective: string | null,
 	scope: string | null,
+};
+
+/**  创建文案入参（同时写入版本 1；五个富文本段为规范化文档 JSON 字符串）。 */
+export type CreateScriptPayload = CreateScriptPayload_Serialize | CreateScriptPayload_Deserialize;
+
+/**  创建文案入参（同时写入版本 1；五个富文本段为规范化文档 JSON 字符串）。 */
+export type CreateScriptPayload_Deserialize = {
+	project_id: string,
+	title: string,
+	opening: string,
+	body: string,
+	ending: string,
+	call_to_action: string,
+	publish_caption: string,
+	hashtags?: string[] | null,
+	change_summary?: string | null,
+	version_source?: string | null,
+};
+
+/**  创建文案入参（同时写入版本 1；五个富文本段为规范化文档 JSON 字符串）。 */
+export type CreateScriptPayload_Serialize = {
+	project_id: string,
+	title: string,
+	opening: string,
+	body: string,
+	ending: string,
+	call_to_action: string,
+	publish_caption: string,
+	hashtags: string[] | null,
+	change_summary: string | null,
+	version_source: string | null,
 };
 
 export type CreateStorageRootPayload = CreateStorageRootPayload_Serialize | CreateStorageRootPayload_Deserialize;
@@ -1162,6 +1266,27 @@ export type ListResearchTasksQuery_Deserialize = {
 export type ListResearchTasksQuery_Serialize = {
 	project_id: string | null,
 	task_status: string | null,
+	page: number | null,
+	page_size: number | null,
+	sort_by: string | null,
+	sort_order: SortOrder | null,
+};
+
+/**  文案列表查询。 */
+export type ListScriptsQuery = ListScriptsQuery_Serialize | ListScriptsQuery_Deserialize;
+
+/**  文案列表查询。 */
+export type ListScriptsQuery_Deserialize = {
+	project_id?: string | null,
+	page?: number | null,
+	page_size?: number | null,
+	sort_by?: string | null,
+	sort_order?: SortOrder | null,
+};
+
+/**  文案列表查询。 */
+export type ListScriptsQuery_Serialize = {
+	project_id: string | null,
 	page: number | null,
 	page_size: number | null,
 	sort_by: string | null,
@@ -1605,11 +1730,102 @@ export type RestorePreviewResult_Serialize = {
 	manifest_present: boolean,
 };
 
+/**  恢复为新版本入参。 */
+export type RestoreScriptVersionPayload = RestoreScriptVersionPayload_Serialize | RestoreScriptVersionPayload_Deserialize;
+
+/**  恢复为新版本入参。 */
+export type RestoreScriptVersionPayload_Deserialize = {
+	id: string,
+	source_version_id: string,
+	created_by?: string | null,
+};
+
+/**  恢复为新版本入参。 */
+export type RestoreScriptVersionPayload_Serialize = {
+	id: string,
+	source_version_id: string,
+	created_by: string | null,
+};
+
 /**  报告审核入参。 */
 export type ReviewResearchReportPayload = {
 	id: string,
 	expected_revision: number,
 	approved: boolean,
+};
+
+/**  文案聚合根 DTO（摘要；详情携带当前版本号与派生纯文本）。 */
+export type ScriptDto = ScriptDto_Serialize | ScriptDto_Deserialize;
+
+/**  文案聚合根 DTO（摘要；详情携带当前版本号与派生纯文本）。 */
+export type ScriptDto_Deserialize = {
+	id: string,
+	project_id: string,
+	title: string,
+	current_version_id?: string | null,
+	script_status: string,
+	revision: number,
+	version_number?: number | null,
+	plain_text?: string | null,
+	created_at: string,
+	updated_at: string,
+};
+
+/**  文案聚合根 DTO（摘要；详情携带当前版本号与派生纯文本）。 */
+export type ScriptDto_Serialize = {
+	id: string,
+	project_id: string,
+	title: string,
+	current_version_id: string | null,
+	script_status: string,
+	revision: number,
+	version_number: number | null,
+	plain_text: string | null,
+	created_at: string,
+	updated_at: string,
+};
+
+/**  文案不可变版本 DTO。 */
+export type ScriptVersionDto = ScriptVersionDto_Serialize | ScriptVersionDto_Deserialize;
+
+/**  文案不可变版本 DTO。 */
+export type ScriptVersionDto_Deserialize = {
+	id: string,
+	script_id: string,
+	version_number: number,
+	title: string,
+	opening: string,
+	body: string,
+	ending: string,
+	call_to_action: string,
+	publish_caption: string,
+	plain_text: string,
+	hashtags: string[],
+	version_source: string,
+	change_summary?: string | null,
+	restored_from_version_id?: string | null,
+	created_by?: string | null,
+	created_at: string,
+};
+
+/**  文案不可变版本 DTO。 */
+export type ScriptVersionDto_Serialize = {
+	id: string,
+	script_id: string,
+	version_number: number,
+	title: string,
+	opening: string,
+	body: string,
+	ending: string,
+	call_to_action: string,
+	publish_caption: string,
+	plain_text: string,
+	hashtags: string[],
+	version_source: string,
+	change_summary: string | null,
+	restored_from_version_id: string | null,
+	created_by: string | null,
+	created_at: string,
 };
 
 /**  One stored system setting entry (`system_settings`). */

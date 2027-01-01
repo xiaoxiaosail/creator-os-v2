@@ -9,6 +9,8 @@ pub mod mcp_service;
 pub mod platform_service;
 pub mod project_service;
 pub mod research_service;
+pub mod rich_text;
+pub mod script_service;
 pub mod system_service;
 pub mod topic_service;
 
@@ -31,6 +33,9 @@ pub use research_service::{
     ResearchReportService, ResearchSourceService, ResearchTaskService, RestoreReportVersionInput,
     ReviewResearchReportInput, TopicResearchLinkInput, UpdateResearchSourceInput,
     UpdateResearchTaskInput,
+};
+pub use script_service::{
+    AddScriptVersionInput, CreateScriptInput, RestoreScriptVersionInput, ScriptService,
 };
 pub use system_service::SystemService;
 pub use topic_service::{

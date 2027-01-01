@@ -9,6 +9,7 @@ use domain::account::AccountAuditPort;
 use domain::asset::AssetAuditPort;
 use domain::project::ProjectAuditPort;
 use domain::research::ResearchAuditPort;
+use domain::script::ScriptAuditPort;
 use domain::topic::TopicAuditPort;
 use shared::audit::AuditEntry;
 use shared::error::{AppError, ErrorCode};
@@ -55,6 +56,12 @@ impl TopicAuditPort for SqliteAuditRepository {
 }
 
 impl ResearchAuditPort for SqliteAuditRepository {
+    async fn record(&self, entry: AuditEntry) -> Result<(), AppError> {
+        self.insert(entry).await
+    }
+}
+
+impl ScriptAuditPort for SqliteAuditRepository {
     async fn record(&self, entry: AuditEntry) -> Result<(), AppError> {
         self.insert(entry).await
     }

@@ -5,6 +5,7 @@ pub mod asset;
 pub mod backup;
 pub mod project;
 pub mod research;
+pub mod script;
 pub mod system;
 pub mod topic;
 
@@ -74,6 +75,14 @@ pub fn register(builder: Builder<Wry>) -> Builder<Wry> {
         research::research_report_create,
         research::research_report_review,
         research::topic_link_research,
+        script::script_list,
+        script::script_get,
+        script::script_create,
+        script::script_version_create,
+        script::script_version_get,
+        script::script_version_list,
+        script::script_version_compare,
+        script::script_version_restore,
         asset::storage_root_list,
         asset::storage_root_create,
         asset::storage_root_update,
