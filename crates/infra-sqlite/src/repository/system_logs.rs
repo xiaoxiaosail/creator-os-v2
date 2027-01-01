@@ -58,18 +58,32 @@ impl SystemLogRepository for SqliteSystemLogRepository {
                 .map_err(SqliteError::Access)?,
         };
 
+        let select_sql = match &level {
+            Some(_) => {
+                "SELECT id, log_level, module_name, event_code, message, context_json, created_at
+                 FROM system_logs
+                 WHERE log_level = ?
+                 ORDER BY created_at DESC, id DESC
+                 LIMIT ? OFFSET ?"
+            }
+            None => {
+                "SELECT id, log_level, module_name, event_code, message, context_json, created_at
+                 FROM system_logs
+                 ORDER BY created_at DESC, id DESC
+                 LIMIT ? OFFSET ?"
+            }
+        };
         let offset = ((page.page - 1) * page.page_size) as i64;
-        let rows = sqlx::query(
-            "SELECT id, log_level, module_name, event_code, message, context_json, created_at
-             FROM system_logs
-             ORDER BY created_at DESC, id DESC
-             LIMIT ? OFFSET ?",
-        )
-        .bind(page.page_size)
-        .bind(offset)
-        .fetch_all(&*self.pool)
-        .await
-        .map_err(SqliteError::Access)?;
+        let mut select_query = sqlx::query(select_sql);
+        if let Some(level) = level.as_deref() {
+            select_query = select_query.bind(level);
+        }
+        let rows = select_query
+            .bind(page.page_size)
+            .bind(offset)
+            .fetch_all(&*self.pool)
+            .await
+            .map_err(SqliteError::Access)?;
 
         let mut items = Vec::with_capacity(rows.len());
         for row in rows {
