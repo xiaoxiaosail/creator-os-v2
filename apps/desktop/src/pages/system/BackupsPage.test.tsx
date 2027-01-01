@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "../../shared/ui";
 import { BackupsPage } from "./BackupsPage";
@@ -93,7 +93,9 @@ describe("BackupsPage 备份与恢复（W4-08）", () => {
     expect(await screen.findByText("确认恢复为不可逆操作")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "确认恢复该备份" }));
 
-    expect(invokeMock).toHaveBeenCalledWith("restore_execute", { backupId: "bk-1" });
+    await waitFor(() => {
+      expect(invokeMock).toHaveBeenCalledWith("restore_execute", { backupId: "bk-1" });
+    });
     expect(await screen.findByText("恢复完成，需要重启应用")).toBeTruthy();
   });
 });

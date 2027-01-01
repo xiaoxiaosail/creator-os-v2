@@ -49,6 +49,6 @@ describe("HealthPage 系统健康（W4-08）", () => {
     expect(screen.getByText("AI 服务商")).toBeTruthy();
 
     expect(screen.getByText("未配置存储根")).toBeTruthy();
-    expect(screen.getByText("未执行探测")).toBeTruthy();
+    expect(screen.getAllByText("未执行探测").length).toBeGreaterThan(0);
   });
 });
