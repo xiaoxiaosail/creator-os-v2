@@ -9,5 +9,12 @@ workspace = true
 
 [dependencies]
 application = { path = "../application" }
+domain = { path = "../domain" }
 infra-sqlite = { path = "../infra-sqlite" }
 shared = { path = "../shared" }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+sqlx = { workspace = true }
+tokio = { workspace = true }
+uuid = { workspace = true }

@@ -6,6 +6,7 @@
 //!
 //! W1-02：SQLx 迁移框架、0001–0099 号段系统基础表、迁移 checksum 与不可变校验。
 //! W3-01：0200–0299 号段 AI/MCP/Skills/工作流域表与核心聚合仓储适配器。
+//! W3-08：后台任务 / Outbox / 幂等键 / 工作流定义仓储适配器与补充索引。
 
 pub mod account;
 pub mod asset;

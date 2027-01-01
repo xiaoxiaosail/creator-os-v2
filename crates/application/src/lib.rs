@@ -5,7 +5,9 @@ pub mod account_service;
 pub mod asset_service;
 pub mod audit_service;
 pub mod backup_restore_service;
+pub mod job_service;
 pub mod mcp_service;
+pub mod outbox_service;
 pub mod platform_service;
 pub mod project_service;
 pub mod research_service;
@@ -13,6 +15,7 @@ pub mod rich_text;
 pub mod script_service;
 pub mod system_service;
 pub mod topic_service;
+pub mod workflow_service;
 
 pub use account_service::{
     ArchiveAccountInput, CreateAccountInput, CreatorAccountService, UpdateAccountInput,
@@ -20,7 +23,9 @@ pub use account_service::{
 pub use asset_service::{parse_media_type, parse_storage_status, parse_storage_type, AssetService};
 pub use audit_service::AuditService;
 pub use backup_restore_service::BackupRestoreService;
+pub use job_service::{JobService, SubmitJobInput};
 pub use mcp_service::{McpApprovalService, McpAuditService, McpToolCallAudit};
+pub use outbox_service::OutboxService;
 pub use platform_service::PlatformService;
 pub use project_service::{
     AdvanceStageInput, ArchiveProjectInput, CreateNoteInput, CreateProjectInput, CreateTaskInput,
@@ -43,3 +48,4 @@ pub use topic_service::{
     ConvertTopicToProjectInput, CreateInspirationInput, CreateTopicInput, InspirationService,
     TopicService, UpdateInspirationInput, UpdateTopicInput,
 };
+pub use workflow_service::{StartRunInput, WorkflowService};

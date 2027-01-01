@@ -274,6 +274,63 @@ status_enum! {
     }
 }
 
+status_enum! {
+    /// 后台任务状态（docs/10 §6.1、docs/04 V1.2.8 `background_jobs.job_status`）。
+    ///
+    /// `pending` 对应文档中的 queued；`retry_scheduled` 表示退避等待中，
+    /// 到期后由 Worker 重新领取。`succeeded` / `cancelled` 为终态；
+    /// `failed` 仅在未达 `max_attempts` 时允许回到 `pending` / `retry_scheduled` 重试。
+    BackgroundJobStatus {
+        Pending = "pending",
+        Running = "running",
+        Succeeded = "succeeded",
+        Failed = "failed",
+        Cancelled = "cancelled",
+        RetryScheduled = "retry_scheduled",
+    }
+    invalid = WORKFLOW_STATE_INVALID;
+    transitions = {
+        Pending: [Running, Cancelled, RetryScheduled],
+        Running: [Succeeded, Failed, Cancelled],
+        Failed: [Pending, RetryScheduled],
+        RetryScheduled: [Running, Cancelled],
+        Succeeded: [],
+        Cancelled: [],
+    }
+}
+
+status_enum! {
+    /// Outbox 事件派发状态（docs/04 V1.2.8 `outbox_events.event_status`）。
+    OutboxEventStatus {
+        Pending = "pending",
+        Published = "published",
+        Failed = "failed",
+    }
+    invalid = WORKFLOW_STATE_INVALID;
+    transitions = {
+        Pending: [Published, Failed],
+        Failed: [Pending],
+        Published: [],
+    }
+}
+
+status_enum! {
+    /// 幂等键操作状态（docs/04 V1.2.8 `idempotency_keys.operation_status`）。
+    IdempotencyStatus {
+        InProgress = "in_progress",
+        Completed = "completed",
+        Conflict = "conflict",
+        Failed = "failed",
+    }
+    invalid = INVALID_STATE;
+    transitions = {
+        InProgress: [Completed, Failed, Conflict],
+        Completed: [],
+        Conflict: [],
+        Failed: [InProgress],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -336,5 +393,28 @@ mod tests {
             let parsed = SkillStatus::from_code(status.as_str()).expect("roundtrip");
             assert_eq!(parsed, *status);
         }
+    }
+
+    #[test]
+    fn background_job_state_machine_follows_scheduler_spec() {
+        assert!(BackgroundJobStatus::Pending.can_transition(BackgroundJobStatus::Running));
+        assert!(BackgroundJobStatus::Running.can_transition(BackgroundJobStatus::Succeeded));
+        assert!(BackgroundJobStatus::Failed.can_transition(BackgroundJobStatus::RetryScheduled));
+        assert!(BackgroundJobStatus::RetryScheduled.can_transition(BackgroundJobStatus::Running));
+        assert!(!BackgroundJobStatus::Succeeded.can_transition(BackgroundJobStatus::Pending));
+        assert!(BackgroundJobStatus::Cancelled
+            .transition(BackgroundJobStatus::Pending)
+            .is_err());
+    }
+
+    #[test]
+    fn outbox_and_idempotency_state_machines_are_consistent() {
+        assert!(OutboxEventStatus::Pending.can_transition(OutboxEventStatus::Published));
+        assert!(OutboxEventStatus::Failed.can_transition(OutboxEventStatus::Pending));
+        assert!(!OutboxEventStatus::Published.can_transition(OutboxEventStatus::Pending));
+        assert!(IdempotencyStatus::InProgress.can_transition(IdempotencyStatus::Completed));
+        assert!(IdempotencyStatus::Completed
+            .transition(IdempotencyStatus::InProgress)
+            .is_err());
     }
 }

@@ -50,6 +50,7 @@ impl TryFrom<RunRow> for WorkflowRunRecord {
 }
 
 /// [`WorkflowRunRepository`] 的 SQLite 实现。
+#[derive(Clone)]
 pub struct SqliteWorkflowRunRepository {
     pool: Pool<Sqlite>,
 }
@@ -107,6 +108,94 @@ impl WorkflowRunRepository for SqliteWorkflowRunRepository {
             .map_err(|e| AppError::from(SqliteError::Access(e)))?;
 
             row.map(TryInto::try_into).transpose()
+        }
+    }
+
+    fn list_runs(
+        &self,
+        related_project_id: Option<&str>,
+        limit: u32,
+    ) -> impl Future<Output = Result<Vec<WorkflowRunRecord>, AppError>> + Send {
+        let pool = self.pool.clone();
+        let related_project_id = related_project_id.map(|v| v.to_owned());
+        async move {
+            let rows = sqlx::query_as::<_, RunRow>(
+                r#"
+                SELECT * FROM workflow_runs
+                WHERE (? IS NULL OR related_project_id = ?)
+                ORDER BY created_at DESC
+                LIMIT ?
+                "#,
+            )
+            .bind(related_project_id.as_deref())
+            .bind(related_project_id.as_deref())
+            .bind(i64::from(limit))
+            .fetch_all(&pool)
+            .await
+            .map_err(|e| AppError::from(SqliteError::Access(e)))?;
+
+            rows.into_iter().map(TryInto::try_into).collect()
+        }
+    }
+
+    fn update_status(
+        &self,
+        id: &str,
+        status: WorkflowRunStatus,
+    ) -> impl Future<Output = Result<(), AppError>> + Send {
+        let pool = self.pool.clone();
+        let id = id.to_owned();
+        async move {
+            let result = sqlx::query(
+                r#"
+                UPDATE workflow_runs
+                SET execution_status = ?,
+                    started_at = COALESCE(started_at, CASE WHEN ? = 'running' THEN CURRENT_TIMESTAMP ELSE started_at END),
+                    completed_at = CASE WHEN ? IN ('succeeded', 'failed', 'cancelled') THEN CURRENT_TIMESTAMP ELSE completed_at END
+                WHERE id = ?
+                "#,
+            )
+            .bind(status.as_str())
+            .bind(status.as_str())
+            .bind(status.as_str())
+            .bind(&id)
+            .execute(&pool)
+            .await
+            .map_err(|e| AppError::from(SqliteError::Access(e)))?;
+
+            if result.rows_affected() == 0 {
+                return Err(AppError::from_code(
+                    ErrorCode::NOT_FOUND,
+                    TraceId::generate(),
+                ));
+            }
+            Ok(())
+        }
+    }
+
+    fn update_current_step(
+        &self,
+        id: &str,
+        current_step: Option<&str>,
+    ) -> impl Future<Output = Result<(), AppError>> + Send {
+        let pool = self.pool.clone();
+        let id = id.to_owned();
+        let current_step = current_step.map(|v| v.to_owned());
+        async move {
+            let result = sqlx::query("UPDATE workflow_runs SET current_step = ? WHERE id = ?")
+                .bind(current_step.as_deref())
+                .bind(&id)
+                .execute(&pool)
+                .await
+                .map_err(|e| AppError::from(SqliteError::Access(e)))?;
+
+            if result.rows_affected() == 0 {
+                return Err(AppError::from_code(
+                    ErrorCode::NOT_FOUND,
+                    TraceId::generate(),
+                ));
+            }
+            Ok(())
         }
     }
 }
