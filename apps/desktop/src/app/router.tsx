@@ -7,6 +7,7 @@ import { ForbiddenPage } from "../pages/ForbiddenPage";
 import { StartupPage } from "../pages/StartupPage";
 import { DesignSystemPage } from "../pages/DesignSystemPage";
 import { ProjectStagePage } from "../pages/project/ProjectStagePage";
+import { DashboardPage } from "../pages/dashboard/DashboardPage";
 import { NAV_ITEMS } from "./navigation";
 import { PROJECT_STAGES } from "./projectStages";
 
@@ -213,7 +214,11 @@ export function AppRoutes() {
             key={item.id}
             path={item.path}
             element={
-              <PlaceholderPage title={item.title} description={item.description} priority={item.priority} />
+              item.path === "/" ? (
+                <DashboardPage />
+              ) : (
+                <PlaceholderPage title={item.title} description={item.description} priority={item.priority} />
+              )
             }
           />
         ))}
