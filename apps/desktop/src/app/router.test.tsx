@@ -66,4 +66,14 @@ describe("HashRouter 路由骨架", () => {
     renderAt("/startup");
     expect(screen.getByRole("heading", { name: /正在启动/ })).toBeTruthy();
   });
+
+  it("无权限预留页 /403 可访问（docs/18 §5）", () => {
+    renderAt("/403");
+    expect(screen.getByRole("heading", { name: /无权限访问/ })).toBeTruthy();
+  });
+
+  it("`/scripts` 别名重定向到 `/script` 文案阶段（docs/18 §3.1）", () => {
+    renderAt("/projects/123e4567-e89b-42d3-a567-426614174000/scripts");
+    expect(screen.getByRole("heading", { name: "文案" })).toBeTruthy();
+  });
 });

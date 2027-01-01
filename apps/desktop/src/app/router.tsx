@@ -1,8 +1,9 @@
 import { lazy, Suspense } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useParams } from "react-router-dom";
 import { AppShell } from "../shared/layout/AppShell";
 import { PlaceholderPage } from "../pages/PlaceholderPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
+import { ForbiddenPage } from "../pages/ForbiddenPage";
 import { StartupPage } from "../pages/StartupPage";
 import { DesignSystemPage } from "../pages/DesignSystemPage";
 import { ProjectStagePage } from "../pages/project/ProjectStagePage";
@@ -193,6 +194,12 @@ const EXTRA_PLACEHOLDERS: readonly PlaceholderRoute[] = [
   },
 ];
 
+/** docs/18 §3.1：`/scripts` 为 `/script` 文案阶段的别名，按 projectId 重定向到此。 */
+function ScriptStageAliasRedirect() {
+  const { projectId } = useParams<{ projectId: string }>();
+  return <Navigate to={`/projects/${projectId ?? ""}/script`} replace />;
+}
+
 /**
  * 集中式路由表（docs/18 §1.2：HashRouter + 集中式路由表 + TanStack Query 数据加载）。
  * 本卡交付骨架：一级导航、项目 14 阶段、独立模块与系统管理子路由占位 + 404 / 启动状态页。
@@ -226,6 +233,8 @@ export function AppRoutes() {
         ))}
 
         <Route path="/projects/:projectId" element={<Navigate to="overview" replace />} />
+        {/* docs/18 §3.1：`/scripts` 为 `/script` 文案阶段的别名，重定向到此。 */}
+        <Route path="/projects/:projectId/scripts" element={<ScriptStageAliasRedirect />} />
         {PROJECT_STAGES.map((stage) => (
           <Route
             key={stage.slug}
@@ -248,6 +257,7 @@ export function AppRoutes() {
           }
         />
         <Route path="/startup" element={<StartupPage />} />
+        <Route path="/403" element={<ForbiddenPage />} />
         <Route path="/404" element={<NotFoundPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>

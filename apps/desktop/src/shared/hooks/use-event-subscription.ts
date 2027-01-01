@@ -1,0 +1,52 @@
+/**
+ * 事件订阅 Hook（docs/17 §6.1/§8、M0-N-04）。
+ *
+ * - `useCreatorEvent`：组件级订阅指定事件类型，卸载自动退订，StrictMode 双挂载不残留；
+ * - `useCreatorEventsBootstrap`：应用级挂载单一 Tauri 事件源到总线，只挂载一次。
+ */
+
+import { useEffect, type DependencyList } from "react";
+import { attachCreatorEventSource } from "../events/channel";
+import { creatorEventBus, type EventHandler } from "../events/event-bus";
+
+export function useCreatorEvent(
+  eventType: string,
+  handler: EventHandler,
+  deps?: DependencyList,
+): void {
+  useEffect(
+    () => {
+      const unsubscribe = creatorEventBus.subscribe(eventType, handler);
+      return unsubscribe;
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [eventType, ...(deps ?? [])],
+  );
+}
+
+export function useCreatorEventsBootstrap(): void {
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let cancelled = false;
+
+    attachCreatorEventSource((event) => {
+      creatorEventBus.dispatch(event);
+    })
+      .then((cleanup) => {
+        if (cancelled) {
+          cleanup();
+          return;
+        }
+        unlisten = cleanup;
+      })
+      .catch((error) => {
+        // 渲染进程未接入 Tauri 运行时（如测试环境）时不阻断应用启动。
+        console.error("[events] 挂载事件源失败", error);
+      });
+
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, []);
+}
