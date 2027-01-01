@@ -81,6 +81,3 @@ CREATE TABLE IF NOT EXISTS account_platform_settings (
     CHECK (length(setting_code) > 0)
 );
 
--- 0002 建审计表时遗漏 docs/16 §9.1 要求的 trace_id 关联列；0100 以纯加列方式补齐
--- （不改写 0002 已合并迁移）。trace_id 与 correlation_id / request_id 同属调用链路关联字段。
-ALTER TABLE audit_logs ADD COLUMN trace_id TEXT;

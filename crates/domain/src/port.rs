@@ -6,6 +6,11 @@
 
 use shared::audit::AuditEntry;
 use shared::error::AppError;
+use shared::pagination::{PageResult, ValidatedPage};
+use shared::system::{
+    AuditLogEntry, DatabaseStatus, MigrationEntry, NotificationEntry, SettingEntry,
+    SettingUpdateItem, SystemLogEntry,
+};
 
 /// System clock port; all timestamps are produced as UTC ISO-8601 strings.
 pub trait Clock {
@@ -65,6 +70,66 @@ where
             Err(err)
         }
     }
+}
+
+/// System settings repository port (docs/04 §5.14 `system_settings`).
+#[allow(async_fn_in_trait)]
+pub trait SystemSettingsRepository {
+    /// Lists all stored settings; values are redacted on the read path.
+    async fn list(&self) -> Result<Vec<SettingEntry>, AppError>;
+
+    /// Upserts a batch of settings and records one audit entry in the same boundary.
+    async fn update(&self, items: &[SettingUpdateItem], audit: &AuditEntry)
+        -> Result<(), AppError>;
+}
+
+/// System log read port (docs/04 §5.14 `system_logs`, docs/16 §9.2).
+#[allow(async_fn_in_trait)]
+pub trait SystemLogRepository {
+    async fn list(
+        &self,
+        level: Option<&str>,
+        page: &ValidatedPage,
+    ) -> Result<PageResult<SystemLogEntry>, AppError>;
+}
+
+/// Audit log read port (docs/04 §5.14 `audit_logs`, docs/16 §9.1).
+#[allow(async_fn_in_trait)]
+pub trait AuditLogRepository {
+    async fn list(
+        &self,
+        resource_type: Option<&str>,
+        action_type: Option<&str>,
+        page: &ValidatedPage,
+    ) -> Result<PageResult<AuditLogEntry>, AppError>;
+}
+
+/// Notification repository port (docs/04 V1.2 §`notifications`, PRD CORE-004).
+#[allow(async_fn_in_trait)]
+pub trait NotificationRepository {
+    async fn list(
+        &self,
+        only_unread: bool,
+        page: &ValidatedPage,
+    ) -> Result<PageResult<NotificationEntry>, AppError>;
+
+    /// Marks one notification read; unknown id maps to `NOT_FOUND`.
+    async fn mark_read(&self, id: &str) -> Result<(), AppError>;
+
+    /// Marks every unread notification read; returns the number affected.
+    async fn mark_all_read(&self) -> Result<u32, AppError>;
+
+    /// Counts unread notifications.
+    async fn unread_count(&self) -> Result<u32, AppError>;
+}
+
+/// Migration record read port (docs/04 §5.14 `database_migrations`).
+#[allow(async_fn_in_trait)]
+pub trait MigrationRepository {
+    async fn list(&self, page: &ValidatedPage) -> Result<PageResult<MigrationEntry>, AppError>;
+
+    /// Read-only database status summary; no absolute file path is exposed.
+    async fn database_status(&self) -> Result<DatabaseStatus, AppError>;
 }
 
 #[cfg(test)]

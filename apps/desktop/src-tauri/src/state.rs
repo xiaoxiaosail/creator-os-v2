@@ -4,9 +4,15 @@
 //! root）。在此之前 [`AppState::account_handles`] 为 `None`，账号命令返回
 //! `INTERNAL_ERROR` 安全错误，不暴露内部细节。
 
-use application::{CreatorAccountService, PlatformService};
+use std::sync::Arc;
+
+use application::{CreatorAccountService, PlatformService, SystemService};
 use infra_sqlite::account::{SqliteCreatorAccountRepository, SqlitePlatformRepository};
 use infra_sqlite::audit::SqliteAuditRepository;
+use infra_sqlite::repository::{
+    SqliteAuditLogRepository, SqliteMigrationRepository, SqliteNotificationRepository,
+    SqliteSettingsRepository, SqliteSystemLogRepository,
+};
 
 /// 账号域已装配的服务句柄（仓储 + 审计适配器已绑定连接池）。
 pub struct AccountHandles {
@@ -18,8 +24,19 @@ pub struct AccountHandles {
     >,
 }
 
+/// Concrete system service type shared by the system commands.
+pub type AppSystemService = SystemService<
+    SqliteSettingsRepository,
+    SqliteSystemLogRepository,
+    SqliteAuditLogRepository,
+    SqliteNotificationRepository,
+    SqliteMigrationRepository,
+>;
+
 /// Shared application state managed by Tauri.
 #[derive(Default)]
 pub struct AppState {
+    /// Initialized during startup setup; commands read it via [`tauri::State`].
+    pub service: Option<Arc<AppSystemService>>,
     pub account_handles: Option<AccountHandles>,
 }

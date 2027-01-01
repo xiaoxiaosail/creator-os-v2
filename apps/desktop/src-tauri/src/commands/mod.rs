@@ -10,6 +10,16 @@ use tauri_specta::{collect_commands, Builder};
 pub fn register(builder: Builder<Wry>) -> Builder<Wry> {
     builder.commands(collect_commands![
         system::app_ping,
+        system::settings_get,
+        system::settings_update,
+        system::system_log_list,
+        system::audit_log_list,
+        system::app_bootstrap,
+        system::database_status_get,
+        system::database_migration_list,
+        system::notification_list,
+        system::notification_mark_read,
+        system::notification_mark_all_read,
         account::platform_list,
         account::account_list,
         account::account_get,

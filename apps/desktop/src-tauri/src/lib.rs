@@ -3,7 +3,17 @@
 mod commands;
 mod state;
 
+use std::sync::Arc;
+
+use application::SystemService;
+use infra_sqlite::connection;
+use infra_sqlite::migrations::MigrationRunner;
+use infra_sqlite::repository::{
+    SqliteAuditLogRepository, SqliteMigrationRepository, SqliteNotificationRepository,
+    SqliteSettingsRepository, SqliteSystemLogRepository,
+};
 use state::AppState;
+use tauri::Manager;
 use tauri_specta::Builder;
 
 /// Builds the tauri-specta builder and registers every IPC command exactly once.
@@ -13,15 +23,54 @@ pub fn builder() -> Builder<tauri::Wry> {
 
 /// Runs the Creator OS desktop application.
 pub fn run() {
-    let specta_builder = builder();
+    init_tracing();
 
     let result = tauri::Builder::default()
-        .manage(AppState::default())
-        .invoke_handler(specta_builder.invoke_handler())
+        .setup(|app| {
+            let data_dir = app.path().app_data_dir()?;
+            std::fs::create_dir_all(&data_dir)?;
+            let db_path = data_dir.join("creator-os.db");
+
+            // Startup connection + migration run are synchronous relative to window
+            // creation; long NAS / health / index checks stay backgrounded (docs/06 §17.2).
+            let pool =
+                tauri::async_runtime::block_on(async { connection::connect(&db_path).await })?;
+            let runner = MigrationRunner::new(env!("CARGO_PKG_VERSION"));
+            tauri::async_runtime::block_on(async { runner.run(&pool).await })?;
+
+            let pool = Arc::new(pool);
+            let service = Arc::new(SystemService::new(
+                SqliteSettingsRepository::new(pool.clone()),
+                SqliteSystemLogRepository::new(pool.clone()),
+                SqliteAuditLogRepository::new(pool.clone()),
+                SqliteNotificationRepository::new(pool.clone()),
+                SqliteMigrationRepository::new(pool),
+            ));
+            app.manage(AppState {
+                service: Some(service),
+                account_handles: None,
+            });
+            Ok(())
+        })
+        .invoke_handler(builder().invoke_handler())
         .run(tauri::generate_context!());
 
     if let Err(error) = result {
         eprintln!("Creator OS failed to start: {error}");
         std::process::exit(1);
     }
+}
+
+/// Initializes the structured tracing subscriber (docs/06 §13.2).
+///
+/// Level comes from `CREATOR_OS_LOG` (EnvFilter syntax), defaulting to `info`.
+/// Secrets are redacted at the audit/log persistence layer, not by the subscriber.
+fn init_tracing() {
+    use tracing_subscriber::EnvFilter;
+    let filter =
+        EnvFilter::try_from_env("CREATOR_OS_LOG").unwrap_or_else(|_| EnvFilter::new("info"));
+    let _ = tracing_subscriber::fmt()
+        .with_env_filter(filter)
+        .with_target(true)
+        .try_init();
 }

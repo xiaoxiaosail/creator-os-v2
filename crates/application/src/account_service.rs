@@ -473,6 +473,22 @@ mod tests {
     use shared::pagination::PageRequest;
     use std::collections::HashMap;
     use std::sync::Mutex;
+    use std::task::{Context, Poll, Waker};
+
+    /// 同步执行一个已就绪的测试 future（fake 仓储仅操作 std 集合，无真实 I/O，
+    /// 因此无需在 application 层引入 tokio 运行时；边界脚本禁止 application
+    /// 依赖 tokio，异步端口的真实调度由 infra 适配器在其运行时内完成）。
+    fn block_on<F: std::future::Future>(future: F) -> F::Output {
+        let waker = Waker::noop();
+        let mut cx = Context::from_waker(waker);
+        let mut future = std::pin::pin!(future);
+        loop {
+            match future.as_mut().poll(&mut cx) {
+                Poll::Ready(output) => return output,
+                Poll::Pending => std::thread::yield_now(),
+            }
+        }
+    }
 
     struct FakePlatformRepo {
         active: HashMap<String, Platform>,
@@ -658,10 +674,10 @@ mod tests {
         }
     }
 
-    #[tokio::test]
-    async fn create_succeeds_and_records_audit() {
+    #[test]
+    fn create_succeeds_and_records_audit() {
         let service = build_service();
-        let account = service.create(base_create()).await.expect("create ok");
+        let account = block_on(service.create(base_create())).expect("create ok");
         assert_eq!(account.status, AccountStatus::Active);
         assert_eq!(account.revision, 1);
 
@@ -672,55 +688,53 @@ mod tests {
         assert!(audits[0].after_snapshot.is_some());
     }
 
-    #[tokio::test]
-    async fn create_rejects_empty_name() {
+    #[test]
+    fn create_rejects_empty_name() {
         let service = build_service();
         let mut input = base_create();
         input.name = "   ".to_owned();
-        let err = service.create(input).await.expect_err("must reject");
+        let err = block_on(service.create(input)).expect_err("must reject");
         assert_eq!(err.code, "VALIDATION_FAILED");
     }
 
-    #[tokio::test]
-    async fn create_rejects_missing_platform() {
+    #[test]
+    fn create_rejects_missing_platform() {
         let service = build_service();
         let mut input = base_create();
         input.platform_id = "no-such".to_owned();
-        let err = service.create(input).await.expect_err("must reject");
+        let err = block_on(service.create(input)).expect_err("must reject");
         assert_eq!(err.code, "PRECONDITION_FAILED");
     }
 
-    #[tokio::test]
-    async fn get_not_found_returns_not_found() {
+    #[test]
+    fn get_not_found_returns_not_found() {
         let service = build_service();
-        let err = service.get("missing").await.expect_err("must reject");
+        let err = block_on(service.get("missing")).expect_err("must reject");
         assert_eq!(err.code, "NOT_FOUND");
     }
 
-    #[tokio::test]
-    async fn update_bumps_revision_and_audits_before_after() {
+    #[test]
+    fn update_bumps_revision_and_audits_before_after() {
         let service = build_service();
-        let created = service.create(base_create()).await.expect("create ok");
+        let created = block_on(service.create(base_create())).expect("create ok");
 
-        let updated = service
-            .update(UpdateAccountInput {
-                id: created.id.clone(),
-                expected_revision: 1,
-                name: Some("新名字".to_owned()),
-                account_type: None,
-                homepage_url: None,
-                positioning: None,
-                content_direction: None,
-                target_audience: None,
-                content_style: None,
-                operation_goal: None,
-                business_goal: None,
-                update_frequency: None,
-                description: None,
-                note: None,
-            })
-            .await
-            .expect("update ok");
+        let updated = block_on(service.update(UpdateAccountInput {
+            id: created.id.clone(),
+            expected_revision: 1,
+            name: Some("新名字".to_owned()),
+            account_type: None,
+            homepage_url: None,
+            positioning: None,
+            content_direction: None,
+            target_audience: None,
+            content_style: None,
+            operation_goal: None,
+            business_goal: None,
+            update_frequency: None,
+            description: None,
+            note: None,
+        }))
+        .expect("update ok");
         assert_eq!(updated.revision, 2);
         assert_eq!(updated.name, "新名字");
 
@@ -731,102 +745,90 @@ mod tests {
         assert!(last.after_snapshot.is_some());
     }
 
-    #[tokio::test]
-    async fn update_stale_revision_is_optimistic_lock_failed() {
+    #[test]
+    fn update_stale_revision_is_optimistic_lock_failed() {
         let service = build_service();
-        let created = service.create(base_create()).await.expect("create ok");
-        let err = service
-            .update(UpdateAccountInput {
-                id: created.id.clone(),
-                expected_revision: 99,
-                name: Some("新名字".to_owned()),
-                account_type: None,
-                homepage_url: None,
-                positioning: None,
-                content_direction: None,
-                target_audience: None,
-                content_style: None,
-                operation_goal: None,
-                business_goal: None,
-                update_frequency: None,
-                description: None,
-                note: None,
-            })
-            .await
-            .expect_err("must reject");
+        let created = block_on(service.create(base_create())).expect("create ok");
+        let err = block_on(service.update(UpdateAccountInput {
+            id: created.id.clone(),
+            expected_revision: 99,
+            name: Some("新名字".to_owned()),
+            account_type: None,
+            homepage_url: None,
+            positioning: None,
+            content_direction: None,
+            target_audience: None,
+            content_style: None,
+            operation_goal: None,
+            business_goal: None,
+            update_frequency: None,
+            description: None,
+            note: None,
+        }))
+        .expect_err("must reject");
         assert_eq!(err.code, "OPTIMISTIC_LOCK_FAILED");
     }
 
-    #[tokio::test]
-    async fn archive_then_archive_again_is_invalid_state() {
+    #[test]
+    fn archive_then_archive_again_is_invalid_state() {
         let service = build_service();
-        let created = service.create(base_create()).await.expect("create ok");
+        let created = block_on(service.create(base_create())).expect("create ok");
 
-        let archived = service
-            .archive(ArchiveAccountInput {
-                id: created.id.clone(),
-                expected_revision: 1,
-            })
-            .await
-            .expect("archive ok");
+        let archived = block_on(service.archive(ArchiveAccountInput {
+            id: created.id.clone(),
+            expected_revision: 1,
+        }))
+        .expect("archive ok");
         assert_eq!(archived.status, AccountStatus::Archived);
         assert_eq!(archived.revision, 2);
 
-        let err = service
-            .archive(ArchiveAccountInput {
-                id: created.id.clone(),
-                expected_revision: 2,
-            })
-            .await
-            .expect_err("must reject");
+        let err = block_on(service.archive(ArchiveAccountInput {
+            id: created.id.clone(),
+            expected_revision: 2,
+        }))
+        .expect_err("must reject");
         assert_eq!(err.code, "INVALID_STATE");
     }
 
-    #[tokio::test]
-    async fn archived_account_cannot_be_edited() {
+    #[test]
+    fn archived_account_cannot_be_edited() {
         let service = build_service();
-        let created = service.create(base_create()).await.expect("create ok");
-        service
-            .archive(ArchiveAccountInput {
-                id: created.id.clone(),
-                expected_revision: 1,
-            })
-            .await
-            .expect("archive ok");
+        let created = block_on(service.create(base_create())).expect("create ok");
+        block_on(service.archive(ArchiveAccountInput {
+            id: created.id.clone(),
+            expected_revision: 1,
+        }))
+        .expect("archive ok");
 
-        let err = service
-            .update(UpdateAccountInput {
-                id: created.id.clone(),
-                expected_revision: 2,
-                name: Some("改名".to_owned()),
-                account_type: None,
-                homepage_url: None,
-                positioning: None,
-                content_direction: None,
-                target_audience: None,
-                content_style: None,
-                operation_goal: None,
-                business_goal: None,
-                update_frequency: None,
-                description: None,
-                note: None,
-            })
-            .await
-            .expect_err("must reject");
+        let err = block_on(service.update(UpdateAccountInput {
+            id: created.id.clone(),
+            expected_revision: 2,
+            name: Some("改名".to_owned()),
+            account_type: None,
+            homepage_url: None,
+            positioning: None,
+            content_direction: None,
+            target_audience: None,
+            content_style: None,
+            operation_goal: None,
+            business_goal: None,
+            update_frequency: None,
+            description: None,
+            note: None,
+        }))
+        .expect_err("must reject");
         assert_eq!(err.code, "INVALID_STATE");
     }
 
-    #[tokio::test]
-    async fn list_filters_by_status() {
+    #[test]
+    fn list_filters_by_status() {
         let service = build_service();
-        let created = service.create(base_create()).await.expect("create ok");
-        service
-            .archive(ArchiveAccountInput {
-                id: created.id.clone(),
-                expected_revision: 1,
-            })
-            .await
-            .expect("archive ok");
+        let created = block_on(service.create(base_create())).expect("create ok");
+        block_on(service.archive(ArchiveAccountInput {
+            id: created.id.clone(),
+            expected_revision: 1,
+        }))
+        .expect("archive ok");
 
         let page = PageRequest {
             page: None,
@@ -836,28 +838,24 @@ mod tests {
         }
         .validated(&TraceId::generate())
         .expect("page");
-        let active = service
-            .list(
-                &AccountListQuery {
-                    platform_id: None,
-                    status: Some(AccountStatus::Active),
-                },
-                &page,
-            )
-            .await
-            .expect("list ok");
+        let active = block_on(service.list(
+            &AccountListQuery {
+                platform_id: None,
+                status: Some(AccountStatus::Active),
+            },
+            &page,
+        ))
+        .expect("list ok");
         assert_eq!(active.total, 0);
 
-        let archived = service
-            .list(
-                &AccountListQuery {
-                    platform_id: None,
-                    status: Some(AccountStatus::Archived),
-                },
-                &page,
-            )
-            .await
-            .expect("list ok");
+        let archived = block_on(service.list(
+            &AccountListQuery {
+                platform_id: None,
+                status: Some(AccountStatus::Archived),
+            },
+            &page,
+        ))
+        .expect("list ok");
         assert_eq!(archived.total, 1);
     }
 }
