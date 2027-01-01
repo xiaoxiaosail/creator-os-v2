@@ -6,6 +6,7 @@ pub mod audit_service;
 pub mod backup_restore_service;
 pub mod platform_service;
 pub mod project_service;
+pub mod research_service;
 pub mod system_service;
 pub mod topic_service;
 
@@ -18,6 +19,14 @@ pub use platform_service::PlatformService;
 pub use project_service::{
     AdvanceStageInput, ArchiveProjectInput, CreateNoteInput, CreateProjectInput, CreateTaskInput,
     ProjectService, UpdateProjectInput, UpdateTaskInput,
+};
+pub use research_service::{
+    ClaimEvidenceLinkService, CreateClaimEvidenceLinkInput, CreateResearchClaimInput,
+    CreateResearchEvidenceInput, CreateResearchReportInput, CreateResearchSourceInput,
+    CreateResearchTaskInput, ResearchClaimService, ResearchEvidenceService, ResearchLinkService,
+    ResearchReportService, ResearchSourceService, ResearchTaskService, RestoreReportVersionInput,
+    ReviewResearchReportInput, TopicResearchLinkInput, UpdateResearchSourceInput,
+    UpdateResearchTaskInput,
 };
 pub use system_service::SystemService;
 pub use topic_service::{
