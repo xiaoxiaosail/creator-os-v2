@@ -3,6 +3,7 @@
 //! 口径（docs/10 §6、§7；docs/06 §9.2、§9.4）：
 //! - 领取为单条原子条件更新；租约心跳超时的在跑任务在启动时回收重领；
 //! - 可重试错误按指数退避进入 `retry_scheduled`，达 `max_attempts` 落终态；
+//!   不可重试错误（业务校验、配置缺失、未注册处理器）直接落 `failed` 终态，不再入队；
 //! - 处理器注册表按 `job_code` / `event_type` 分发；P0 单 Worker 轮询模型；
 //! - 本层不直接读写业务表，副作用幂等由调用方经幂等键兜底。
 
@@ -150,10 +151,12 @@ where
             match outcome {
                 Ok(()) => self.outbox.mark_published(&event.id, &now).await?,
                 Err(err) => {
+                    let retryable = err.metadata().map(|m| m.is_retryable()).unwrap_or(false);
                     self.outbox
                         .mark_failed(
                             &event.id,
                             &err.message,
+                            retryable,
                             &now,
                             self.config.max_outbox_attempts,
                         )
@@ -180,6 +183,7 @@ where
                     &job.id,
                     ErrorCode::JOB_NOT_RETRYABLE.code,
                     "未注册的任务处理器",
+                    false,
                     None,
                     &now,
                 )
@@ -205,7 +209,14 @@ where
                 let retryable = err.metadata().map(|m| m.is_retryable()).unwrap_or(false);
                 let retry_after = retryable.then(|| backoff_ms(job.attempt_count));
                 self.jobs
-                    .mark_failed(&job.id, err.code.as_str(), &err.message, retry_after, &now)
+                    .mark_failed(
+                        &job.id,
+                        err.code.as_str(),
+                        &err.message,
+                        retryable,
+                        retry_after,
+                        &now,
+                    )
                     .await?;
             }
         }

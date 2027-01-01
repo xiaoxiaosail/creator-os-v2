@@ -281,13 +281,16 @@ pub trait BackgroundJobRepository {
         now: &str,
     ) -> impl Future<Output = Result<(), AppError>> + Send;
 
-    /// 标记失败：未达 `max_attempts` 时按 `retry_after_ms` 进入 `retry_scheduled`
-    /// （退避时间为空则回到 `pending`）；达上限置 `failed` 终态。
+    /// 标记失败：`retryable = false`（业务校验、配置缺失等不可重试错误）直接落
+    /// `failed` 终态、清锁、不写 `next_retry_at`，不受剩余 attempt 数影响；
+    /// `retryable = true` 且未达 `max_attempts` 时按 `retry_after_ms` 进入
+    /// `retry_scheduled`（退避时间为空则回到 `pending`），达上限置 `failed` 终态。
     fn mark_failed(
         &self,
         id: &str,
         error_code: &str,
         error_message: &str,
+        retryable: bool,
         retry_after_ms: Option<i64>,
         now: &str,
     ) -> impl Future<Output = Result<(), AppError>> + Send;
@@ -379,12 +382,14 @@ pub trait OutboxRepository {
         now: &str,
     ) -> impl Future<Output = Result<(), AppError>> + Send;
 
-    /// 记录一次派发失败：`attempt_count` 加一；达 `max_attempts` 置 `failed`，
+    /// 记录一次派发失败：`attempt_count` 加一；`retryable = false`（如未注册处理器）
+    /// 直接置 `failed` 终态；`retryable = true` 时达 `max_attempts` 置 `failed`，
     /// 否则回到 `pending` 等待下次派发。
     fn mark_failed(
         &self,
         id: &str,
         error: &str,
+        retryable: bool,
         now: &str,
         max_attempts: u32,
     ) -> impl Future<Output = Result<(), AppError>> + Send;

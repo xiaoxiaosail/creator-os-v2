@@ -21,6 +21,8 @@ const IDEMPOTENCY_SCOPE: &str = "background_job";
 const DEFAULT_MAX_ATTEMPTS: i32 = 3;
 /// 允许的最大尝试次数上限。
 const MAX_ATTEMPTS_CAP: i32 = 10;
+/// 允许的后台任务队列（docs/10 §6.3：default / ai / import / backup / index）。
+const ALLOWED_QUEUES: [&str; 5] = ["default", "ai", "import", "backup", "index"];
 
 /// 提交后台任务入参。
 #[derive(Debug, Clone)]
@@ -65,7 +67,16 @@ where
         let queue_name = input
             .queue_name
             .filter(|q| !q.trim().is_empty())
+            .map(|q| q.trim().to_owned())
             .unwrap_or_else(|| "default".to_owned());
+        if !ALLOWED_QUEUES.contains(&queue_name.as_str()) {
+            return Err(AppError::new(
+                ErrorCode::VALIDATION_FAILED,
+                "queue_name 不在允许的队列集合",
+                Some(json!({ "field": "queue_name", "allowed": ALLOWED_QUEUES })),
+                trace.clone(),
+            ));
+        }
         let max_attempts = input
             .max_attempts
             .unwrap_or(DEFAULT_MAX_ATTEMPTS)
@@ -174,12 +185,10 @@ where
         }
     }
 
-    /// 手动重试失败任务；终态任务返回 `JOB_NOT_RETRYABLE`。
-    pub async fn retry(&self, id: &str, trace: &TraceId) -> Result<BackgroundJobRecord, AppError> {
-        self.jobs
-            .retry(id, &current_timestamp_iso())
-            .await
-            .map_err(|_| AppError::from_code(ErrorCode::JOB_NOT_RETRYABLE, trace.clone()))
+    /// 手动重试失败任务；终态任务返回 `JOB_NOT_RETRYABLE`，任务不存在返回 `NOT_FOUND`。
+    /// 仓储层错误按原错误码透传，不再统一掩盖为 `JOB_NOT_RETRYABLE`。
+    pub async fn retry(&self, id: &str, _trace: &TraceId) -> Result<BackgroundJobRecord, AppError> {
+        self.jobs.retry(id, &current_timestamp_iso()).await
     }
 }
 

@@ -117,7 +117,7 @@ async fn failure_retries_until_max_attempts_then_terminal_failed() {
         .await
         .expect("claim");
     h.jobs
-        .mark_failed(&created.id, "DB_BUSY", "busy", Some(1_000), &now)
+        .mark_failed(&created.id, "DB_BUSY", "busy", true, Some(1_000), &now)
         .await
         .expect("first failure");
 
@@ -142,7 +142,7 @@ async fn failure_retries_until_max_attempts_then_terminal_failed() {
         .await
         .expect("claim retry");
     h.jobs
-        .mark_failed(&created.id, "DB_CORRUPT", "corrupt", None, &now)
+        .mark_failed(&created.id, "DB_CORRUPT", "corrupt", false, None, &now)
         .await
         .expect("second failure");
     let terminal = h
@@ -153,6 +153,86 @@ async fn failure_retries_until_max_attempts_then_terminal_failed() {
         .expect("row");
     assert_eq!(terminal.status, BackgroundJobStatus::Failed);
     assert!(terminal.next_retry_at.is_none());
+}
+
+#[tokio::test]
+async fn non_retryable_failure_is_terminal_before_max_attempts() {
+    let h = setup().await;
+    // 剩余次数充足（max=3，首次失败 attempt=1），但不可重试错误必须直接终态。
+    let created = h.jobs.create(new_job(3)).await.expect("create job");
+    let now = current_timestamp_iso();
+    let _ = h
+        .jobs
+        .claim_next(None, "worker", &now)
+        .await
+        .expect("claim");
+    h.jobs
+        .mark_failed(
+            &created.id,
+            "VALIDATION_FAILED",
+            "参数不合法",
+            false,
+            None,
+            &now,
+        )
+        .await
+        .expect("terminal failure");
+
+    let row = h
+        .jobs
+        .find_by_id(&created.id)
+        .await
+        .expect("find")
+        .expect("row");
+    assert_eq!(row.status, BackgroundJobStatus::Failed);
+    assert!(row.next_retry_at.is_none());
+    assert!(row.locked_by.is_none());
+    assert!(row.locked_at.is_none());
+    assert!(row.heartbeat_at.is_none());
+    assert!(row.completed_at.is_some());
+
+    // 终态任务不再被领取。
+    let claimed = h
+        .jobs
+        .claim_next(None, "other-worker", &now)
+        .await
+        .expect("claim");
+    assert!(claimed.is_none());
+}
+
+#[tokio::test]
+async fn outbox_non_retryable_failure_is_terminal_before_max_attempts() {
+    let h = setup().await;
+    let now = current_timestamp_iso();
+    let event = h
+        .outbox
+        .create(domain::repository::NewOutboxEvent {
+            id: Uuid::new_v4().to_string(),
+            aggregate_type: "project".to_owned(),
+            aggregate_id: "p-x".to_owned(),
+            event_type: "project.unknown".to_owned(),
+            event_version: 1,
+            payload_json: "{}".to_owned(),
+        })
+        .await
+        .expect("create event");
+
+    // 不可重试（未注册处理器），即使 max=3、首次失败也直接落 failed。
+    h.outbox
+        .mark_failed(&event.id, "未注册的事件处理器", false, &now, 3)
+        .await
+        .expect("terminal failure");
+
+    let row = sqlx::query_as::<_, (String, i32)>(
+        "SELECT event_status, attempt_count FROM outbox_events WHERE id = ?",
+    )
+    .bind(&event.id)
+    .fetch_one(&h.pool)
+    .await
+    .expect("query");
+    assert_eq!(row.0, OutboxEventStatus::Failed.as_str());
+    assert_eq!(row.1, 1);
+    assert!(h.outbox.claim_pending(10).await.expect("claim").is_empty());
 }
 
 #[tokio::test]
@@ -314,13 +394,13 @@ async fn outbox_publishes_success_and_fails_after_max_attempts() {
         .await
         .expect("create failing event");
     h.outbox
-        .mark_failed(&failing.id, "boom", &now, 2)
+        .mark_failed(&failing.id, "boom", true, &now, 2)
         .await
         .expect("first failure");
     let still_pending = h.outbox.claim_pending(10).await.expect("claim").len();
     assert_eq!(still_pending, 1);
     h.outbox
-        .mark_failed(&failing.id, "boom", &now, 2)
+        .mark_failed(&failing.id, "boom", true, &now, 2)
         .await
         .expect("second failure");
 
@@ -345,7 +425,7 @@ async fn manual_retry_requeues_failed_job_only() {
         .await
         .expect("claim");
     h.jobs
-        .mark_failed(&created.id, "DB_CORRUPT", "corrupt", None, &now)
+        .mark_failed(&created.id, "DB_CORRUPT", "corrupt", false, None, &now)
         .await
         .expect("terminal failure");
 

@@ -267,6 +267,121 @@ async fn retryable_failure_retries_then_terminal_failed() {
 }
 
 #[tokio::test]
+async fn non_retryable_failure_is_terminal_before_max_attempts() {
+    let h = setup().await;
+    let jobs = SqliteBackgroundJobRepository::new(h.pool.clone());
+    let job_service = JobService::new(
+        jobs.clone(),
+        SqliteIdempotencyRepository::new(h.pool.clone()),
+    );
+
+    let mut input = submit_input(None, Some(r#"{"v":1}"#));
+    input.max_attempts = Some(3);
+    let created = job_service
+        .submit(input, &TraceId::generate())
+        .await
+        .expect("submit");
+
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    let mut worker = Worker::new(
+        jobs.clone(),
+        SqliteOutboxRepository::new(h.pool.clone()),
+        WorkerConfig::default(),
+    );
+    worker.register_job_handler(
+        "test.echo",
+        Arc::new(Recorder {
+            calls: calls.clone(),
+            fail: Some((ErrorCode::VALIDATION_FAILED, "参数不合法")),
+        }),
+    );
+
+    worker.poll_jobs().await.expect("poll");
+    let row = jobs
+        .find_by_id(&created.id)
+        .await
+        .expect("find")
+        .expect("row");
+    assert_eq!(row.status, BackgroundJobStatus::Failed);
+    assert!(row.next_retry_at.is_none());
+    assert!(row.locked_by.is_none());
+    assert_eq!(calls.lock().expect("lock").len(), 1);
+
+    // 终态后不再被领取，处理器不会第二次调用。
+    worker.poll_jobs().await.expect("second poll");
+    assert_eq!(calls.lock().expect("lock").len(), 1);
+}
+
+#[tokio::test]
+async fn unregistered_job_handler_lands_in_terminal_failed() {
+    let h = setup().await;
+    let jobs = SqliteBackgroundJobRepository::new(h.pool.clone());
+    let job_service = JobService::new(
+        jobs.clone(),
+        SqliteIdempotencyRepository::new(h.pool.clone()),
+    );
+
+    let created = job_service
+        .submit(submit_input(None, None), &TraceId::generate())
+        .await
+        .expect("submit");
+
+    // 注册一个空 Worker，不注册 "test.echo" 处理器。
+    let worker = Worker::new(
+        jobs.clone(),
+        SqliteOutboxRepository::new(h.pool.clone()),
+        WorkerConfig::default(),
+    );
+    let processed = worker.poll_jobs().await.expect("poll");
+    assert_eq!(processed, 1);
+
+    let row = jobs
+        .find_by_id(&created.id)
+        .await
+        .expect("find")
+        .expect("row");
+    assert_eq!(row.status, BackgroundJobStatus::Failed);
+    assert_eq!(
+        row.error_code.as_deref(),
+        Some(ErrorCode::JOB_NOT_RETRYABLE.code)
+    );
+    assert!(row.next_retry_at.is_none());
+    assert!(row.locked_by.is_none());
+    assert!(jobs
+        .claim_next(None, "w2", &current_timestamp_iso())
+        .await
+        .expect("claim")
+        .is_none());
+}
+
+#[tokio::test]
+async fn unregistered_outbox_event_handler_lands_in_terminal_failed() {
+    let h = setup().await;
+    let outbox = SqliteOutboxRepository::new(h.pool.clone());
+    let outbox_service = OutboxService::new(outbox.clone());
+    outbox_service
+        .record(EventEnvelope::new("test.missing", "test", "e9", None))
+        .await
+        .expect("record");
+
+    let worker = Worker::new(
+        SqliteBackgroundJobRepository::new(h.pool.clone()),
+        outbox,
+        WorkerConfig::default(),
+    );
+    let processed = worker.poll_outbox().await.expect("poll outbox");
+    assert_eq!(processed, 1);
+
+    let row = sqlx::query_as::<_, (String,)>(
+        "SELECT event_status FROM outbox_events WHERE event_type = 'test.missing'",
+    )
+    .fetch_one(&h.pool)
+    .await
+    .expect("query");
+    assert_eq!(row.0, OutboxEventStatus::Failed.as_str());
+}
+
+#[tokio::test]
 async fn cancel_requested_job_finishes_cancelled_without_handler() {
     let h = setup().await;
     let jobs = SqliteBackgroundJobRepository::new(h.pool.clone());

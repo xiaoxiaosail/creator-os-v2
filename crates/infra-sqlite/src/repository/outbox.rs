@@ -156,6 +156,7 @@ impl OutboxRepository for SqliteOutboxRepository {
         &self,
         id: &str,
         error: &str,
+        retryable: bool,
         now: &str,
         max_attempts: u32,
     ) -> impl Future<Output = Result<(), AppError>> + Send {
@@ -175,7 +176,8 @@ impl OutboxRepository for SqliteOutboxRepository {
                     })?;
 
             let next_attempt = current.attempt_count + 1;
-            let terminal = next_attempt >= i32::try_from(max_attempts).unwrap_or(i32::MAX);
+            let terminal =
+                !retryable || next_attempt >= i32::try_from(max_attempts).unwrap_or(i32::MAX);
             let next_status = if terminal { "failed" } else { "pending" };
 
             let result = sqlx::query(

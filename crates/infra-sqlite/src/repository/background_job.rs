@@ -266,6 +266,7 @@ impl BackgroundJobRepository for SqliteBackgroundJobRepository {
         id: &str,
         error_code: &str,
         error_message: &str,
+        retryable: bool,
         retry_after_ms: Option<i64>,
         now: &str,
     ) -> impl Future<Output = Result<(), AppError>> + Send {
@@ -283,8 +284,12 @@ impl BackgroundJobRepository for SqliteBackgroundJobRepository {
                 .ok_or_else(|| AppError::from_code(ErrorCode::NOT_FOUND, TraceId::generate()))?;
             let current: BackgroundJobRecord = current.try_into()?;
 
-            let retryable = current.attempt_count < current.max_attempts;
-            let (next_status, next_retry_at, completed_at) = if retryable {
+            // 不可重试错误直接落 `failed` 终态，不再受剩余 attempt 数影响；
+            // 可重试错误未达上限才进入退避重入队。
+            let terminal = !retryable || current.attempt_count >= current.max_attempts;
+            let (next_status, next_retry_at, completed_at) = if terminal {
+                (BackgroundJobStatus::Failed, None, Some(now.clone()))
+            } else {
                 let retry_at = retry_after_ms.map(|ms| {
                     let base = DateTime::parse_from_rfc3339(&now)
                         .unwrap_or_else(|_| Utc::now().into())
@@ -298,8 +303,6 @@ impl BackgroundJobRepository for SqliteBackgroundJobRepository {
                     BackgroundJobStatus::Pending
                 };
                 (status, retry_at, None)
-            } else {
-                (BackgroundJobStatus::Failed, None, Some(now.clone()))
             };
 
             let result = sqlx::query(
