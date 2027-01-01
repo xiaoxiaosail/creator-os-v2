@@ -1,6 +1,7 @@
 //! Tauri application shell and composition root for Creator OS.
 
 mod commands;
+mod health;
 mod state;
 
 use std::sync::Arc;
@@ -56,6 +57,8 @@ pub fn run() {
                 SqliteNotificationRepository::new(pool.clone()),
                 SqliteMigrationRepository::new(pool.clone()),
             ));
+            // 健康检查服务（W1-06）：连接池与迁移就绪后装配；app_health_get 使用。
+            let health = Arc::new(health::HealthService::new(pool.clone()));
             // 账号域句柄：连接池与迁移就绪后，按仓储 → 适配器 → 服务顺序装配（本卡组合根）。
             let account_handles = AccountHandles::assemble(pool.clone());
             // 项目域句柄：同上装配路径。
@@ -66,6 +69,7 @@ pub fn run() {
                 service: Some(service),
                 backup_service: Some(backup_service),
                 account_handles: Some(account_handles),
+                health: Some(health),
                 project_handles: Some(project_handles),
                 topic_handles: Some(topic_handles),
             });

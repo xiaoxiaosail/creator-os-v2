@@ -7,13 +7,17 @@ interface TopBarProps {
   onTogglePanel: () => void;
   /** 打开命令面板（Ctrl+K 接通；命令列表由 AppShell 提供）。 */
   onOpenPalette: () => void;
+  /** 打开通知中心抽屉（docs/18 §2.3）。 */
+  onOpenNotifications?: () => void;
+  /** 未读通知数；来自 bootstrap 摘要，0 或缺省时不展示角标。 */
+  unreadCount?: number;
 }
 
 /**
  * 顶部栏（docs/03 §2.2、docs/18 §2.3）：Logo、全局搜索入口、快捷创建、通知、
- * 上下文面板开关、设置与用户菜单占位。命令中心 / 通知抽屉由后续任务接入。
+ * 上下文面板开关、设置与用户菜单占位。
  */
-export function TopBar({ panelOpen, onTogglePanel, onOpenPalette }: TopBarProps) {
+export function TopBar({ panelOpen, onTogglePanel, onOpenPalette, onOpenNotifications, unreadCount = 0 }: TopBarProps) {
   return (
     <header className="flex h-[var(--layout-topbar-height)] items-center gap-3 border-b border-border bg-background px-4">
       <Link to="/" className="flex items-center gap-2 font-semibold text-foreground">
@@ -46,11 +50,17 @@ export function TopBar({ panelOpen, onTogglePanel, onOpenPalette }: TopBarProps)
         </button>
         <button
           type="button"
-          aria-label="通知"
-          title="通知中心（骨架占位，由后续任务接入）"
-          className="flex h-9 w-9 items-center justify-center rounded-md text-secondary hover:bg-surface-2"
+          aria-label={unreadCount > 0 ? `通知中心，${unreadCount} 条未读` : "通知中心"}
+          title="通知中心"
+          onClick={onOpenNotifications}
+          className="relative flex h-9 w-9 items-center justify-center rounded-md text-secondary hover:bg-surface-2"
         >
           <Bell className="h-5 w-5" aria-hidden="true" />
+          {unreadCount > 0 ? (
+            <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-medium text-primary-foreground">
+              {unreadCount > 99 ? "99+" : unreadCount}
+            </span>
+          ) : null}
         </button>
         <button
           onClick={onTogglePanel}
