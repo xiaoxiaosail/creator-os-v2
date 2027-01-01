@@ -7,9 +7,9 @@ use sqlx::sqlite::SqliteRow;
 use sqlx::{AssertSqlSafe, Row, SqlitePool, Transaction};
 
 use domain::asset::{
-    Asset, AssetListQuery, AssetLocation, AssetMediaType, AssetRepository, AssetStorageStatus,
-    AssetTagRepository, LocationAvailability, StorageRoot, StorageRootRepository,
-    StorageRootStatus, StorageType, Tag, TagStatus,
+    Asset, AssetListQuery, AssetLocation, AssetMediaType, AssetReferences, AssetRepository,
+    AssetStorageStatus, AssetTagRepository, LocationAvailability, StorageRoot,
+    StorageRootRepository, StorageRootStatus, StorageType, Tag, TagStatus,
 };
 use shared::error::{AppError, ErrorCode};
 use shared::id::new_uuid;
@@ -519,6 +519,82 @@ impl AssetRepository for SqliteAssetRepository {
             .map_err(map_sqlx)?;
         Ok(row.is_some())
     }
+
+    async fn relocate_location(
+        &self,
+        id: &str,
+        storage_root_id: &str,
+        relative_path: &str,
+        availability: LocationAvailability,
+        checked_at: &str,
+    ) -> Result<AssetLocation, AppError> {
+        sqlx::query(
+            "UPDATE asset_locations
+             SET storage_root_id = ?, relative_path = ?, availability_status = ?, last_checked_at = ?
+             WHERE id = ?",
+        )
+        .bind(storage_root_id)
+        .bind(relative_path)
+        .bind(availability.as_str())
+        .bind(checked_at)
+        .bind(id)
+        .execute(&self.pool)
+        .await
+        .map_err(map_sqlx)?;
+        self.find_location_by_id(id)
+            .await?
+            .ok_or_else(|| AppError::from_code(ErrorCode::NOT_FOUND, TraceId::generate()))
+    }
+
+    async fn reference_summary(&self, asset_id: &str) -> Result<AssetReferences, AppError> {
+        let project_row = sqlx::query("SELECT COUNT(*) FROM project_assets WHERE asset_id = ?")
+            .bind(asset_id)
+            .fetch_one(&self.pool)
+            .await
+            .map_err(map_sqlx)?;
+        let shot_row = sqlx::query("SELECT COUNT(*) FROM shot_assets WHERE asset_id = ?")
+            .bind(asset_id)
+            .fetch_one(&self.pool)
+            .await
+            .map_err(map_sqlx)?;
+        let project_count: i64 = project_row.try_get(0).map_err(map_sqlx)?;
+        let shot_count: i64 = shot_row.try_get(0).map_err(map_sqlx)?;
+        Ok(AssetReferences {
+            project_count,
+            shot_count,
+        })
+    }
+
+    async fn delete_asset(&self, asset_id: &str) -> Result<(), AppError> {
+        let mut tx = self.pool.begin().await.map_err(map_sqlx)?;
+        sqlx::query("DELETE FROM asset_tags WHERE asset_id = ?")
+            .bind(asset_id)
+            .execute(&mut *tx)
+            .await
+            .map_err(map_sqlx)?;
+        sqlx::query("DELETE FROM asset_metadata WHERE asset_id = ?")
+            .bind(asset_id)
+            .execute(&mut *tx)
+            .await
+            .map_err(map_sqlx)?;
+        sqlx::query("DELETE FROM asset_hashes WHERE asset_id = ?")
+            .bind(asset_id)
+            .execute(&mut *tx)
+            .await
+            .map_err(map_sqlx)?;
+        sqlx::query("DELETE FROM asset_locations WHERE asset_id = ?")
+            .bind(asset_id)
+            .execute(&mut *tx)
+            .await
+            .map_err(map_sqlx)?;
+        sqlx::query("DELETE FROM assets WHERE id = ?")
+            .bind(asset_id)
+            .execute(&mut *tx)
+            .await
+            .map_err(map_sqlx)?;
+        tx.commit().await.map_err(map_sqlx)?;
+        Ok(())
+    }
 }
 
 /// 标签字典与素材标签关联 SQLite 仓储。
@@ -592,5 +668,82 @@ impl AssetTagRepository for SqliteAssetTagRepository {
         }
         tx.commit().await.map_err(map_sqlx)?;
         Ok(())
+    }
+
+    async fn list_tags(&self) -> Result<Vec<Tag>, AppError> {
+        let sql = format!("SELECT {TAG_COLUMNS} FROM tags ORDER BY tag_code ASC");
+        let rows = sqlx::query(AssertSqlSafe(sql))
+            .fetch_all(&self.pool)
+            .await
+            .map_err(map_sqlx)?;
+        rows.iter().map(row_to_tag).collect()
+    }
+
+    async fn find_tag_by_id(&self, id: &str) -> Result<Option<Tag>, AppError> {
+        let row = sqlx::query(AssertSqlSafe(format!(
+            "SELECT {TAG_COLUMNS} FROM tags WHERE id = ?"
+        )))
+        .bind(id)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(map_sqlx)?;
+        row.map(|row| row_to_tag(&row)).transpose()
+    }
+
+    async fn find_tag_by_code(&self, code: &str) -> Result<Option<Tag>, AppError> {
+        let row = sqlx::query(AssertSqlSafe(format!(
+            "SELECT {TAG_COLUMNS} FROM tags WHERE tag_code = ?"
+        )))
+        .bind(code)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(map_sqlx)?;
+        row.map(|row| row_to_tag(&row)).transpose()
+    }
+
+    async fn create_tag(&self, tag: &Tag) -> Result<(), AppError> {
+        sqlx::query(
+            "INSERT INTO tags (id, tag_code, tag_name, tag_category, description, status, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(&tag.id)
+        .bind(&tag.tag_code)
+        .bind(&tag.tag_name)
+        .bind(&tag.tag_category)
+        .bind(&tag.description)
+        .bind(tag.status.as_str())
+        .bind(&tag.created_at)
+        .bind(&tag.updated_at)
+        .execute(&self.pool)
+        .await
+        .map_err(map_sqlx)?;
+        Ok(())
+    }
+
+    async fn update_tag(&self, tag: &Tag) -> Result<(), AppError> {
+        sqlx::query(
+            "UPDATE tags SET tag_name = ?, tag_category = ?, description = ?, updated_at = ? WHERE id = ?",
+        )
+        .bind(&tag.tag_name)
+        .bind(&tag.tag_category)
+        .bind(&tag.description)
+        .bind(&tag.updated_at)
+        .bind(&tag.id)
+        .execute(&self.pool)
+        .await
+        .map_err(map_sqlx)?;
+        Ok(())
+    }
+
+    async fn archive_tag(&self, id: &str, archived_at: &str) -> Result<Tag, AppError> {
+        sqlx::query("UPDATE tags SET status = 'archived', updated_at = ? WHERE id = ?")
+            .bind(archived_at)
+            .bind(id)
+            .execute(&self.pool)
+            .await
+            .map_err(map_sqlx)?;
+        self.find_tag_by_id(id)
+            .await?
+            .ok_or_else(|| AppError::from_code(ErrorCode::NOT_FOUND, TraceId::generate()))
     }
 }
