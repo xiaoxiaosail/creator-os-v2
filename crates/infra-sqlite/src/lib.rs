@@ -15,6 +15,7 @@ pub mod error;
 pub mod migrations;
 pub mod project;
 pub mod repository;
+pub mod topic;
 
 pub use backup_ops::{BackupPaths, SqliteBackupOperations};
 pub use error::SqliteError;

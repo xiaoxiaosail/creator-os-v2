@@ -7,6 +7,7 @@ use sqlx::SqlitePool;
 
 use domain::account::AccountAuditPort;
 use domain::project::ProjectAuditPort;
+use domain::topic::TopicAuditPort;
 use shared::audit::AuditEntry;
 use shared::error::{AppError, ErrorCode};
 use shared::id::new_uuid;
@@ -15,6 +16,7 @@ use shared::trace::TraceId;
 use crate::account::map_sqlx;
 
 /// SQLite 审计写入适配器。
+#[derive(Clone)]
 pub struct SqliteAuditRepository {
     pool: SqlitePool,
 }
@@ -33,6 +35,12 @@ impl AccountAuditPort for SqliteAuditRepository {
 }
 
 impl ProjectAuditPort for SqliteAuditRepository {
+    async fn record(&self, entry: AuditEntry) -> Result<(), AppError> {
+        self.insert(entry).await
+    }
+}
+
+impl TopicAuditPort for SqliteAuditRepository {
     async fn record(&self, entry: AuditEntry) -> Result<(), AppError> {
         self.insert(entry).await
     }

@@ -8,7 +8,8 @@
 use std::sync::Arc;
 
 use application::{
-    BackupRestoreService, CreatorAccountService, PlatformService, ProjectService, SystemService,
+    BackupRestoreService, CreatorAccountService, InspirationService, PlatformService,
+    ProjectService, SystemService, TopicService,
 };
 use infra_sqlite::account::{SqliteCreatorAccountRepository, SqlitePlatformRepository};
 use infra_sqlite::audit::SqliteAuditRepository;
@@ -19,6 +20,7 @@ use infra_sqlite::repository::{
     SqliteAuditLogRepository, SqliteBackupRepository, SqliteMigrationRepository,
     SqliteNotificationRepository, SqliteSettingsRepository, SqliteSystemLogRepository,
 };
+use infra_sqlite::topic::{SqliteInspirationRepository, SqliteTopicRepository};
 use infra_sqlite::SqliteBackupOperations;
 use shared::error::{AppError, ErrorCode};
 use shared::trace::TraceId;
@@ -96,6 +98,43 @@ pub(crate) fn project_not_ready(trace: &TraceId) -> AppError {
     )
 }
 
+/// 选题 / 灵感域已装配的服务句柄（仓储 + 审计适配器已绑定连接池）。
+pub struct TopicHandles {
+    pub inspiration: InspirationService<SqliteInspirationRepository, SqliteAuditRepository>,
+    pub topic: TopicService<
+        SqliteTopicRepository,
+        SqliteInspirationRepository,
+        SqliteProjectRepository,
+        SqliteAuditRepository,
+    >,
+}
+
+impl TopicHandles {
+    /// 由连接池组装选题域服务句柄（组合根唯一装配点；`lib.rs` setup 与可达性测试共用此构造）。
+    ///
+    /// 构造顺序：选题 / 灵感 / 项目仓储 → 审计适配器 → 灵感服务 / 选题服务。
+    /// 仓储构造本身不触库，不会因数据库状态失败；连接打开与迁移失败已在 setup 前置处理。
+    pub fn assemble(pool: Arc<SqlitePool>) -> Self {
+        let topic_repo = SqliteTopicRepository::new(pool.as_ref().clone());
+        let inspiration_repo = SqliteInspirationRepository::new(pool.as_ref().clone());
+        let project_repo = SqliteProjectRepository::new(pool.as_ref().clone());
+        let audit_repo = SqliteAuditRepository::new(pool.as_ref().clone());
+        Self {
+            inspiration: InspirationService::new(inspiration_repo.clone(), audit_repo.clone()),
+            topic: TopicService::new(topic_repo, inspiration_repo, project_repo, audit_repo),
+        }
+    }
+}
+
+pub(crate) fn topic_not_ready(trace: &TraceId) -> AppError {
+    AppError::new(
+        ErrorCode::INTERNAL_ERROR,
+        "选题服务尚未初始化",
+        None,
+        trace.clone(),
+    )
+}
+
 /// 解析账号域句柄；组合根未装配时返回 `INTERNAL_ERROR` 安全错误。
 pub(crate) fn resolve_handles<'a>(
     state: &'a AppState,
@@ -116,6 +155,17 @@ pub(crate) fn resolve_project_handles<'a>(
         .project_handles
         .as_ref()
         .ok_or_else(|| project_not_ready(trace))
+}
+
+/// 解析选题 / 灵感域句柄；组合根未装配时返回 `INTERNAL_ERROR` 安全错误。
+pub(crate) fn resolve_topic_handles<'a>(
+    state: &'a AppState,
+    trace: &TraceId,
+) -> Result<&'a TopicHandles, AppError> {
+    state
+        .topic_handles
+        .as_ref()
+        .ok_or_else(|| topic_not_ready(trace))
 }
 
 /// Concrete system service type shared by the system commands.
@@ -141,12 +191,14 @@ pub struct AppState {
     /// 健康检查服务（W1-06）；app_health_get 使用，未装配时命令返回安全错误。
     pub health: Option<Arc<crate::health::HealthService>>,
     pub project_handles: Option<ProjectHandles>,
+    pub topic_handles: Option<TopicHandles>,
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use application::CreateAccountInput;
+    use application::{ConvertInspirationInput, CreateAccountInput, CreateInspirationInput};
+    use domain::topic::InspirationListQuery;
     use infra_sqlite::connection::connect;
     use infra_sqlite::migrations::MigrationRunner;
     use shared::pagination::{PageRequest, ValidatedPage};
@@ -199,6 +251,7 @@ mod tests {
             account_handles: Some(handles),
             health: None,
             project_handles: None,
+            topic_handles: None,
         };
 
         // 句柄解析（与命令层 `resolve_handles` 同一取值路径）。
@@ -302,6 +355,7 @@ mod tests {
             account_handles: None,
             health: None,
             project_handles: None,
+            topic_handles: None,
         };
         let trace = TraceId::generate();
         match resolve_handles(&state, &trace) {
@@ -336,8 +390,9 @@ mod tests {
             service: None,
             backup_service: None,
             account_handles: None,
-            project_handles: Some(handles),
             health: None,
+            project_handles: Some(handles),
+            topic_handles: None,
         };
         let resolved = state
             .project_handles
@@ -468,6 +523,92 @@ mod tests {
                 .expect("query audit trace")
         });
         assert_eq!(persisted_trace.as_deref(), Some(trace.as_str()));
+
+        drop(pool);
+        cleanup(&path);
+    }
+
+    /// 装配可达性证据：组合根构造出的选题 / 灵感句柄必须为 `Some`，且经真实临时 SQLite
+    /// 完成灵感创建 → 转选题 → 列表回读链路。
+    #[test]
+    fn assembled_topic_handles_are_reachable_and_succeed_happy_path() {
+        let path = temp_db_path();
+        let pool = tauri::async_runtime::block_on(async {
+            let pool = connect(&path)
+                .await
+                .expect("open temporary sqlite database");
+            MigrationRunner::new("0.0.0-test")
+                .run(&pool)
+                .await
+                .expect("apply migrations on empty database");
+            pool
+        });
+        let pool = Arc::new(pool);
+
+        let handles = TopicHandles::assemble(pool.clone());
+        let state = AppState {
+            service: None,
+            backup_service: None,
+            account_handles: None,
+            health: None,
+            project_handles: None,
+            topic_handles: Some(handles),
+        };
+        let resolved = state
+            .topic_handles
+            .as_ref()
+            .expect("topic_handles 装配后必须为 Some");
+
+        let trace = TraceId::generate();
+        let inspiration = tauri::async_runtime::block_on(async {
+            resolved
+                .inspiration
+                .create(
+                    CreateInspirationInput {
+                        title: "灵感转选题链路".to_owned(),
+                        content: Some("记录真实施工过程".to_owned()),
+                        source_type: None,
+                        source_url: None,
+                        captured_at: None,
+                    },
+                    &trace,
+                )
+                .await
+        })
+        .expect("create inspiration via assembled service");
+
+        let _topic = tauri::async_runtime::block_on(async {
+            resolved
+                .topic
+                .convert_inspiration(
+                    ConvertInspirationInput {
+                        inspiration_id: inspiration.id.clone(),
+                        title: None,
+                        core_angle: None,
+                    },
+                    &trace,
+                )
+                .await
+        })
+        .expect("convert inspiration to topic");
+
+        let page: ValidatedPage = PageRequest {
+            page: None,
+            page_size: None,
+            sort_by: None,
+            sort_order: None,
+        }
+        .validated(&trace)
+        .expect("validate page");
+        let listed = tauri::async_runtime::block_on(async {
+            resolved
+                .inspiration
+                .list(&InspirationListQuery::default(), &page)
+                .await
+        })
+        .expect("list inspirations via assembled service");
+        assert_eq!(listed.total, 1);
+        assert_eq!(listed.items[0].id, inspiration.id);
 
         drop(pool);
         cleanup(&path);

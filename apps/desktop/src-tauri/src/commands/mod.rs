@@ -4,6 +4,7 @@ pub mod account;
 pub mod backup;
 pub mod project;
 pub mod system;
+pub mod topic;
 
 use tauri::Wry;
 use tauri_specta::{collect_commands, Builder};
@@ -44,5 +45,17 @@ pub fn register(builder: Builder<Wry>) -> Builder<Wry> {
         project::project_task_update,
         project::project_note_list,
         project::project_note_create,
+        topic::inspiration_list,
+        topic::inspiration_get,
+        topic::inspiration_create,
+        topic::inspiration_update,
+        topic::inspiration_archive,
+        topic::inspiration_convert_to_topic,
+        topic::topic_list,
+        topic::topic_get,
+        topic::topic_create,
+        topic::topic_update,
+        topic::topic_archive,
+        topic::topic_convert_to_project,
     ])
 }
