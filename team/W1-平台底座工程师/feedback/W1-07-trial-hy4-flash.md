@@ -57,7 +57,7 @@
    - 删除 `0002_logs_and_audit.sql`：`::error::already-merged migration deleted or renamed: ...`，`FAILED: 1 error(s)`，退出码 1。
    - 新增越号段 `4001_bad.sql`：`::error::migration version 4001 outside allocated segments ...`，`FAILED: 1 error(s)`，退出码 1。
    - 恢复干净树：`migration immutability check passed: base=HEAD, immutable=15, current=15, new=0`。
-3. **CI**：PR 提交后回填 GitHub Actions run 号及 `Linux checks and unit tests`、`Windows test, Tauri build and bundle` 两 job 结论。
+3. **CI**：PR #24 代码树提交 `532975d81a44e43406f00643d0ee05f6a9f92415` 的 GitHub Actions run **53089754630**，`Linux checks and unit tests` **pass**（1m44s，含 `Migration checksum and range check` 与 `Migration immutability check`）、`Windows test, Tauri build and bundle` **pass**（4m35s）。本反馈补记 CI 证据后仅产生反馈文字提交，代码树与上述提交一致；最终固定 commit 与其 CI run 号见 PR #24 正文与 checks。
 
 ## 五、偏离申报
 
