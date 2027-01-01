@@ -20,6 +20,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -74,6 +76,11 @@ jobs:
 
       - name: Migration checksum and range check
         run: bash scripts/check_migrations.sh
+
+      - name: Migration immutability check
+        run: bash scripts/check_migration_immutability.sh
+        env:
+          MIGRATION_BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
 
       - name: Bindings check
         run: pnpm bindings:check
