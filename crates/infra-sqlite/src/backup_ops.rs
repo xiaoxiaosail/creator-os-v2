@@ -15,8 +15,8 @@
 //! (docs/16 §3.1).
 
 use std::path::{Component, Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 use hex::encode as hex_encode;
 use sha2::{Digest, Sha256};
@@ -478,7 +478,9 @@ fn hash_file(path: &Path) -> Result<(String, u64), AppError> {
 fn collect_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), AppError> {
     for entry in std::fs::read_dir(dir).map_err(map_io(ErrorCode::BACKUP_FAILED))? {
         let entry = entry.map_err(map_io(ErrorCode::BACKUP_FAILED))?;
-        let file_type = entry.file_type().map_err(map_io(ErrorCode::BACKUP_FAILED))?;
+        let file_type = entry
+            .file_type()
+            .map_err(map_io(ErrorCode::BACKUP_FAILED))?;
         // Reject symlinks / directory junctions: they may point outside the
         // storage root and must not be followed into the backup (docs/16 §5.1).
         if file_type.is_symlink() {

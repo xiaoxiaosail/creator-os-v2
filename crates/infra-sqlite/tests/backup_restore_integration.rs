@@ -233,7 +233,10 @@ async fn restore_reinstates_database_and_assets_after_pre_backup() {
         .restore_backup(&record)
         .await
         .expect("physical restore");
-    assert!(report.restart_required, "database restore invalidates the pool");
+    assert!(
+        report.restart_required,
+        "database restore invalidates the pool"
+    );
 
     // 重开连接池，校验恢复后的业务数据与资产。
     let reopened = connect(&harness.db_path).await.expect("reopen database");
@@ -473,9 +476,17 @@ async fn restore_execute_service_round_trip_marks_restart_required() {
     // 前置备份物理产物保留在备份根下。
     let pre_backup_manifest = harness
         .backup_root
-        .join(result.pre_restore_backup_id.as_ref().expect("pre restore id"))
+        .join(
+            result
+                .pre_restore_backup_id
+                .as_ref()
+                .expect("pre restore id"),
+        )
         .join("manifest.json");
-    assert!(pre_backup_manifest.exists(), "pre-restore backup artifact retained");
+    assert!(
+        pre_backup_manifest.exists(),
+        "pre-restore backup artifact retained"
+    );
 
     // 池已失效：后续备份/恢复写入被拒绝，错误信封携带 restart_required 标记。
     let guard_err = harness
@@ -492,7 +503,9 @@ async fn restore_execute_service_round_trip_marks_restart_required() {
         .expect_err("write rejected after restore");
     assert_eq!(guard_err.code, "PRECONDITION_FAILED");
     assert_eq!(
-        guard_err.details.and_then(|d| d.get("restart_required").cloned()),
+        guard_err
+            .details
+            .and_then(|d| d.get("restart_required").cloned()),
         Some(serde_json::Value::from(true))
     );
 
@@ -530,8 +543,7 @@ async fn restore_rejects_manifest_traversal_path() {
     let mut manifest: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&manifest_path).expect("read manifest"))
             .expect("parse manifest");
-    manifest["assets"][0]["relative_path"] =
-        serde_json::Value::from("../escape.txt".to_string());
+    manifest["assets"][0]["relative_path"] = serde_json::Value::from("../escape.txt".to_string());
     std::fs::write(
         &manifest_path,
         serde_json::to_vec_pretty(&manifest).expect("serialize tampered manifest"),
@@ -551,7 +563,11 @@ async fn restore_rejects_manifest_traversal_path() {
     assert_eq!(err.code, "PATH_NOT_ALLOWED");
 
     // 资产根之外不得产生恢复产物。
-    let escaped = harness.assets_root.parent().expect("data dir").join("escape.txt");
+    let escaped = harness
+        .assets_root
+        .parent()
+        .expect("data dir")
+        .join("escape.txt");
     assert!(!escaped.exists(), "no file escaped assets root");
 }
 
@@ -562,14 +578,11 @@ async fn backup_rejects_symlink_asset() {
     let trace = TraceId::generate();
 
     // 在资产根内放一个指向根外目录的符号链接，备份收集必须拒绝跟随。
-    let outside = std::env::temp_dir().join(format!(
-        "creator-os-w1-05-link-target-{}",
-        Uuid::new_v4()
-    ));
+    let outside =
+        std::env::temp_dir().join(format!("creator-os-w1-05-link-target-{}", Uuid::new_v4()));
     std::fs::create_dir_all(&outside).expect("outside target dir");
     let link_path = harness.assets_root.join("links").join("evil");
-    std::fs::create_dir_all(link_path.parent().expect("link parent"))
-        .expect("link parent dir");
+    std::fs::create_dir_all(link_path.parent().expect("link parent")).expect("link parent dir");
     std::os::unix::fs::symlink(&outside, &link_path).expect("create symlink");
 
     let err = harness

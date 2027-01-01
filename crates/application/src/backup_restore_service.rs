@@ -5,8 +5,8 @@
 //! snapshot / verification / restore mechanics belong to the infra adapter. File IO and
 //! hashing never run inside a database transaction (docs/06 §5.4).
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 use domain::port::{BackupOperationsPort, BackupRepository, PhysicalBackup, VerificationReport};
 use shared::audit::{ActorType, AuditEntry, OperationStatus};
@@ -81,9 +81,7 @@ where
                 return Err(AppError::new(
                     ErrorCode::VALIDATION_FAILED,
                     "reason 超出允许长度",
-                    Some(
-                        serde_json::json!({ "field": "reason", "max": MAX_REASON_LEN }),
-                    ),
+                    Some(serde_json::json!({ "field": "reason", "max": MAX_REASON_LEN })),
                     trace_id.clone(),
                 ));
             }
