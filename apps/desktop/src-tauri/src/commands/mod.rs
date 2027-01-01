@@ -5,6 +5,7 @@ pub mod ai_task;
 pub mod approval;
 pub mod asset;
 pub mod backup;
+pub mod production;
 pub mod project;
 pub mod research;
 pub mod script;
@@ -106,6 +107,11 @@ pub fn register(builder: Builder<Wry>) -> Builder<Wry> {
         storyboard::storyboard_shot_asset_add,
         storyboard::storyboard_shot_asset_list,
         storyboard::storyboard_shot_asset_remove,
+        production::production_record_list,
+        production::production_record_get,
+        production::production_record_create,
+        production::production_record_update,
+        production::production_version_create,
         asset::storage_root_list,
         asset::storage_root_create,
         asset::storage_root_update,

@@ -194,6 +194,16 @@ export const commands = {
 	storyboardShotAssetList: (shotId: string, options?: InvokeOptions) => __TAURI_INVOKE<ShotAssetDto[]>("storyboard_shot_asset_list", { shotId }, options),
 	/** 删除镜头-素材关联。 */
 	storyboardShotAssetRemove: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("storyboard_shot_asset_remove", { id }, options),
+	/** 分页查询制作记录（可按项目过滤；更新时间倒序）。 */
+	productionRecordList: (query: ListProductionQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PageResult<ProductionRecordDto_Serialize>>("production_record_list", { query }, options),
+	/** 按记录 id 读取制作记录详情（含版本，版本号升序）。 */
+	productionRecordGet: (recordId: string, options?: InvokeOptions) => __TAURI_INVOKE<ProductionRecordDetailDto_Serialize>("production_record_get", { recordId }, options),
+	/** 创建制作记录（项目必须存在；成本以最小货币单位整数保存）。 */
+	productionRecordCreate: (payload: CreateProductionPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ProductionRecordDetailDto_Serialize>("production_record_create", { payload }, options),
+	/** 更新制作记录可变字段（状态按状态机校验，成本 / 耗时非负）。 */
+	productionRecordUpdate: (payload: UpdateProductionRecordPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ProductionRecordDto_Serialize>("production_record_update", { payload }, options),
+	/** 追加制作版本（可选基于历史版本恢复；历史版本不覆盖，记录恢复来源）。 */
+	productionVersionCreate: (payload: NewProductionVersionPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ProductionVersionDto_Serialize>("production_version_create", { payload }, options),
 	/** 存储根分页列表（`storage_root_list`）。 */
 	storageRootList: (query: ListStorageRootsQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PageResult<StorageRootDto_Serialize>>("storage_root_list", { query }, options),
 	/** 创建存储根（`storage_root_create`）。 */
@@ -1027,6 +1037,43 @@ export type CreateNotePayload_Serialize = {
 	note_type: string | null,
 };
 
+/**  创建制作记录入参（成本以最小货币单位整数传入）。 */
+export type CreateProductionPayload = CreateProductionPayload_Serialize | CreateProductionPayload_Deserialize;
+
+/**  创建制作记录入参（成本以最小货币单位整数传入）。 */
+export type CreateProductionPayload_Deserialize = {
+	project_id: string,
+	production_type: string,
+	production_status?: string | null,
+	shooting_date?: string | null,
+	location?: string | null,
+	needs_retake?: boolean | null,
+	duration_ms?: number | null,
+	cost_minor?: number | null,
+	currency_code?: string | null,
+	notes?: string | null,
+	started_at?: string | null,
+	completed_at?: string | null,
+	created_by?: string | null,
+};
+
+/**  创建制作记录入参（成本以最小货币单位整数传入）。 */
+export type CreateProductionPayload_Serialize = {
+	project_id: string,
+	production_type: string,
+	production_status: string | null,
+	shooting_date: string | null,
+	location: string | null,
+	needs_retake: boolean | null,
+	duration_ms: number | null,
+	cost_minor: number | null,
+	currency_code: string | null,
+	notes: string | null,
+	started_at: string | null,
+	completed_at: string | null,
+	created_by: string | null,
+};
+
 /**  创建项目入参。 */
 export type CreateProjectPayload = CreateProjectPayload_Serialize | CreateProjectPayload_Deserialize;
 
@@ -1604,6 +1651,27 @@ export type ListInspirationsQuery_Serialize = {
 	sort_order: SortOrder | null,
 };
 
+/**  制作记录列表查询。 */
+export type ListProductionQuery = ListProductionQuery_Serialize | ListProductionQuery_Deserialize;
+
+/**  制作记录列表查询。 */
+export type ListProductionQuery_Deserialize = {
+	project_id?: string | null,
+	page?: number | null,
+	page_size?: number | null,
+	sort_by?: string | null,
+	sort_order?: SortOrder | null,
+};
+
+/**  制作记录列表查询。 */
+export type ListProductionQuery_Serialize = {
+	project_id: string | null,
+	page: number | null,
+	page_size: number | null,
+	sort_by: string | null,
+	sort_order: SortOrder | null,
+};
+
 /**  项目列表查询入参。 */
 export type ListProjectsQuery = ListProjectsQuery_Serialize | ListProjectsQuery_Deserialize;
 
@@ -1814,6 +1882,29 @@ export type MigrationEntry = {
 	database_engine: string,
 };
 
+/**  追加制作版本入参（可选基于历史版本恢复）。 */
+export type NewProductionVersionPayload = NewProductionVersionPayload_Serialize | NewProductionVersionPayload_Deserialize;
+
+/**  追加制作版本入参（可选基于历史版本恢复）。 */
+export type NewProductionVersionPayload_Deserialize = {
+	production_record_id: string,
+	asset_id: string,
+	version_type: string,
+	change_summary?: string | null,
+	restored_from_version_id?: string | null,
+	created_by?: string | null,
+};
+
+/**  追加制作版本入参（可选基于历史版本恢复）。 */
+export type NewProductionVersionPayload_Serialize = {
+	production_record_id: string,
+	asset_id: string,
+	version_type: string,
+	change_summary: string | null,
+	restored_from_version_id: string | null,
+	created_by: string | null,
+};
+
 /**  追加分镜版本入参（可选基于历史版本复制镜头）。 */
 export type NewStoryboardVersionPayload = NewStoryboardVersionPayload_Serialize | NewStoryboardVersionPayload_Deserialize;
 
@@ -1910,6 +2001,93 @@ export type PlatformDto = {
 export type PongPayload = {
 	message: string,
 	trace_id: string,
+};
+
+/**  制作记录详情 DTO（记录 + 版本列表，版本号升序）。 */
+export type ProductionRecordDetailDto = ProductionRecordDetailDto_Serialize | ProductionRecordDetailDto_Deserialize;
+
+/**  制作记录详情 DTO（记录 + 版本列表，版本号升序）。 */
+export type ProductionRecordDetailDto_Deserialize = {
+	record: ProductionRecordDto_Deserialize,
+	versions: ProductionVersionDto_Deserialize[],
+};
+
+/**  制作记录详情 DTO（记录 + 版本列表，版本号升序）。 */
+export type ProductionRecordDetailDto_Serialize = {
+	record: ProductionRecordDto_Serialize,
+	versions: ProductionVersionDto_Serialize[],
+};
+
+/**  制作记录 DTO。 */
+export type ProductionRecordDto = ProductionRecordDto_Serialize | ProductionRecordDto_Deserialize;
+
+/**  制作记录 DTO。 */
+export type ProductionRecordDto_Deserialize = {
+	id: string,
+	project_id: string,
+	production_type: string,
+	production_status: string,
+	shooting_date?: string | null,
+	location?: string | null,
+	needs_retake: boolean,
+	duration_ms?: number | null,
+	cost_minor?: number | null,
+	currency_code?: string | null,
+	notes?: string | null,
+	started_at?: string | null,
+	completed_at?: string | null,
+	created_by?: string | null,
+	created_at: string,
+	updated_at: string,
+};
+
+/**  制作记录 DTO。 */
+export type ProductionRecordDto_Serialize = {
+	id: string,
+	project_id: string,
+	production_type: string,
+	production_status: string,
+	shooting_date: string | null,
+	location: string | null,
+	needs_retake: boolean,
+	duration_ms: number | null,
+	cost_minor: number | null,
+	currency_code: string | null,
+	notes: string | null,
+	started_at: string | null,
+	completed_at: string | null,
+	created_by: string | null,
+	created_at: string,
+	updated_at: string,
+};
+
+/**  制作版本 DTO。 */
+export type ProductionVersionDto = ProductionVersionDto_Serialize | ProductionVersionDto_Deserialize;
+
+/**  制作版本 DTO。 */
+export type ProductionVersionDto_Deserialize = {
+	id: string,
+	production_record_id: string,
+	asset_id: string,
+	version_number: number,
+	version_type: string,
+	change_summary?: string | null,
+	restored_from_version_id?: string | null,
+	created_by?: string | null,
+	created_at: string,
+};
+
+/**  制作版本 DTO。 */
+export type ProductionVersionDto_Serialize = {
+	id: string,
+	production_record_id: string,
+	asset_id: string,
+	version_number: number,
+	version_type: string,
+	change_summary: string | null,
+	restored_from_version_id: string | null,
+	created_by: string | null,
+	created_at: string,
 };
 
 /**  项目 DTO（不暴露软删除时间戳）。 */
@@ -2733,6 +2911,39 @@ export type UpdateInspirationPayload_Serialize = {
 	source_type: string | null,
 	source_url: string | null,
 	captured_at: string | null,
+};
+
+/**  制作记录更新入参；`Option<Option<T>>` 区分“未传”与“置空”。 */
+export type UpdateProductionRecordPayload = UpdateProductionRecordPayload_Serialize | UpdateProductionRecordPayload_Deserialize;
+
+/**  制作记录更新入参；`Option<Option<T>>` 区分“未传”与“置空”。 */
+export type UpdateProductionRecordPayload_Deserialize = {
+	id: string,
+	production_status?: string | null,
+	shooting_date?: string | null,
+	location?: string | null,
+	needs_retake?: boolean | null,
+	duration_ms?: number | null,
+	cost_minor?: number | null,
+	currency_code?: string | null,
+	notes?: string | null,
+	started_at?: string | null,
+	completed_at?: string | null,
+};
+
+/**  制作记录更新入参；`Option<Option<T>>` 区分“未传”与“置空”。 */
+export type UpdateProductionRecordPayload_Serialize = {
+	id: string,
+	production_status: string | null,
+	shooting_date: string | null,
+	location: string | null,
+	needs_retake: boolean | null,
+	duration_ms: number | null,
+	cost_minor: number | null,
+	currency_code: string | null,
+	notes: string | null,
+	started_at: string | null,
+	completed_at: string | null,
 };
 
 /**  编辑项目入参。 */

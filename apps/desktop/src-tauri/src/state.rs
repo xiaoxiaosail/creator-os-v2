@@ -10,9 +10,9 @@ use std::sync::Arc;
 use application::{AiTaskService, ApprovalService, AssetService, ImportService};
 use application::{
     BackupRestoreService, ClaimEvidenceLinkService, CreatorAccountService, InspirationService,
-    PlatformService, ProjectService, ResearchClaimService, ResearchEvidenceService,
-    ResearchLinkService, ResearchReportService, ResearchSourceService, ResearchTaskService,
-    ScriptService, StoryboardService, SystemService, TopicService,
+    PlatformService, ProductionService, ProjectService, ResearchClaimService,
+    ResearchEvidenceService, ResearchLinkService, ResearchReportService, ResearchSourceService,
+    ResearchTaskService, ScriptService, StoryboardService, SystemService, TopicService,
 };
 use infra_ai::ContextBuilder;
 use infra_sqlite::account::{SqliteCreatorAccountRepository, SqlitePlatformRepository};
@@ -21,6 +21,7 @@ use infra_sqlite::asset::{
 };
 use infra_sqlite::audit::SqliteAuditRepository;
 use infra_sqlite::import_job::SqliteImportJobRepository;
+use infra_sqlite::production::SqliteProductionRepository;
 use infra_sqlite::project::{
     SqliteProjectNoteRepository, SqliteProjectRepository, SqliteProjectTaskRepository,
 };
@@ -357,6 +358,57 @@ pub(crate) fn resolve_storyboard_handles<'a>(
         .ok_or_else(|| storyboard_not_ready(trace))
 }
 
+/// 制作域已装配的服务句柄（仓储 + 审计适配器已绑定连接池）。
+pub struct ProductionHandles {
+    pub production: ProductionService<
+        SqliteProductionRepository,
+        SqliteProjectRepository,
+        SqliteAssetRepository,
+        SqliteAuditRepository,
+    >,
+}
+
+impl ProductionHandles {
+    /// 由连接池组装制作域服务句柄（组合根唯一装配点；`lib.rs` setup 与可达性测试共用此构造）。
+    ///
+    /// 构造顺序：制作仓储 → 项目 / 素材仓储（归属与素材校验）→ 审计适配器 → 制作服务。
+    /// 仓储构造本身不触库，不会因数据库状态失败；连接打开与迁移失败已在 setup 前置处理。
+    pub fn assemble(pool: Arc<SqlitePool>) -> Self {
+        let production_repo = SqliteProductionRepository::new(pool.as_ref().clone());
+        let project_repo = SqliteProjectRepository::new(pool.as_ref().clone());
+        let asset_repo = SqliteAssetRepository::new(pool.as_ref().clone());
+        let audit_repo = SqliteAuditRepository::new(pool.as_ref().clone());
+        Self {
+            production: ProductionService::new(
+                production_repo,
+                project_repo,
+                asset_repo,
+                audit_repo,
+            ),
+        }
+    }
+}
+
+pub(crate) fn production_not_ready(trace: &TraceId) -> AppError {
+    AppError::new(
+        ErrorCode::INTERNAL_ERROR,
+        "制作服务尚未初始化",
+        None,
+        trace.clone(),
+    )
+}
+
+/// 解析制作域句柄；组合根未装配时返回 `INTERNAL_ERROR` 安全错误。
+pub(crate) fn resolve_production_handles<'a>(
+    state: &'a AppState,
+    trace: &TraceId,
+) -> Result<&'a ProductionHandles, AppError> {
+    state
+        .production_handles
+        .as_ref()
+        .ok_or_else(|| production_not_ready(trace))
+}
+
 /// 解析账号域句柄；组合根未装配时返回 `INTERNAL_ERROR` 安全错误。
 pub(crate) fn resolve_handles<'a>(
     state: &'a AppState,
@@ -576,6 +628,7 @@ pub struct AppState {
     pub script_handles: Option<ScriptHandles>,
     pub ai_task_handles: Option<AiTaskHandles>,
     pub storyboard_handles: Option<StoryboardHandles>,
+    pub production_handles: Option<ProductionHandles>,
 }
 
 #[cfg(test)]
@@ -644,6 +697,7 @@ mod tests {
             script_handles: None,
             ai_task_handles: None,
             storyboard_handles: None,
+            production_handles: None,
         };
 
         // 句柄解析（与命令层 `resolve_handles` 同一取值路径）。
@@ -754,6 +808,7 @@ mod tests {
             script_handles: None,
             ai_task_handles: None,
             storyboard_handles: None,
+            production_handles: None,
         };
         let trace = TraceId::generate();
         match resolve_handles(&state, &trace) {
@@ -797,6 +852,7 @@ mod tests {
             script_handles: None,
             ai_task_handles: None,
             storyboard_handles: None,
+            production_handles: None,
         };
         let resolved = state
             .project_handles
@@ -963,6 +1019,7 @@ mod tests {
             script_handles: None,
             ai_task_handles: None,
             storyboard_handles: None,
+            production_handles: None,
         };
         let resolved = state
             .topic_handles
@@ -1055,6 +1112,7 @@ mod tests {
             script_handles: None,
             ai_task_handles: None,
             storyboard_handles: None,
+            production_handles: None,
         };
         let resolved = state
             .research_handles
@@ -1344,6 +1402,7 @@ mod tests {
             script_handles: Some(handles),
             ai_task_handles: None,
             storyboard_handles: None,
+            production_handles: None,
         };
         let resolved = state
             .script_handles
