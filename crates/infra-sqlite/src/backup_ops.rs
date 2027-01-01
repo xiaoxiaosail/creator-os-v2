@@ -360,8 +360,12 @@ impl BackupOperationsPort for SqliteBackupOperations {
                 ));
             }
 
-            // Stage 2: switch the live database file and drop stale WAL/SHM so the
-            // reopened connection does not replay a stale write-ahead log.
+            // Stage 2: close the live pool before swapping the database file, so no
+            // stale connection or WAL segment replays over the replaced snapshot.
+            // The closed pool cannot be reused in-process; the process must restart
+            // (docs/04 V1.2.15 第 1/10 步).
+            self.pool.close().await;
+
             if let Some(parent) = self.paths.database_file.parent() {
                 std::fs::create_dir_all(parent).map_err(map_io(ErrorCode::RESTORE_FAILED))?;
             }
@@ -389,12 +393,11 @@ impl BackupOperationsPort for SqliteBackupOperations {
             restored_assets += 1;
         }
 
-        // The live database file has been swapped: every pooled connection still
-        // references the old file / stale WAL. Close the pool so no dirty
-        // connection is reused; the process must restart before further writes
-        // (docs/04 V1.2.15 第 10 步). Assets-only restores leave the pool valid.
+        // Database restores closed the live pool before the file swap; mark the
+        // restart-required state so backup/restore writes are rejected until the
+        // process restarts and reopens a fresh pool. Assets-only restores leave
+        // the pool valid (docs/04 V1.2.15 第 10 步).
         let restart_required = if database_restored {
-            self.pool.close().await;
             self.restart_required.store(true, Ordering::SeqCst);
             true
         } else {
