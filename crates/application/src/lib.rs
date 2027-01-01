@@ -2,6 +2,7 @@
 //! mapping. SQL belongs to infra-* crates, never here (docs/06 §5.3).
 
 pub mod account_service;
+pub mod asset_service;
 pub mod audit_service;
 pub mod backup_restore_service;
 pub mod platform_service;
@@ -13,6 +14,7 @@ pub mod topic_service;
 pub use account_service::{
     ArchiveAccountInput, CreateAccountInput, CreatorAccountService, UpdateAccountInput,
 };
+pub use asset_service::{parse_media_type, parse_storage_status, parse_storage_type, AssetService};
 pub use audit_service::AuditService;
 pub use backup_restore_service::BackupRestoreService;
 pub use platform_service::PlatformService;

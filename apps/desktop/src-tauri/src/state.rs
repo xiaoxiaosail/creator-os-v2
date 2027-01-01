@@ -7,6 +7,7 @@
 
 use std::sync::Arc;
 
+use application::AssetService;
 use application::{
     BackupRestoreService, ClaimEvidenceLinkService, CreatorAccountService, InspirationService,
     PlatformService, ProjectService, ResearchClaimService, ResearchEvidenceService,
@@ -14,6 +15,9 @@ use application::{
     SystemService, TopicService,
 };
 use infra_sqlite::account::{SqliteCreatorAccountRepository, SqlitePlatformRepository};
+use infra_sqlite::asset::{
+    SqliteAssetRepository, SqliteAssetTagRepository, SqliteStorageRootRepository,
+};
 use infra_sqlite::audit::SqliteAuditRepository;
 use infra_sqlite::project::{
     SqliteProjectNoteRepository, SqliteProjectRepository, SqliteProjectTaskRepository,
@@ -30,6 +34,7 @@ use infra_sqlite::research::{
 };
 use infra_sqlite::topic::{SqliteInspirationRepository, SqliteTopicRepository};
 use infra_sqlite::SqliteBackupOperations;
+use infra_storage::LocalFsAdapter;
 use shared::error::{AppError, ErrorCode};
 use shared::trace::TraceId;
 use sqlx::SqlitePool;
@@ -311,6 +316,50 @@ pub type AppSystemService = SystemService<
 /// Concrete backup/restore service type shared by the backup commands.
 pub type AppBackupService = BackupRestoreService<SqliteBackupRepository, SqliteBackupOperations>;
 
+/// 存储根 / 素材域已装配的服务句柄。
+pub struct AssetHandles {
+    pub asset: AssetService<
+        SqliteAssetRepository,
+        SqliteStorageRootRepository,
+        SqliteAssetTagRepository,
+        LocalFsAdapter,
+        SqliteAuditRepository,
+    >,
+}
+
+impl AssetHandles {
+    pub fn assemble(pool: Arc<SqlitePool>) -> Self {
+        Self {
+            asset: AssetService::new(
+                SqliteAssetRepository::new(pool.as_ref().clone()),
+                SqliteStorageRootRepository::new(pool.as_ref().clone()),
+                SqliteAssetTagRepository::new(pool.as_ref().clone()),
+                LocalFsAdapter::new(),
+                SqliteAuditRepository::new(pool.as_ref().clone()),
+            ),
+        }
+    }
+}
+
+pub(crate) fn asset_not_ready(trace: &TraceId) -> AppError {
+    AppError::new(
+        ErrorCode::INTERNAL_ERROR,
+        "素材服务尚未初始化",
+        None,
+        trace.clone(),
+    )
+}
+
+pub(crate) fn resolve_asset_handles<'a>(
+    state: &'a AppState,
+    trace: &TraceId,
+) -> Result<&'a AssetHandles, AppError> {
+    state
+        .asset_handles
+        .as_ref()
+        .ok_or_else(|| asset_not_ready(trace))
+}
+
 /// Shared application state managed by Tauri.
 #[derive(Default)]
 pub struct AppState {
@@ -324,6 +373,7 @@ pub struct AppState {
     pub project_handles: Option<ProjectHandles>,
     pub topic_handles: Option<TopicHandles>,
     pub research_handles: Option<ResearchHandles>,
+    pub asset_handles: Option<AssetHandles>,
 }
 
 #[cfg(test)]
@@ -387,6 +437,7 @@ mod tests {
             project_handles: None,
             topic_handles: None,
             research_handles: None,
+            asset_handles: None,
         };
 
         // 句柄解析（与命令层 `resolve_handles` 同一取值路径）。
@@ -492,6 +543,7 @@ mod tests {
             project_handles: None,
             topic_handles: None,
             research_handles: None,
+            asset_handles: None,
         };
         let trace = TraceId::generate();
         match resolve_handles(&state, &trace) {
@@ -530,6 +582,7 @@ mod tests {
             project_handles: Some(handles),
             topic_handles: None,
             research_handles: None,
+            asset_handles: None,
         };
         let resolved = state
             .project_handles
@@ -691,6 +744,7 @@ mod tests {
             project_handles: None,
             topic_handles: Some(handles),
             research_handles: None,
+            asset_handles: None,
         };
         let resolved = state
             .topic_handles
@@ -778,6 +832,7 @@ mod tests {
             project_handles: None,
             topic_handles: None,
             research_handles: Some(handles),
+            asset_handles: None,
         };
         let resolved = state
             .research_handles
