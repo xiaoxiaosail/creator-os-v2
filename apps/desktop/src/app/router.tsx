@@ -11,6 +11,7 @@ import { ProjectListPage } from "../pages/projects/ProjectListPage";
 import { NewProjectWizardPage } from "../pages/projects/NewProjectWizardPage";
 import { TopicCenterPage } from "../pages/topics/TopicCenterPage";
 import { ResearchCenterPage } from "../pages/research/ResearchCenterPage";
+import { StudioCenterPage } from "../pages/studio/StudioCenterPage";
 import { ProjectWorkspacePage } from "../pages/project-workspace/ProjectWorkspacePage";
 import { StagePlaceholderPage } from "../pages/project-workspace/StagePlaceholderPage";
 import { SettingsLayout } from "../pages/system/SettingsLayout";
@@ -173,6 +174,8 @@ export function AppRoutes() {
                 <TopicCenterPage />
               ) : item.path === "/research" ? (
                 <ResearchCenterPage />
+              ) : item.path === "/studio" ? (
+                <StudioCenterPage />
               ) : (
                 <PlaceholderPage title={item.title} description={item.description} priority={item.priority} />
               )
