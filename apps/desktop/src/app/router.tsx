@@ -10,6 +10,7 @@ import { DashboardPage } from "../pages/dashboard/DashboardPage";
 import { ProjectListPage } from "../pages/projects/ProjectListPage";
 import { NewProjectWizardPage } from "../pages/projects/NewProjectWizardPage";
 import { TopicCenterPage } from "../pages/topics/TopicCenterPage";
+import { ResearchCenterPage } from "../pages/research/ResearchCenterPage";
 import { ProjectWorkspacePage } from "../pages/project-workspace/ProjectWorkspacePage";
 import { StagePlaceholderPage } from "../pages/project-workspace/StagePlaceholderPage";
 import { NAV_ITEMS } from "./navigation";
@@ -37,18 +38,6 @@ const EXTRA_PLACEHOLDERS: readonly PlaceholderRoute[] = [
     path: "/assets/:assetId",
     title: "素材详情",
     description: "素材预览、元数据、标签、关联项目与位置校验（骨架占位）。",
-    priority: "P0",
-  },
-  {
-    path: "/research/tasks/:taskId",
-    title: "研究任务详情",
-    description: "研究资料、证据、报告与进度（骨架占位）。",
-    priority: "P0",
-  },
-  {
-    path: "/research/reports/:reportId",
-    title: "研究报告详情",
-    description: "报告版本、内容、核查状态与来源清单（骨架占位）。",
     priority: "P0",
   },
   {
@@ -205,6 +194,8 @@ export function AppRoutes() {
                 <ProjectListPage />
               ) : item.path === "/topics" ? (
                 <TopicCenterPage />
+              ) : item.path === "/research" ? (
+                <ResearchCenterPage />
               ) : (
                 <PlaceholderPage title={item.title} description={item.description} priority={item.priority} />
               )
@@ -229,6 +220,8 @@ export function AppRoutes() {
         <Route path="/projects/new" element={<NewProjectWizardPage />} />
         <Route path="/topics/new" element={<TopicCenterPage />} />
         <Route path="/topics/:topicId" element={<TopicCenterPage />} />
+        <Route path="/research/tasks/:taskId" element={<ResearchCenterPage />} />
+        <Route path="/research/reports/:reportId" element={<ResearchCenterPage />} />
         <Route path="/projects/:projectId" element={<ProjectWorkspacePage />}>
           <Route index element={<Navigate to="overview" replace />} />
           {PROJECT_STAGES.map((stage) => (
