@@ -2,4 +2,7 @@
 
 pub mod runner;
 
-pub use runner::{MigrationRunner, MigrationSummary, DATABASE_ENGINE, MAX_VERSION, MIN_VERSION};
+pub use runner::{
+    is_allocated_version, MigrationRunner, MigrationSummary, DATABASE_ENGINE, W1_MAX_VERSION,
+    W1_MIN_VERSION, W2_MAX_VERSION, W2_MIN_VERSION, W3_MAX_VERSION, W3_MIN_VERSION,
+};

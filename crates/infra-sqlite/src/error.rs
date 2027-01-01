@@ -30,8 +30,8 @@ pub enum SqliteError {
         message: String,
     },
 
-    /// 迁移编号超出 W1 号段 0001–0099（docs/22 附录 D）。
-    #[error("migration version {version} is outside W1 range 0001–0099")]
+    /// 迁移编号超出已分配号段（W1 0001–0099、W3 0200–0299，docs/22 附录 D）。
+    #[error("migration version {version} is outside allocated segments 0001–0099 / 0200–0299")]
     MigrationOutOfRange { version: i64 },
 
     /// 当前 SQLite 构建未启用 FTS5（docs/04 §3.8、§15.1）。

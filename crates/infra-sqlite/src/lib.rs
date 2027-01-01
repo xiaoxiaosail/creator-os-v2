@@ -4,13 +4,14 @@
 //! infrastructure 层，实现 domain/application 定义的端口；`domain`、`shared`
 //! 不依赖本 crate。
 //!
-//! M0 W1-02：SQLx 迁移框架、0001–0099 号段系统基础表、迁移 checksum 与
-//! 不可变校验；业务域仓储由后续卡片在本 crate 内补充。
+//! W1-02：SQLx 迁移框架、0001–0099 号段系统基础表、迁移 checksum 与不可变校验。
+//! W3-01：0200–0299 号段 AI/MCP/Skills/工作流域表与核心聚合仓储适配器。
 
 pub mod account;
 pub mod audit;
 pub mod connection;
 pub mod error;
 pub mod migrations;
+pub mod repository;
 
 pub use error::SqliteError;

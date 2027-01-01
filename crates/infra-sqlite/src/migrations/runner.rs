@@ -18,11 +18,24 @@ use crate::error::SqliteError;
 /// 写入 `database_migrations.database_engine` 的引擎标识。
 pub const DATABASE_ENGINE: &str = "sqlite";
 
-/// 迁移号段下限（docs/22 附录 D：W1 0001–0099、W2 0100–0199）。
-pub const MIN_VERSION: i64 = 1;
+/// W1 迁移号段（docs/22 附录 D：W1 0001–0099）。
+pub const W1_MIN_VERSION: i64 = 1;
+pub const W1_MAX_VERSION: i64 = 99;
 
-/// 迁移号段上限（docs/22 附录 D：W1 0001–0099、W2 0100–0199；W3 0200–0299 由后续卡放宽）。
-pub const MAX_VERSION: i64 = 199;
+/// W2 迁移号段（docs/22 附录 D：W2 0100–0199）。
+pub const W2_MIN_VERSION: i64 = 100;
+pub const W2_MAX_VERSION: i64 = 199;
+
+/// W3 迁移号段（docs/22 附录 D：W3 0200–0299）。
+pub const W3_MIN_VERSION: i64 = 200;
+pub const W3_MAX_VERSION: i64 = 299;
+
+/// 判断迁移编号是否落在已分配号段内（W1 0001–0099、W2 0100–0199、W3 0200–0299）。
+pub fn is_allocated_version(version: i64) -> bool {
+    (W1_MIN_VERSION..=W1_MAX_VERSION).contains(&version)
+        || (W2_MIN_VERSION..=W2_MAX_VERSION).contains(&version)
+        || (W3_MIN_VERSION..=W3_MAX_VERSION).contains(&version)
+}
 
 /// 一条已执行迁移的摘要。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -61,7 +74,7 @@ impl MigrationRunner {
         let migrator = sqlx::migrate!("./migrations");
 
         for migration in migrator.iter() {
-            if migration.version < MIN_VERSION || migration.version > MAX_VERSION {
+            if !is_allocated_version(migration.version) {
                 return Err(SqliteError::MigrationOutOfRange {
                     version: migration.version,
                 });
