@@ -218,6 +218,52 @@ mod tests {
         async fn find_by_id(&self, id: &str) -> Result<Option<AiApprovalRecord>, AppError> {
             Ok(self.records.iter().find(|r| r.id == id).cloned())
         }
+
+        async fn list(
+            &self,
+            _query: &domain::repository::ApprovalListQuery,
+        ) -> Result<Vec<AiApprovalRecord>, AppError> {
+            Ok(Vec::new())
+        }
+
+        async fn mark_approved(
+            &self,
+            _id: &str,
+            _approver_id: &str,
+            _comment: Option<&str>,
+            _reviewed_at: &str,
+            _approved_at: &str,
+        ) -> Result<bool, AppError> {
+            Ok(false)
+        }
+
+        async fn mark_rejected(
+            &self,
+            _id: &str,
+            _comment: &str,
+            _reviewed_at: &str,
+        ) -> Result<bool, AppError> {
+            Ok(false)
+        }
+
+        async fn mark_cancelled(&self, _id: &str) -> Result<bool, AppError> {
+            Ok(false)
+        }
+
+        async fn mark_expired(&self, _id: &str) -> Result<bool, AppError> {
+            Ok(false)
+        }
+
+        async fn destroy(&self, _id: &str, _destroyed_at: &str) -> Result<bool, AppError> {
+            Ok(false)
+        }
+
+        async fn list_due_destruction(
+            &self,
+            _today_date: &str,
+        ) -> Result<Vec<AiApprovalRecord>, AppError> {
+            Ok(Vec::new())
+        }
     }
 
     fn approved_record(

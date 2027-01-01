@@ -3,6 +3,7 @@
 
 pub mod account_service;
 pub mod ai_task_service;
+pub mod approval_service;
 pub mod asset_service;
 pub mod audit_service;
 pub mod backup_restore_service;
@@ -26,6 +27,9 @@ pub use account_service::{
 pub use ai_task_service::{
     AiTaskService, ClaimOutcome, ClaimTaskInput, CreateAiTaskInput, SubmissionOutcome,
     SubmitArtifactInput, SubmitResultInput,
+};
+pub use approval_service::{
+    ApprovalDecision, ApprovalService, ExecutionApprovalRequest, ProposeApprovalInput,
 };
 pub use asset_service::{parse_media_type, parse_storage_status, parse_storage_type, AssetService};
 pub use audit_service::AuditService;

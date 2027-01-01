@@ -1,13 +1,14 @@
 //! 持久化端口（端口在领域层，适配器在 infra-sqlite）。
 //!
-//! 本卡（W3-01）只落地 AI 任务 / 执行前审批 / 工作流运行三个核心聚合的基础读写端口，
-//! 完整用例服务与其余表的仓储由后续 W3 任务卡补齐。
+//! W3-01 落地 AI 任务 / 执行前审批 / 工作流运行三个核心聚合的基础读写端口；
+//! W3-04 补齐执行前审批的列表筛选、状态条件转移、到期销毁与审计端口。
 //!
-//! 口径：docs/04 V1.2.5、docs/09 §3.1、docs/10 §2.1；错误统一走 shared `AppError` 信封。
+//! 口径：docs/04 V1.2.5、docs/09 §3.1/§3.3–3.4/§4.2、docs/10 §2.1；错误统一走 shared `AppError` 信封。
 
 use std::future::Future;
 
 use serde::Serialize;
+use shared::audit::AuditEntry;
 use shared::error::AppError;
 use shared::pagination::{PageResult, ValidatedPage};
 
@@ -278,6 +279,23 @@ pub struct AiApprovalRecord {
     pub created_at: String,
 }
 
+/// 执行前审批列表查询（docs/09 §3.3 今日/历史分组、§7.1 筛选条件）。
+#[derive(Debug, Clone)]
+pub struct ApprovalListQuery {
+    /// 分组：`today`（`approval_date` = 本地今日）/ `history`（早于今日）/ `all`（不分组）。
+    pub scope: String,
+    /// 按审批状态筛选；空为不限。
+    pub status: Option<ApprovalStatus>,
+    /// 按操作类型筛选；空为不限。
+    pub operation_type: Option<String>,
+    /// 按关联任务筛选；空为不限。
+    pub task_id: Option<String>,
+    /// 当前本地日历日（`YYYY-MM-DD`，默认 Asia/Shanghai 口径），today/history 分组依据。
+    pub today_date: String,
+    /// 回传条数上限，由调用方约束。
+    pub limit: u32,
+}
+
 /// 执行前审批仓储端口。
 pub trait AiApprovalRepository {
     /// 插入一条审批记录并返回落库记录。
@@ -291,6 +309,61 @@ pub trait AiApprovalRepository {
         &self,
         id: &str,
     ) -> impl Future<Output = Result<Option<AiApprovalRecord>, AppError>> + Send;
+
+    /// 按条件列表审批记录，最新在前（docs/09 §3.3、§7.1）。
+    fn list(
+        &self,
+        query: &ApprovalListQuery,
+    ) -> impl Future<Output = Result<Vec<AiApprovalRecord>, AppError>> + Send;
+
+    /// 条件转移为 `approved`：仅 `pending` 命中；写审批人、意见、`reviewed_at`、`approved_at`。
+    /// 返回 `false` 表示记录不存在或状态已变化（并发 / 终态不可重开）。
+    fn mark_approved(
+        &self,
+        id: &str,
+        approver_id: &str,
+        comment: Option<&str>,
+        reviewed_at: &str,
+        approved_at: &str,
+    ) -> impl Future<Output = Result<bool, AppError>> + Send;
+
+    /// 条件转移为 `rejected`：仅 `pending` 命中；写意见与 `reviewed_at`。
+    /// 返回 `false` 表示记录不存在或状态已变化。
+    fn mark_rejected(
+        &self,
+        id: &str,
+        comment: &str,
+        reviewed_at: &str,
+    ) -> impl Future<Output = Result<bool, AppError>> + Send;
+
+    /// 条件转移为 `cancelled`：`pending` / `approved` 命中（任务取消或撤回）。
+    /// 返回 `false` 表示记录不存在或已进入终态。
+    fn mark_cancelled(&self, id: &str) -> impl Future<Output = Result<bool, AppError>> + Send;
+
+    /// 条件转移为 `expired`：`pending` / `approved` 命中（内容哈希或目标版本变化）。
+    /// 返回 `false` 表示记录不存在或已进入终态。
+    fn mark_expired(&self, id: &str) -> impl Future<Output = Result<bool, AppError>> + Send;
+
+    /// 自动销毁：仅 `pending` 且 `reviewed_at IS NULL` 命中；清空拟变更引用与审批意见，
+    /// 写 `destroyed_at`，仅留最小元数据（docs/09 §3.4）。返回 `false` 表示不满足销毁条件。
+    fn destroy(
+        &self,
+        id: &str,
+        destroyed_at: &str,
+    ) -> impl Future<Output = Result<bool, AppError>> + Send;
+
+    /// 列出到期应销毁的历史待审记录：`pending` 且从未审核，`approval_date + 8 天 00:00`
+    /// 已到达（docs/09 §3.4：12/1 创建，12/9 00:00 销毁）。
+    fn list_due_destruction(
+        &self,
+        today_date: &str,
+    ) -> impl Future<Output = Result<Vec<AiApprovalRecord>, AppError>> + Send;
+}
+
+/// 执行前审批域审计写入端口（docs/09 §7.3：创建/通过/拒绝/失效/取消/销毁全部留痕）。
+pub trait ApprovalAuditPort {
+    /// 追加写一条审计记录；实现方负责快照脱敏。
+    fn record(&self, entry: AuditEntry) -> impl Future<Output = Result<(), AppError>> + Send;
 }
 
 /// 新建工作流运行实例命令。
