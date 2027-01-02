@@ -99,7 +99,8 @@ describe("LineChart 折线图", () => {
     expect(screen.getByText("周二")).toBeTruthy();
     expect(screen.getByText("周三")).toBeTruthy();
     expect(screen.getByText("12")).toBeTruthy();
-    expect(screen.getByText("18")).toBeTruthy();
+    // 18 同时出现在 y 轴刻度与数据点标签上，按多匹配取值。
+    expect(screen.getAllByText("18").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("—")).toBeTruthy();
   });
 });
