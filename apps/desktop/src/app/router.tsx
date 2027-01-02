@@ -20,6 +20,7 @@ import { TopicsStagePage } from "../pages/project-workspace/stages/topics/Topics
 import { ResearchStagePage } from "../pages/project-workspace/stages/research/ResearchStagePage";
 import { AssetsStagePage } from "../pages/project-workspace/stages/assets/AssetsStagePage";
 import { ScriptStagePage } from "../pages/project-workspace/stages/script/ScriptStagePage";
+import { StoryboardStagePage } from "../pages/project-workspace/stages/storyboard/StoryboardStagePage";
 import { SettingsLayout } from "../pages/system/SettingsLayout";
 import { SettingsPage } from "../pages/system/SettingsPage";
 import { StoragePage } from "../pages/system/StoragePage";
@@ -222,6 +223,8 @@ export function AppRoutes() {
                   <ResearchStagePage />
                 ) : stage.slug === "assets" ? (
                   <AssetsStagePage />
+                ) : stage.slug === "storyboard" ? (
+                  <StoryboardStagePage />
                 ) : (
                   <StagePlaceholderPage stage={stage.slug} />
                 )
