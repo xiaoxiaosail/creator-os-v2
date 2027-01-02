@@ -34,6 +34,7 @@ import { ScoringStagePage } from "../pages/project-workspace/stages/scoring/Scor
 import { ScoringCenterPage } from "../pages/scoring/ScoringCenterPage";
 import { PredictionStagePage } from "../pages/project-workspace/stages/prediction/PredictionStagePage";
 import { PredictionCenterPage } from "../pages/prediction/PredictionCenterPage";
+import { AnalyticsCenterPage } from "../pages/analytics/AnalyticsCenterPage";
 import { SettingsLayout } from "../pages/system/SettingsLayout";
 import { SettingsPage } from "../pages/system/SettingsPage";
 import { StoragePage } from "../pages/system/StoragePage";
@@ -195,6 +196,8 @@ const routeTree = (
             <ScoringCenterPage />
           ) : item.path === "/predictions" ? (
             <PredictionCenterPage />
+          ) : item.path === "/operations" ? (
+            <AnalyticsCenterPage />
           ) : item.path === "/ai" ? (
             <AiWorkbenchPage />
           ) : (
