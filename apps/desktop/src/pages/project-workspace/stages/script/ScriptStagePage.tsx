@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useBlocker, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { describeError } from "../../../../shared/api";
 import { useIpcMutation, useIpcQuery } from "../../../../shared/hooks";
 import { readStorage, writeStorage } from "../../../../shared/lib/storage";
-import { Banner, Button, EmptyState, ErrorState, Skeleton, useToast } from "../../../../shared/ui";
+import { Banner, Button, Dialog, EmptyState, ErrorState, Skeleton, useToast } from "../../../../shared/ui";
 import { commands, type AppError, type CompareScriptVersionDto } from "../../../../ipc/bindings";
 import { docToPlainText, parseDoc, plainTextToDocJson } from "../../../../features/scripts/doc-json";
 import {
@@ -41,9 +41,9 @@ function fieldsFromVersion(version: ScriptVersionDto) {
 }
 
 /**
- * 项目工作台 · 文案阶段（docs/03 §4.7、docs/05 §7.4/§7.6/§8.8、docs/18 §3.1、docs/19 §3.2.3）：
+ * 项目工作台 · 文案阶段（docs/03 §4.7、docs/05 §7.4/§7.6/§7.7/§8.8、docs/18 §3.1、docs/19 §3.2.3）：
  * 左版本历史 / 中编辑区 / 右辅助面板；自动保存防抖与状态常驻；版本只读预览、对比、恢复生成新版本；
- * 离开未保存阻断保护；不静默覆盖原稿或历史版本。
+ * 离开未保存保护（应用内跳转 useBlocker + 关闭/刷新 beforeunload）；不静默覆盖原稿或历史版本。
  */
 export function ScriptStagePage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -236,8 +236,26 @@ export function ScriptStagePage() {
   };
 
   // -------------------------------------------------------------------------
-  // 离开保护：关闭 / 刷新阻断（路由级拦截需数据路由，本卡前端白名单内未迁移，见 feedback 申报）。
+  // 离开保护：应用内跳转阻断（数据路由 useBlocker）+ 关闭 / 刷新 beforeunload。
   // -------------------------------------------------------------------------
+
+  // 离开阻断：dirty 未保存，或保存进行中 / 保存失败 / 冲突（保存过程态不允许跳转，docs/05 §7.4）。
+  const shouldBlock = isDirty || status === "saving" || status === "save_failed" || status === "conflict";
+  const blocker = useBlocker(shouldBlock);
+  const navBlocked = blocker.state === "blocked";
+
+  // blocker 仅在 blocked 态提供 reset / proceed（联合类型收窄），闭包内先判态再调用。
+  const resetBlocker = useCallback(() => {
+    if (blocker.state === "blocked") blocker.reset();
+  }, [blocker]);
+  const proceedBlocker = useCallback(() => {
+    if (blocker.state === "blocked") blocker.proceed();
+  }, [blocker]);
+
+  // 不再需要阻断（保存成功基线已更新、回到 idle）后：若阻断弹窗处于打开态，自动回到可离开状态。
+  useEffect(() => {
+    if (!shouldBlock && blocker.state === "blocked") blocker.reset();
+  }, [shouldBlock, blocker]);
 
   useEffect(() => {
     const onUnload = (event: BeforeUnloadEvent) => {
@@ -320,6 +338,45 @@ export function ScriptStagePage() {
 
   const compareTarget = versions.find((v) => v.id === compareTargetId) ?? null;
   const showCompare = !!compareTarget && !!currentVersion && !compareQuery.isPending;
+
+  const blockerDialog = (
+    <Dialog
+      open={navBlocked}
+      onClose={resetBlocker}
+      closeOnOverlay={false}
+      title={status === "saving" ? "正在保存" : "放弃未保存的修改？"}
+      description={
+        status === "saving"
+          ? "文案正在保存中，请稍候再离开。"
+          : status === "save_failed" || status === "conflict"
+            ? "保存失败，当前仍有未保存内容；可重试保存，或放弃更改并离开。"
+            : "有未保存的修改，离开后当前编辑内容将不保留。"
+      }
+      footer={
+        status === "saving" ? (
+          <Button type="button" autoFocus onClick={resetBlocker}>
+            继续编辑
+          </Button>
+        ) : (
+          <>
+            {status === "save_failed" || status === "conflict" ? (
+              <Button type="button" variant="secondary" onClick={() => void persist()}>
+                重试保存
+              </Button>
+            ) : null}
+            <Button type="button" autoFocus onClick={resetBlocker}>
+              继续编辑
+            </Button>
+            <Button type="button" variant="danger" onClick={proceedBlocker}>
+              放弃并离开
+            </Button>
+          </>
+        )
+      }
+    >
+      {null}
+    </Dialog>
+  );
 
   return (
     <div className="flex h-full">
@@ -408,6 +465,7 @@ export function ScriptStagePage() {
         </aside>
       ) : null}
 
+      {blockerDialog}
     </div>
   );
 }

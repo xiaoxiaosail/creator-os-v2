@@ -1,11 +1,11 @@
 /**
- * 项目工作台 · 文案阶段页面测试（W5-07、docs/03 §4.7、docs/05 §7.4/§7.6/§7.7/§8.8、docs/18 §3.1、docs/20 §3.1/§3.2）：
- * 防抖本地恢复副本 / 乐观锁冲突 / 恢复生成新版本 / 未保存离开保护 / 版本只读对比。
+ * 项目工作台 · 文案阶段页面测试（W5-07、W4-12、docs/03 §4.7、docs/05 §7.4/§7.6/§7.7/§8.8、docs/18 §3.1、docs/20 §3.1/§3.2）：
+ * 防抖本地恢复副本 / 乐观锁冲突 / 恢复生成新版本 / 未保存离开保护（beforeunload + useBlocker 应用内跳转阻断）/ 版本只读对比。
  * 命令与存储均为 mock；不访问 SQLite、文件系统或真实 IPC。
  */
 
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { fireEvent, render, screen, within, waitFor } from "@testing-library/react";
+import { createMemoryRouter, Link, Outlet, RouterProvider } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type {
@@ -86,14 +86,27 @@ function renderPage(initialEntry = "/projects/p1/script") {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: 0 } },
   });
+  const router = createMemoryRouter(
+    [
+      {
+        element: (
+          <>
+            <Link to="/projects">返回项目列表</Link>
+            <Outlet />
+          </>
+        ),
+        children: [
+          { path: "/projects/:projectId/script", element: <ScriptStagePage /> },
+          { path: "/projects", element: <div>项目列表页</div> },
+        ],
+      },
+    ],
+    { initialEntries: [initialEntry] },
+  );
   return render(
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
-        <MemoryRouter initialEntries={[initialEntry]}>
-          <Routes>
-            <Route path="/projects/:projectId/script" element={<ScriptStagePage />} />
-          </Routes>
-        </MemoryRouter>
+        <RouterProvider router={router} />
       </ToastProvider>
     </QueryClientProvider>,
   );
@@ -205,13 +218,12 @@ describe("文案阶段页面", () => {
     renderPage();
     await waitEditorLoaded();
 
-    const beforeUnload = vi.fn();
-    window.addEventListener("beforeunload", beforeUnload);
-
     fireEvent.change(screen.getByPlaceholderText("填写正文"), { target: { value: "未保存的改动" } });
     expect(await screen.findByText("有未保存修改")).toBeTruthy();
 
-    window.removeEventListener("beforeunload", beforeUnload);
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
   });
 
   it("点击历史版本对比：按当前版本对历史版本发起只读对比并展示差异视图", async () => {
@@ -228,5 +240,87 @@ describe("文案阶段页面", () => {
       source_version_id: "sv1",
       target_version_id: "sv2",
     });
+  });
+});
+
+describe("应用内跳转离开阻断（W4-12 · useBlocker）", () => {
+  it("dirty 时点击导航弹出确认框，留在文案页不跳转", async () => {
+    renderPage();
+    await waitEditorLoaded();
+
+    fireEvent.change(screen.getByPlaceholderText("填写正文"), { target: { value: "未保存的改动" } });
+    await screen.findByText("有未保存修改");
+
+    fireEvent.click(screen.getByRole("link", { name: "返回项目列表" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "放弃未保存的修改？" });
+    expect(within(dialog).getByRole("button", { name: "继续编辑" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "放弃并离开" })).toBeTruthy();
+    // 阻断未放行：编辑器仍在当前页
+    expect(screen.getByPlaceholderText("填写正文")).toBeTruthy();
+    expect(screen.queryByText("项目列表页")).toBeNull();
+  });
+
+  it("继续编辑：关闭阻断弹窗并留在当前页", async () => {
+    renderPage();
+    await waitEditorLoaded();
+
+    fireEvent.change(screen.getByPlaceholderText("填写正文"), { target: { value: "未保存的改动" } });
+    await screen.findByText("有未保存修改");
+
+    fireEvent.click(screen.getByRole("link", { name: "返回项目列表" }));
+    const dialog = await screen.findByRole("dialog", { name: "放弃未保存的修改？" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "继续编辑" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByPlaceholderText("填写正文")).toBeTruthy();
+    expect(screen.queryByText("项目列表页")).toBeNull();
+  });
+
+  it("放弃并离开：确认后放行跳转到目标路由", async () => {
+    renderPage();
+    await waitEditorLoaded();
+
+    fireEvent.change(screen.getByPlaceholderText("填写正文"), { target: { value: "未保存的改动" } });
+    await screen.findByText("有未保存修改");
+
+    fireEvent.click(screen.getByRole("link", { name: "返回项目列表" }));
+    const dialog = await screen.findByRole("dialog", { name: "放弃未保存的修改？" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "放弃并离开" }));
+
+    expect(await screen.findByText("项目列表页")).toBeTruthy();
+  });
+
+  it("保存进行中阻断离开，弹窗只提供继续编辑，不提供放弃入口", async () => {
+    mocks.scriptVersionCreate.mockReturnValue(new Promise(() => {}));
+    renderPage();
+    await waitEditorLoaded();
+
+    fireEvent.click(screen.getByRole("button", { name: "提交为新版本" }));
+    await screen.findByText("正在保存…");
+
+    fireEvent.click(screen.getByRole("link", { name: "返回项目列表" }));
+    const dialog = await screen.findByRole("dialog", { name: "正在保存" });
+    expect(within(dialog).getByRole("button", { name: "继续编辑" })).toBeTruthy();
+    expect(within(dialog).queryByRole("button", { name: "放弃并离开" })).toBeNull();
+  });
+
+  it("保存失败阻断弹窗提供重试保存 / 继续编辑 / 放弃并离开", async () => {
+    mocks.scriptVersionCreate.mockRejectedValue({
+      code: "INTERNAL_ERROR",
+      message: "内部错误，请稍后重试",
+      trace_id: "t-2",
+    });
+    renderPage();
+    await waitEditorLoaded();
+
+    fireEvent.click(screen.getByRole("button", { name: "提交为新版本" }));
+    await screen.findByText(/保存失败/);
+
+    fireEvent.click(screen.getByRole("link", { name: "返回项目列表" }));
+    const dialog = await screen.findByRole("dialog", { name: "放弃未保存的修改？" });
+    expect(within(dialog).getByRole("button", { name: "重试保存" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "继续编辑" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "放弃并离开" })).toBeTruthy();
   });
 });

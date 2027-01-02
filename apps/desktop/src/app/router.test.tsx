@@ -1,10 +1,10 @@
 import { render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { RouterProvider } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import App from "../App";
 import { ToastProvider } from "../shared/ui";
 import { NAV_ITEMS } from "./navigation";
+import { createTestRouter } from "./router";
 
 const { invokeMock } = vi.hoisted(() => ({ invokeMock: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock }));
@@ -48,12 +48,11 @@ beforeEach(() => {
 
 function renderAt(path: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const router = createTestRouter([path]);
   return render(
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
-        <MemoryRouter initialEntries={[path]}>
-          <App />
-        </MemoryRouter>
+        <RouterProvider router={router} />
       </ToastProvider>
     </QueryClientProvider>,
   );
@@ -88,14 +87,14 @@ describe("AppShell 一级导航", () => {
   });
 });
 
-describe("HashRouter 路由骨架", () => {
+describe("Hash 数据路由骨架", () => {
   it("未知路由渲染 404 页面", () => {
     renderAt("/no-such-route");
     expect(screen.getByRole("heading", { name: /页面不存在/ })).toBeTruthy();
   });
 
   it("/projects/:projectId 重定向到概览阶段", async () => {
-    renderAt("/projects/123e4567-e89b-42d3-a567-426614174000");
+    renderAt(`/projects/${PROJECT_ID}`);
     expect(await screen.findByRole("heading", { name: "概览" })).toBeTruthy();
   });
 
@@ -120,7 +119,7 @@ describe("HashRouter 路由骨架", () => {
   });
 
   it("`/scripts` 别名重定向到 `/script` 文案阶段（docs/18 §3.1）", async () => {
-    renderAt("/projects/123e4567-e89b-42d3-a567-426614174000/scripts");
+    renderAt(`/projects/${PROJECT_ID}/scripts`);
     expect(await screen.findByText("本项目还没有文案")).toBeTruthy();
   });
 });
