@@ -73,7 +73,7 @@ fn no_high_risk_tool_in_this_release() {
             "本版冻结清单不应包含 high_risk 工具：{}",
             tool.name
         );
-        assert!(!tool.requires_approval());
+        assert!(!tool.permission.requires_approval());
     }
 }
 
