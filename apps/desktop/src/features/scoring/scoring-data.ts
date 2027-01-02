@@ -158,7 +158,7 @@ export function targetTypeLabel(targetType: string): string {
 }
 
 /** 对象类型筛选选项（与冻结命令 target_type 取值对齐）。 */
-export const TARGET_TYPE_OPTIONS: ReadonlyArray<{ value: string; label: string }> = Object.entries(
+export const TARGET_TYPE_OPTIONS: { value: string; label: string }[] = Object.entries(
   TARGET_TYPE_LABELS,
 ).map(([value, label]) => ({ value, label }));
 
