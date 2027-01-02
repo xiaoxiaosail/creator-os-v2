@@ -126,6 +126,12 @@ const REQUIRED_COMMANDS: &[&str] = &[
     "analytics_report_list",
     "analytics_report_get",
     "analytics_report_create",
+    // 5.4 创作实验（W6-04 落地的 docs/17 冻结命令）
+    "experiment_list",
+    "experiment_get",
+    "experiment_create",
+    "experiment_update",
+    "experiment_result_create",
 ];
 
 fn registered_commands() -> BTreeSet<String> {

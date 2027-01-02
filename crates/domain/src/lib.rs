@@ -9,6 +9,7 @@ pub mod ai_provider;
 pub mod ai_task;
 pub mod asset;
 pub mod asset_import;
+pub mod experiments;
 pub mod ops;
 pub mod port;
 pub mod prediction;
