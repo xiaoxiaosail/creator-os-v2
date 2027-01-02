@@ -13,6 +13,7 @@ import { TopicCenterPage } from "../pages/topics/TopicCenterPage";
 import { ResearchCenterPage } from "../pages/research/ResearchCenterPage";
 import { StudioCenterPage } from "../pages/studio/StudioCenterPage";
 import { AssetCenterPage } from "../pages/assets/AssetCenterPage";
+import { AiWorkbenchPage } from "../pages/ai-workspace/AiWorkbenchPage";
 import { ProjectWorkspacePage } from "../pages/project-workspace/ProjectWorkspacePage";
 import { StagePlaceholderPage } from "../pages/project-workspace/StagePlaceholderPage";
 import { SettingsLayout } from "../pages/system/SettingsLayout";
@@ -173,6 +174,8 @@ export function AppRoutes() {
                 <StudioCenterPage />
               ) : item.path === "/assets" ? (
                 <AssetCenterPage />
+              ) : item.path === "/ai" ? (
+                <AiWorkbenchPage />
               ) : (
                 <PlaceholderPage title={item.title} description={item.description} priority={item.priority} />
               )
