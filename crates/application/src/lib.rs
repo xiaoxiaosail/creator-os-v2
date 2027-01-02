@@ -9,6 +9,7 @@ pub mod approval_service;
 pub mod asset_service;
 pub mod audit_service;
 pub mod backup_restore_service;
+pub mod experiment_service;
 pub mod import_service;
 pub mod job_service;
 pub mod mcp_service;
@@ -48,6 +49,10 @@ pub use asset_service::{
 };
 pub use audit_service::AuditService;
 pub use backup_restore_service::BackupRestoreService;
+pub use experiment_service::{
+    AddMetricInput, AddProjectInput, CreateExperimentRequest, CreateResultInput,
+    CreateVariantInput, ExperimentService, UpdateExperimentInput,
+};
 pub use import_service::ImportService;
 pub use job_service::{JobService, SubmitJobInput};
 pub use mcp_service::{McpApprovalService, McpAuditService, McpToolCallAudit};

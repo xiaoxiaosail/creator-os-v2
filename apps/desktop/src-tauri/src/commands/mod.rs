@@ -5,6 +5,7 @@ pub mod ai_task;
 pub mod approval;
 pub mod asset;
 pub mod backup;
+pub mod experiments;
 pub mod ops;
 pub mod prediction;
 pub mod production;
@@ -142,6 +143,11 @@ pub fn register(builder: Builder<Wry>) -> Builder<Wry> {
         ops::analytics_report_list,
         ops::analytics_report_get,
         ops::analytics_report_create,
+        experiments::experiment_list,
+        experiments::experiment_get,
+        experiments::experiment_create,
+        experiments::experiment_update,
+        experiments::experiment_result_create,
         script::script_list,
         script::script_get,
         script::script_create,

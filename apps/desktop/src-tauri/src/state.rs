@@ -12,11 +12,11 @@ use application::{
     ScriptWritebackAdapter,
 };
 use application::{
-    BackupRestoreService, ClaimEvidenceLinkService, CreatorAccountService, InspirationService,
-    OpsService, PlatformService, PredictionService, ProductionService, ProjectService,
-    ResearchClaimService, ResearchEvidenceService, ResearchLinkService, ResearchReportService,
-    ResearchSourceService, ResearchTaskService, ScoringService, ScriptService, StoryboardService,
-    SystemService, TopicService,
+    BackupRestoreService, ClaimEvidenceLinkService, CreatorAccountService, ExperimentService,
+    InspirationService, OpsService, PlatformService, PredictionService, ProductionService,
+    ProjectService, ResearchClaimService, ResearchEvidenceService, ResearchLinkService,
+    ResearchReportService, ResearchSourceService, ResearchTaskService, ScoringService,
+    ScriptService, StoryboardService, SystemService, TopicService,
 };
 use infra_ai::{ContextBuilder, UnavailableProviderHealthPort};
 use infra_security::{InMemoryCredentialStore, UNAVAILABLE_REASON};
@@ -25,6 +25,7 @@ use infra_sqlite::asset::{
     SqliteAssetRepository, SqliteAssetTagRepository, SqliteStorageRootRepository,
 };
 use infra_sqlite::audit::SqliteAuditRepository;
+use infra_sqlite::experiments::SqliteExperimentRepository;
 use infra_sqlite::import_job::SqliteImportJobRepository;
 use infra_sqlite::ops::SqliteOpsRepository;
 use infra_sqlite::prediction::{SqlitePredictionModelRepository, SqlitePredictionRunRepository};
@@ -340,6 +341,22 @@ impl OpsHandles {
     }
 }
 
+/// 创作实验域已装配的服务句柄（仓储 + 审计适配器已绑定连接池）。
+pub struct ExperimentHandles {
+    pub service: ExperimentService<SqliteExperimentRepository, SqliteAuditRepository>,
+}
+
+impl ExperimentHandles {
+    /// 由连接池组装创作实验域服务句柄（组合根唯一装配点）。
+    pub fn assemble(pool: Arc<SqlitePool>) -> Self {
+        let experiment_repo = SqliteExperimentRepository::new(pool.as_ref().clone());
+        let audit_repo = SqliteAuditRepository::new(pool.as_ref().clone());
+        Self {
+            service: ExperimentService::new(experiment_repo, audit_repo),
+        }
+    }
+}
+
 pub(crate) fn prediction_not_ready(trace: &TraceId) -> AppError {
     AppError::new(
         ErrorCode::INTERNAL_ERROR,
@@ -577,6 +594,27 @@ pub(crate) fn resolve_ops_handles<'a>(
         .ops_handles
         .as_ref()
         .ok_or_else(|| ops_not_ready(trace))
+}
+
+/// 创作实验域未就绪错误。
+pub(crate) fn experiment_not_ready(trace: &TraceId) -> AppError {
+    AppError::new(
+        ErrorCode::INTERNAL_ERROR,
+        "创作实验服务尚未初始化",
+        None,
+        trace.clone(),
+    )
+}
+
+/// 解析创作实验域句柄；组合根未装配时返回 `INTERNAL_ERROR` 安全错误。
+pub(crate) fn resolve_experiment_handles<'a>(
+    state: &'a AppState,
+    trace: &TraceId,
+) -> Result<&'a ExperimentHandles, AppError> {
+    state
+        .experiment_handles
+        .as_ref()
+        .ok_or_else(|| experiment_not_ready(trace))
 }
 
 /// Concrete system service type shared by the system commands.
@@ -828,6 +866,7 @@ pub struct AppState {
     pub prediction_handles: Option<PredictionHandles>,
     pub provider_handles: Option<ProviderHandles>,
     pub ops_handles: Option<OpsHandles>,
+    pub experiment_handles: Option<ExperimentHandles>,
 }
 
 #[cfg(test)]
@@ -901,6 +940,7 @@ mod tests {
             prediction_handles: None,
             provider_handles: None,
             ops_handles: None,
+            experiment_handles: None,
         };
 
         // 句柄解析（与命令层 `resolve_handles` 同一取值路径）。
@@ -1016,6 +1056,7 @@ mod tests {
             prediction_handles: None,
             provider_handles: None,
             ops_handles: None,
+            experiment_handles: None,
         };
         let trace = TraceId::generate();
         match resolve_handles(&state, &trace) {
@@ -1064,6 +1105,7 @@ mod tests {
             prediction_handles: None,
             provider_handles: None,
             ops_handles: None,
+            experiment_handles: None,
         };
         let resolved = state
             .project_handles
@@ -1235,6 +1277,7 @@ mod tests {
             prediction_handles: None,
             provider_handles: None,
             ops_handles: None,
+            experiment_handles: None,
         };
         let resolved = state
             .topic_handles
@@ -1332,6 +1375,7 @@ mod tests {
             prediction_handles: None,
             provider_handles: None,
             ops_handles: None,
+            experiment_handles: None,
         };
         let resolved = state
             .research_handles
@@ -1626,6 +1670,7 @@ mod tests {
             prediction_handles: None,
             provider_handles: None,
             ops_handles: None,
+            experiment_handles: None,
         };
         let resolved = state
             .script_handles
