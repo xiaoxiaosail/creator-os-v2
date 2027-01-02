@@ -159,10 +159,8 @@ fn frozen_catalog_has_no_shell_sql_or_path_tool() {
     ];
     for tool in FrozenCatalog::all() {
         let name = tool.name.to_lowercase();
-        assert!(
-            !deny.iter().any(|bad| name.contains(bad)),
-            "冻结工具名 {name} 命中危险类别 {bad}"
-        );
+        let hit = deny.iter().copied().find(|bad| name.contains(bad));
+        assert!(hit.is_none(), "冻结工具名 {name} 命中危险类别 {hit:?}");
         // 入参模式不得出现任意文件路径 / SQL / 命令类字段。
         let props = tool.input_schema["properties"].as_object();
         if let Some(props) = props {
