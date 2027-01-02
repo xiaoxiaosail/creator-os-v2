@@ -475,6 +475,55 @@ dependencies = [
 ]
 
 [[package]]
+name = "creator-os-contract-tests"
+version = "0.1.0"
+dependencies = [
+ "mcp-server",
+ "serde_json",
+ "shared",
+]
+
+[[package]]
+name = "creator-os-e2e-tests"
+version = "0.1.0"
+dependencies = [
+ "application",
+ "domain",
+ "infra-sqlite",
+ "infra-storage",
+ "shared",
+ "sqlx",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
+name = "creator-os-perf-tests"
+version = "0.1.0"
+dependencies = [
+ "application",
+ "domain",
+ "infra-sqlite",
+ "infra-storage",
+ "shared",
+ "sqlx",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
+name = "creator-os-security-tests"
+version = "0.1.0"
+dependencies = [
+ "application",
+ "domain",
+ "infra-storage",
+ "mcp-server",
+ "serde_json",
+ "shared",
+]
+
+[[package]]
 name = "crossbeam-channel"
 version = "0.5.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"

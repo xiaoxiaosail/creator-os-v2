@@ -39,7 +39,10 @@ pub use ai_task_service::{
 pub use approval_service::{
     ApprovalDecision, ApprovalService, ExecutionApprovalRequest, ProposeApprovalInput,
 };
-pub use asset_service::{parse_media_type, parse_storage_status, parse_storage_type, AssetService};
+pub use asset_service::{
+    parse_media_type, parse_storage_status, parse_storage_type, AssetService, ProjectAssetInput,
+    RemoveProjectAssetInput,
+};
 pub use audit_service::AuditService;
 pub use backup_restore_service::BackupRestoreService;
 pub use import_service::ImportService;
@@ -60,8 +63,8 @@ pub use research_service::{
     CreateResearchEvidenceInput, CreateResearchReportInput, CreateResearchSourceInput,
     CreateResearchTaskInput, ResearchClaimService, ResearchEvidenceService, ResearchLinkService,
     ResearchReportService, ResearchSourceService, ResearchTaskService, RestoreReportVersionInput,
-    ReviewResearchReportInput, TopicResearchLinkInput, UpdateResearchSourceInput,
-    UpdateResearchTaskInput,
+    ReviewResearchReportInput, TopicResearchLinkInput, UnlinkClaimEvidenceInput,
+    UpdateResearchSourceInput, UpdateResearchTaskInput,
 };
 pub use scoring_service::{
     CreateExperimentInput, CreateModelVersionInput, CreateScoringModelInput, CreateScoringRunInput,
@@ -74,13 +77,15 @@ pub use script_service::{
 pub use script_writeback::ScriptWritebackAdapter;
 pub use skill_service::SkillService;
 pub use storyboard_service::{
-    AddShotInput, CreateStoryboardInput, LinkAssetInput, NewStoryboardVersionInput,
-    ReorderShotsInput, ShotAssetInput, ShotDraft, StoryboardService, UpdateShotInput,
+    AddShotInput, CreateStoryboardInput, DeleteShotInput, LinkAssetInput,
+    NewStoryboardVersionInput, ReorderShotsInput, ShotAssetInput, ShotDraft, StoryboardService,
+    UpdateShotInput,
 };
 pub use system_service::SystemService;
 pub use topic_service::{
     ArchiveInspirationInput, ArchiveTopicInput, ConvertInspirationInput,
     ConvertTopicToProjectInput, CreateInspirationInput, CreateTopicInput, InspirationService,
-    TopicService, UpdateInspirationInput, UpdateTopicInput,
+    LinkTopicProjectInput, TopicService, UnlinkTopicProjectInput, UpdateInspirationInput,
+    UpdateTopicInput,
 };
 pub use workflow_service::{StartRunInput, WorkflowService};

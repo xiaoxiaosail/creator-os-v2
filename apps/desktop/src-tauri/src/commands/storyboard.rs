@@ -6,8 +6,9 @@
 //! 校验与错误码由服务层返回，错误统一走 [`AppError`] 信封。
 
 use application::{
-    AddShotInput, CreateStoryboardInput, LinkAssetInput, NewStoryboardVersionInput,
-    ReorderShotsInput, ShotAssetInput, ShotDraft, StoryboardService, UpdateShotInput,
+    AddShotInput, CreateStoryboardInput, DeleteShotInput, LinkAssetInput,
+    NewStoryboardVersionInput, ReorderShotsInput, ShotAssetInput, ShotDraft, StoryboardService,
+    UpdateShotInput,
 };
 use domain::project::ProjectRepository;
 use domain::script::ScriptRepository;
@@ -67,6 +68,7 @@ pub struct StoryboardVersionDto {
     pub project_id: String,
     pub script_version_id: String,
     pub version_number: i32,
+    pub revision: i32,
     pub total_duration_ms: Option<i32>,
     pub storyboard_status: String,
     pub restored_from_version_id: Option<String>,
@@ -137,10 +139,11 @@ pub struct AddShotPayload {
     pub assets: Option<Vec<ShotAssetPayload>>,
 }
 
-/// 镜头更新入参；`Option<Option<T>>` 区分“未传”与“置空”。
+/// 镜头更新入参；`Option<Option<T>>` 区分“未传”与“置空”；`expected_revision` 为版本级乐观锁。
 #[derive(Debug, Deserialize, Type)]
 pub struct UpdateShotPayload {
     pub id: String,
+    pub expected_revision: i32,
     pub duration_ms: Option<Option<i32>>,
     pub shot_size: Option<Option<String>>,
     pub camera_movement: Option<Option<String>>,
@@ -152,10 +155,18 @@ pub struct UpdateShotPayload {
     pub production_notes: Option<Option<String>>,
 }
 
-/// 镜头重排入参。
+/// 镜头删除入参（携带版本级乐观锁期望版本号）。
+#[derive(Debug, Deserialize, Type)]
+pub struct DeleteShotPayload {
+    pub id: String,
+    pub expected_revision: i32,
+}
+
+/// 镜头重排入参（携带版本级乐观锁期望版本号）。
 #[derive(Debug, Deserialize, Type)]
 pub struct ReorderShotsPayload {
     pub storyboard_version_id: String,
+    pub expected_revision: i32,
     pub shot_ids: Vec<String>,
 }
 
@@ -408,6 +419,7 @@ pub async fn storyboard_shot_update(
         .update_shot(
             UpdateShotInput {
                 id: payload.id,
+                expected_revision: i64::from(payload.expected_revision),
                 duration_ms: payload.duration_ms.map(|inner| inner.map(i64::from)),
                 shot_size: payload.shot_size,
                 camera_movement: payload.camera_movement,
@@ -429,11 +441,20 @@ pub async fn storyboard_shot_update(
 #[tauri::command]
 pub async fn storyboard_shot_delete(
     state: tauri::State<'_, crate::state::AppState>,
-    id: String,
+    payload: DeleteShotPayload,
 ) -> Result<(), AppError> {
     let trace = TraceId::generate();
     let handles = resolve_storyboard_handles(&state, &trace)?;
-    handles.storyboard.delete_shot(&id, &trace).await?;
+    handles
+        .storyboard
+        .delete_shot(
+            DeleteShotInput {
+                id: payload.id,
+                expected_revision: i64::from(payload.expected_revision),
+            },
+            &trace,
+        )
+        .await?;
     Ok(())
 }
 
@@ -450,6 +471,7 @@ pub async fn storyboard_shot_reorder(
         .reorder_shots(
             ReorderShotsInput {
                 storyboard_version_id: payload.storyboard_version_id,
+                expected_revision: i64::from(payload.expected_revision),
                 shot_ids: payload.shot_ids,
             },
             &trace,
@@ -555,6 +577,7 @@ fn version_dto(version: StoryboardVersion, shots: Vec<StoryboardShotDto>) -> Sto
         project_id: version.project_id,
         script_version_id: version.script_version_id,
         version_number: i32_bound(version.version_number),
+        revision: i32_bound(version.revision),
         total_duration_ms: version.total_duration_ms.map(i32_bound),
         storyboard_status: version.storyboard_status.as_str().to_owned(),
         restored_from_version_id: version.restored_from_version_id,

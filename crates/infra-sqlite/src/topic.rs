@@ -246,6 +246,11 @@ impl TopicRepository for SqliteTopicRepository {
         if query.content_type.is_some() {
             clauses.push("content_type = ?");
         }
+        if query.project_id.is_some() {
+            clauses.push(
+                "EXISTS (SELECT 1 FROM topic_projects tp WHERE tp.topic_id = topics.id AND tp.project_id = ?)",
+            );
+        }
         let where_sql = format!("WHERE {}", clauses.join(" AND "));
 
         let count_sql = format!("SELECT COUNT(*) FROM topics {where_sql}");
@@ -258,6 +263,9 @@ impl TopicRepository for SqliteTopicRepository {
         }
         if let Some(content_type) = &query.content_type {
             count_q = count_q.bind(content_type);
+        }
+        if let Some(project_id) = &query.project_id {
+            count_q = count_q.bind(project_id);
         }
         let count_row = count_q.fetch_one(&self.pool).await.map_err(map_sqlx)?;
         let total: i64 = count_row.try_get(0).map_err(map_sqlx)?;
@@ -276,6 +284,9 @@ impl TopicRepository for SqliteTopicRepository {
         }
         if let Some(content_type) = &query.content_type {
             list_q = list_q.bind(content_type);
+        }
+        if let Some(project_id) = &query.project_id {
+            list_q = list_q.bind(project_id);
         }
         let rows = list_q
             .bind(i64::from(page.page_size))
@@ -405,6 +416,18 @@ impl TopicRepository for SqliteTopicRepository {
         .map_err(map_sqlx)?;
 
         Ok(())
+    }
+
+    async fn remove_project_link(&self, topic_id: &str, project_id: &str) -> Result<u64, AppError> {
+        let result =
+            sqlx::query("DELETE FROM topic_projects WHERE topic_id = ? AND project_id = ?")
+                .bind(topic_id)
+                .bind(project_id)
+                .execute(&self.pool)
+                .await
+                .map_err(map_sqlx)?;
+
+        Ok(result.rows_affected())
     }
 
     async fn list_evaluations(&self, topic_id: &str) -> Result<Vec<TopicEvaluation>, AppError> {

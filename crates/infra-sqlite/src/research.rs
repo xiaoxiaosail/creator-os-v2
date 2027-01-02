@@ -538,6 +538,18 @@ impl ClaimEvidenceLinkRepository for SqliteClaimEvidenceLinkRepository {
 
         rows.iter().map(row_to_claim_link).collect::<Result<_, _>>()
     }
+
+    async fn remove_link(&self, claim_id: &str, evidence_id: &str) -> Result<u64, AppError> {
+        let result =
+            sqlx::query("DELETE FROM claim_evidence_links WHERE claim_id = ? AND evidence_id = ?")
+                .bind(claim_id)
+                .bind(evidence_id)
+                .execute(&self.pool)
+                .await
+                .map_err(map_sqlx)?;
+
+        Ok(result.rows_affected())
+    }
 }
 
 /// 研究报告 SQLite 仓储（含不可变版本）。

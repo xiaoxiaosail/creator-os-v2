@@ -318,6 +318,7 @@ async fn new_version_restores_source_without_overwriting_history() {
         .update_shot(
             UpdateShotInput {
                 id: v2_shots[0].id.clone(),
+                expected_revision: 0,
                 duration_ms: Some(Some(5000)),
                 shot_size: None,
                 camera_movement: None,
@@ -387,6 +388,7 @@ async fn reorder_shots_reassigns_numbers_in_given_order() {
         .reorder_shots(
             ReorderShotsInput {
                 storyboard_version_id: version.id.clone(),
+                expected_revision: 0,
                 shot_ids: reordered.clone(),
             },
             &trace,
@@ -432,6 +434,106 @@ async fn script_version_binding_must_exist_and_belong_to_project() {
     assert_eq!(
         missing.expect_err("missing version must fail").code,
         ErrorCode::NOT_FOUND.code
+    );
+
+    cleanup(&path);
+}
+
+#[tokio::test]
+async fn shot_mutations_require_matching_revision_and_bump_on_success() {
+    let path = temp_db_path();
+    let pool = apply_all(&path).await;
+    seed_fixtures(&pool).await;
+    let service = storyboard_service(&pool);
+    let trace = TraceId::generate();
+
+    let version = service
+        .create(
+            CreateStoryboardInput {
+                project_id: "proj-1".to_owned(),
+                script_version_id: "script-ver-1".to_owned(),
+                created_by: None,
+                shots: vec![draft(1, "镜头一"), draft(2, "镜头二")],
+            },
+            &trace,
+        )
+        .await
+        .expect("create version");
+    assert_eq!(version.revision, 0);
+
+    let shots = service
+        .list_shots(&version.id, &trace)
+        .await
+        .expect("list shots");
+    let shot_id = shots[0].id.clone();
+
+    // 期望版本号不匹配 → OPTIMISTIC_LOCK_FAILED，且不产生任何写。
+    let stale = service
+        .update_shot(
+            UpdateShotInput {
+                id: shot_id.clone(),
+                expected_revision: 99,
+                duration_ms: Some(Some(5000)),
+                shot_size: None,
+                camera_movement: None,
+                visual_description: Some("冲突版本".to_owned()),
+                voiceover: None,
+                subtitle: None,
+                audio_notes: None,
+                location: None,
+                production_notes: None,
+            },
+            &trace,
+        )
+        .await;
+    assert!(stale.is_err());
+    assert_eq!(
+        stale.expect_err("stale revision must fail").code,
+        ErrorCode::OPTIMISTIC_LOCK_FAILED.code
+    );
+
+    // 正确版本号（0）成功，revision 递增到 1。
+    service
+        .update_shot(
+            UpdateShotInput {
+                id: shot_id.clone(),
+                expected_revision: 0,
+                duration_ms: Some(Some(5000)),
+                shot_size: None,
+                camera_movement: None,
+                visual_description: Some("修订后镜头一".to_owned()),
+                voiceover: None,
+                subtitle: None,
+                audio_notes: None,
+                location: None,
+                production_notes: None,
+            },
+            &trace,
+        )
+        .await
+        .expect("update with matching revision");
+
+    let (version_after, _) = service
+        .get_detail(&version.id, &trace)
+        .await
+        .expect("get detail after update");
+    assert_eq!(version_after.revision, 1);
+
+    // 再用旧版本号 0 重排 → 冲突。
+    let stale_reorder = service
+        .reorder_shots(
+            ReorderShotsInput {
+                storyboard_version_id: version.id.clone(),
+                expected_revision: 0,
+                shot_ids: shots.iter().map(|s| s.id.clone()).collect(),
+            },
+            &trace,
+        )
+        .await;
+    assert!(stale_reorder.is_err());
+    assert_eq!(
+        stale_reorder.expect_err("stale reorder must fail").code,
+        ErrorCode::OPTIMISTIC_LOCK_FAILED.code
     );
 
     cleanup(&path);

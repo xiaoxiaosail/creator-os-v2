@@ -90,6 +90,8 @@ pub struct AddShotInput {
 #[derive(Debug, Clone)]
 pub struct UpdateShotInput {
     pub id: String,
+    /// 版本级乐观锁期望版本号（W0 裁决 W0-2027-01-02-04 §四，必填）。
+    pub expected_revision: i64,
     pub duration_ms: Option<Option<i64>>,
     pub shot_size: Option<Option<String>>,
     pub camera_movement: Option<Option<String>>,
@@ -101,10 +103,18 @@ pub struct UpdateShotInput {
     pub production_notes: Option<Option<String>>,
 }
 
-/// 镜头重排入参（`shot_ids` 为目标顺序）。
+/// 镜头删除入参（携带版本级乐观锁期望版本号）。
+#[derive(Debug, Clone)]
+pub struct DeleteShotInput {
+    pub id: String,
+    pub expected_revision: i64,
+}
+
+/// 镜头重排入参（`shot_ids` 为目标顺序，携带版本级乐观锁期望版本号）。
 #[derive(Debug, Clone)]
 pub struct ReorderShotsInput {
     pub storyboard_version_id: String,
+    pub expected_revision: i64,
     pub shot_ids: Vec<String>,
 }
 
@@ -175,6 +185,7 @@ where
             project_id: project_id.clone(),
             script_version_id: script_version_id.clone(),
             version_number,
+            revision: 0,
             total_duration_ms,
             storyboard_status: StoryboardStatus::Draft,
             restored_from_version_id: None,
@@ -278,6 +289,7 @@ where
             project_id: project_id.clone(),
             script_version_id,
             version_number,
+            revision: 0,
             total_duration_ms,
             storyboard_status: StoryboardStatus::Draft,
             restored_from_version_id,
@@ -418,7 +430,7 @@ where
         Ok(shot)
     }
 
-    /// 更新镜头可变字段；返回更新后的镜头。
+    /// 更新镜头可变字段；版本级乐观锁不匹配返回 `OPTIMISTIC_LOCK_FAILED`。
     pub async fn update_shot(
         &self,
         input: UpdateShotInput,
@@ -430,6 +442,12 @@ where
             .find_shot(&id)
             .await?
             .ok_or_else(|| AppError::from_code(ErrorCode::NOT_FOUND, trace.clone()))?;
+        let version = self
+            .repo
+            .find_version(&shot.storyboard_version_id)
+            .await?
+            .ok_or_else(|| AppError::from_code(ErrorCode::NOT_FOUND, trace.clone()))?;
+        ensure_revision(&version, input.expected_revision, trace)?;
 
         if let Some(duration) = input.duration_ms {
             if let Some(value) = duration {
@@ -472,6 +490,7 @@ where
         if updated == 0 {
             return Err(AppError::from_code(ErrorCode::NOT_FOUND, trace.clone()));
         }
+        bump_version(&self.repo, &version, input.expected_revision, trace).await?;
         self.record(
             "storyboard.shot_update",
             &shot.id,
@@ -483,15 +502,26 @@ where
         Ok(shot)
     }
 
-    /// 删除镜头；返回受影响行数。
-    pub async fn delete_shot(&self, id: &str, trace: &TraceId) -> Result<u64, AppError> {
-        let id = require_text("id", id, NAME_MAX, trace)?;
+    /// 删除镜头；版本级乐观锁不匹配返回 `OPTIMISTIC_LOCK_FAILED`。
+    pub async fn delete_shot(
+        &self,
+        input: DeleteShotInput,
+        trace: &TraceId,
+    ) -> Result<u64, AppError> {
+        let id = require_text("id", &input.id, NAME_MAX, trace)?;
         let shot = self
             .repo
             .find_shot(&id)
             .await?
             .ok_or_else(|| AppError::from_code(ErrorCode::NOT_FOUND, trace.clone()))?;
+        let version = self
+            .repo
+            .find_version(&shot.storyboard_version_id)
+            .await?
+            .ok_or_else(|| AppError::from_code(ErrorCode::NOT_FOUND, trace.clone()))?;
+        ensure_revision(&version, input.expected_revision, trace)?;
         let affected = self.repo.delete_shot(&id).await?;
+        bump_version(&self.repo, &version, input.expected_revision, trace).await?;
         self.record(
             "storyboard.shot_delete",
             &shot.id,
@@ -503,7 +533,7 @@ where
         Ok(affected)
     }
 
-    /// 按给定顺序重排镜头编号。
+    /// 按给定顺序重排镜头编号；版本级乐观锁不匹配返回 `OPTIMISTIC_LOCK_FAILED`。
     pub async fn reorder_shots(
         &self,
         input: ReorderShotsInput,
@@ -515,10 +545,12 @@ where
             NAME_MAX,
             trace,
         )?;
-        self.repo
+        let version = self
+            .repo
             .find_version(&version_id)
             .await?
             .ok_or_else(|| AppError::from_code(ErrorCode::NOT_FOUND, trace.clone()))?;
+        ensure_revision(&version, input.expected_revision, trace)?;
         let existing = self.repo.list_shots(&version_id).await?;
         let existing_ids: std::collections::HashSet<&str> =
             existing.iter().map(|s| s.id.as_str()).collect();
@@ -538,6 +570,7 @@ where
             .repo
             .reorder_shots(&version_id, &input.shot_ids)
             .await?;
+        bump_version(&self.repo, &version, input.expected_revision, trace).await?;
         self.record("storyboard.shot_reorder", &version_id, None, None, trace)
             .await?;
         Ok(affected)
@@ -826,4 +859,44 @@ fn validation_failed(field: &str, reason: &str, trace: &TraceId) -> AppError {
         Some(json!({ "field": field })),
         trace.clone(),
     )
+}
+
+/// 校验版本级乐观锁期望版本号；不匹配返回冻结码 `OPTIMISTIC_LOCK_FAILED`。
+fn ensure_revision(
+    version: &StoryboardVersion,
+    expected_revision: i64,
+    trace: &TraceId,
+) -> Result<(), AppError> {
+    if version.revision != expected_revision {
+        return Err(AppError::new(
+            ErrorCode::OPTIMISTIC_LOCK_FAILED,
+            "分镜版本已被并发修改，请刷新后重试",
+            Some(json!({
+                "version_id": version.id,
+                "expected_revision": expected_revision,
+                "current_revision": version.revision,
+            })),
+            trace.clone(),
+        ));
+    }
+    Ok(())
+}
+
+/// 写操作成功后在事务一致性口径下递增版本 `revision`；并发导致计数归零即报锁冲突。
+async fn bump_version<R: StoryboardRepository>(
+    repo: &R,
+    version: &StoryboardVersion,
+    expected_revision: i64,
+    trace: &TraceId,
+) -> Result<(), AppError> {
+    let bumped = repo.bump_revision(&version.id, expected_revision).await?;
+    if bumped == 0 {
+        return Err(AppError::new(
+            ErrorCode::OPTIMISTIC_LOCK_FAILED,
+            "分镜版本已被并发修改，请刷新后重试",
+            Some(json!({ "version_id": version.id })),
+            trace.clone(),
+        ));
+    }
+    Ok(())
 }

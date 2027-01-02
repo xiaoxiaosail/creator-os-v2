@@ -49,6 +49,9 @@ pub struct StoryboardVersion {
     pub project_id: String,
     pub script_version_id: String,
     pub version_number: i64,
+    /// OCC 计数器（W0 裁决 W0-2027-01-02-04 §四，方案 A 版本级）；
+    /// 与不可变身份标识 `version_number` 分离，新建 / 恢复版本为 0，镜头写操作成功后 +1。
+    pub revision: i64,
     pub total_duration_ms: Option<i64>,
     pub storyboard_status: StoryboardStatus,
     pub restored_from_version_id: Option<String>,
@@ -127,6 +130,14 @@ pub trait StoryboardRepository: Send + Sync {
         &self,
         version_id: &str,
         ordered_shot_ids: &[String],
+    ) -> Result<u64, AppError>;
+
+    /// 乐观锁递增版本 `revision`：仅当当前 `revision = expected_revision` 时 +1；
+    /// 返回受影响行数（0 表示版本不存在或版本已被并发修改）。
+    async fn bump_revision(
+        &self,
+        version_id: &str,
+        expected_revision: i64,
     ) -> Result<u64, AppError>;
 
     /// 插入一条镜头-素材关联。
