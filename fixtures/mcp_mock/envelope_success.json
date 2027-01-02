@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.1",
+  "ok": true,
+  "data": {
+    "id": "project-test-fixture-0001",
+    "name": "合成夹具项目（test_fixture）"
+  },
+  "meta": {
+    "request_id": "req-test-fixture-0001",
+    "correlation_id": "corr-test-fixture-0001"
+  }
+}

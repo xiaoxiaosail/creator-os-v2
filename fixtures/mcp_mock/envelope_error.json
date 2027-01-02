@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.1",
+  "ok": false,
+  "error": {
+    "code": "VALIDATION_FAILED",
+    "message": "参数缺失或超出范围（合成夹具样例）",
+    "details": {
+      "field": "title"
+    },
+    "trace_id": "trace-test-fixture-0001"
+  }
+}

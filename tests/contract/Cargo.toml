@@ -1,0 +1,17 @@
+[package]
+name = "creator-os-contract-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lints]
+workspace = true
+
+# W8-03 IPC / MCP 契约测试专用包（docs/17 §3–6、docs/07 §3.4–3.7、§4.1–4.2）。
+# 仅路径依赖既有 crate 的公开 API，不引入生产代码、不新增外部注册表依赖；
+# 本包不随桌面应用打包发布；全部依赖仅服务本包 tests/ 下的集成测试目标。
+
+[dev-dependencies]
+shared = { path = "../../crates/shared" }
+mcp-server = { path = "../../crates/mcp-server" }
+serde_json = { workspace = true }
