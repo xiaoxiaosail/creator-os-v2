@@ -29,6 +29,8 @@ import { AssetsStagePage } from "../pages/project-workspace/stages/assets/Assets
 import { ScriptStagePage } from "../pages/project-workspace/stages/script/ScriptStagePage";
 import { StoryboardStagePage } from "../pages/project-workspace/stages/storyboard/StoryboardStagePage";
 import { ProductionStagePage } from "../pages/project-workspace/stages/production/ProductionStagePage";
+import { ScoringStagePage } from "../pages/project-workspace/stages/scoring/ScoringStagePage";
+import { ScoringCenterPage } from "../pages/scoring/ScoringCenterPage";
 import { SettingsLayout } from "../pages/system/SettingsLayout";
 import { SettingsPage } from "../pages/system/SettingsPage";
 import { StoragePage } from "../pages/system/StoragePage";
@@ -186,6 +188,8 @@ const routeTree = (
             <StudioCenterPage />
           ) : item.path === "/assets" ? (
             <AssetCenterPage />
+          ) : item.path === "/scoring" ? (
+            <ScoringCenterPage />
           ) : item.path === "/ai" ? (
             <AiWorkbenchPage />
           ) : (
@@ -232,6 +236,8 @@ const routeTree = (
               <AssetsStagePage />
             ) : stage.slug === "storyboard" ? (
               <StoryboardStagePage />
+            ) : stage.slug === "scoring" ? (
+              <ScoringStagePage />
             ) : stage.slug === "production" ? (
               <ProductionStagePage />
             ) : (
