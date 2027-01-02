@@ -8,11 +8,11 @@ use sqlx::{AssertSqlSafe, Row, SqlitePool};
 
 use domain::scoring::{
     ConfidenceLevel, EvaluationStatus, ModelCategory, ModelStatus, NewScoringDimension,
-    NewScoringEvidenceLink, NewScoringExperiment, NewScoringModel, NewScoringModelDimension,
-    NewScoringModelVersion, NewScoringRun, NewScoringItem, ScoringDimensionRecord,
-    ScoringEvidenceLinkRecord, ScoringItemRecord, ScoringModelDimensionRecord,
+    NewScoringEvidenceLink, NewScoringExperiment, NewScoringItem, NewScoringModel,
+    NewScoringModelDimension, NewScoringModelVersion, NewScoringRun, ScoringDimensionRecord,
+    ScoringEvidenceLinkRecord, ScoringItemRecord, ScoringMethod, ScoringModelDimensionRecord,
     ScoringModelExperimentRecord, ScoringModelRecord, ScoringModelRepository,
-    ScoringModelVersionRecord, ScoringRunRecord, ScoringRunRepository, ScoringMethod, TargetType,
+    ScoringModelVersionRecord, ScoringRunRecord, ScoringRunRepository, TargetType,
 };
 use shared::error::{AppError, ErrorCode};
 use shared::trace::TraceId;
@@ -67,10 +67,7 @@ impl SqliteScoringModelRepository {
 }
 
 impl ScoringModelRepository for SqliteScoringModelRepository {
-    async fn create_model(
-        &self,
-        model: &NewScoringModel,
-    ) -> Result<ScoringModelRecord, AppError> {
+    async fn create_model(&self, model: &NewScoringModel) -> Result<ScoringModelRecord, AppError> {
         sqlx::query(
             "INSERT INTO scoring_models
                 (id, model_code, model_name, model_category, description, applicable_scope,
@@ -111,9 +108,7 @@ impl ScoringModelRepository for SqliteScoringModelRepository {
     }
 
     async fn list_models(&self) -> Result<Vec<ScoringModelRecord>, AppError> {
-        let sql = format!(
-            "SELECT {MODEL_COLUMNS} FROM scoring_models ORDER BY model_code ASC"
-        );
+        let sql = format!("SELECT {MODEL_COLUMNS} FROM scoring_models ORDER BY model_code ASC");
         let rows = sqlx::query(AssertSqlSafe(sql))
             .fetch_all(&self.pool)
             .await
@@ -152,10 +147,7 @@ impl ScoringModelRepository for SqliteScoringModelRepository {
         })
     }
 
-    async fn find_version(
-        &self,
-        id: &str,
-    ) -> Result<Option<ScoringModelVersionRecord>, AppError> {
+    async fn find_version(&self, id: &str) -> Result<Option<ScoringModelVersionRecord>, AppError> {
         let sql = format!("SELECT {VERSION_COLUMNS} FROM scoring_model_versions WHERE id = ?");
         let row = sqlx::query(AssertSqlSafe(sql))
             .bind(id)
@@ -181,27 +173,20 @@ impl ScoringModelRepository for SqliteScoringModelRepository {
         rows.iter().map(row_to_version).collect()
     }
 
-    async fn update_version_status(
-        &self,
-        id: &str,
-        status: ModelStatus,
-    ) -> Result<u32, AppError> {
-        let result = sqlx::query(
-            "UPDATE scoring_model_versions SET version_status = ? WHERE id = ?",
-        )
-        .bind(status.as_str())
-        .bind(id)
-        .execute(&self.pool)
-        .await
-        .map_err(map_sqlx)?;
+    async fn update_version_status(&self, id: &str, status: ModelStatus) -> Result<u32, AppError> {
+        let result =
+            sqlx::query("UPDATE scoring_model_versions SET version_status = ? WHERE id = ?")
+                .bind(status.as_str())
+                .bind(id)
+                .execute(&self.pool)
+                .await
+                .map_err(map_sqlx)?;
         Ok(result.rows_affected() as u32)
     }
 
-    async fn find_dimension(
-        &self,
-        code: &str,
-    ) -> Result<Option<ScoringDimensionRecord>, AppError> {
-        let sql = format!("SELECT {DIMENSION_COLUMNS} FROM scoring_dimensions WHERE dimension_code = ?");
+    async fn find_dimension(&self, code: &str) -> Result<Option<ScoringDimensionRecord>, AppError> {
+        let sql =
+            format!("SELECT {DIMENSION_COLUMNS} FROM scoring_dimensions WHERE dimension_code = ?");
         let row = sqlx::query(AssertSqlSafe(sql))
             .bind(code)
             .fetch_optional(&self.pool)
@@ -466,9 +451,8 @@ impl ScoringRunRepository for SqliteScoringRunRepository {
         &self,
         item_id: &str,
     ) -> Result<Vec<ScoringEvidenceLinkRecord>, AppError> {
-        let sql = format!(
-            "SELECT {LINK_COLUMNS} FROM scoring_evidence_links WHERE scoring_item_id = ?"
-        );
+        let sql =
+            format!("SELECT {LINK_COLUMNS} FROM scoring_evidence_links WHERE scoring_item_id = ?");
         let rows = sqlx::query(AssertSqlSafe(sql))
             .bind(item_id)
             .fetch_all(&self.pool)
@@ -575,9 +559,7 @@ fn row_to_dimension(row: &SqliteRow) -> Result<ScoringDimensionRecord, AppError>
     })
 }
 
-fn row_to_model_dimension(
-    row: &SqliteRow,
-) -> Result<ScoringModelDimensionRecord, AppError> {
+fn row_to_model_dimension(row: &SqliteRow) -> Result<ScoringModelDimensionRecord, AppError> {
     let method_code: String = row.try_get("scoring_method").map_err(map_sqlx)?;
     let scoring_method = ScoringMethod::from_code(&method_code).ok_or_else(corrupt)?;
     Ok(ScoringModelDimensionRecord {
@@ -643,9 +625,7 @@ fn row_to_link(row: &SqliteRow) -> Result<ScoringEvidenceLinkRecord, AppError> {
     })
 }
 
-fn row_to_experiment(
-    row: &SqliteRow,
-) -> Result<ScoringModelExperimentRecord, AppError> {
+fn row_to_experiment(row: &SqliteRow) -> Result<ScoringModelExperimentRecord, AppError> {
     Ok(ScoringModelExperimentRecord {
         id: row.try_get("id").map_err(map_sqlx)?,
         model_version_id: row.try_get("model_version_id").map_err(map_sqlx)?,

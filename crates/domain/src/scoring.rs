@@ -87,12 +87,7 @@ pub enum ModelStatus {
 
 impl ModelStatus {
     /// 全部合法取值。
-    pub const ALL: &'static [Self] = &[
-        Self::Draft,
-        Self::Enabled,
-        Self::Disabled,
-        Self::Archived,
-    ];
+    pub const ALL: &'static [Self] = &[Self::Draft, Self::Enabled, Self::Disabled, Self::Archived];
 
     /// 落库 / 对外稳定字符串代码。
     pub fn as_str(self) -> &'static str {
@@ -483,10 +478,7 @@ pub struct NewScoringExperiment {
 #[allow(async_fn_in_trait)]
 pub trait ScoringModelRepository: Send + Sync {
     /// 插入一条评分模型并返回落库记录。
-    async fn create_model(
-        &self,
-        model: &NewScoringModel,
-    ) -> Result<ScoringModelRecord, AppError>;
+    async fn create_model(&self, model: &NewScoringModel) -> Result<ScoringModelRecord, AppError>;
 
     /// 按 ID 查询模型；不存在返回 `Ok(None)`。
     async fn find_model(&self, id: &str) -> Result<Option<ScoringModelRecord>, AppError>;
@@ -501,10 +493,7 @@ pub trait ScoringModelRepository: Send + Sync {
     ) -> Result<ScoringModelVersionRecord, AppError>;
 
     /// 按 ID 查询版本；不存在返回 `Ok(None)`。
-    async fn find_version(
-        &self,
-        id: &str,
-    ) -> Result<Option<ScoringModelVersionRecord>, AppError>;
+    async fn find_version(&self, id: &str) -> Result<Option<ScoringModelVersionRecord>, AppError>;
 
     /// 按模型列出版本，版本号升序。
     async fn list_versions(
@@ -514,17 +503,10 @@ pub trait ScoringModelRepository: Send + Sync {
 
     /// 更新版本生命周期状态（启用 / 停用 / 归档；维度与权重不允许变更）。
     /// 返回受影响行数（0 表示版本不存在）。
-    async fn update_version_status(
-        &self,
-        id: &str,
-        status: ModelStatus,
-    ) -> Result<u32, AppError>;
+    async fn update_version_status(&self, id: &str, status: ModelStatus) -> Result<u32, AppError>;
 
     /// 按维度编码查询维度；不存在返回 `Ok(None)`。
-    async fn find_dimension(
-        &self,
-        code: &str,
-    ) -> Result<Option<ScoringDimensionRecord>, AppError>;
+    async fn find_dimension(&self, code: &str) -> Result<Option<ScoringDimensionRecord>, AppError>;
 
     /// 插入一条维度并返回落库记录。
     async fn create_dimension(
@@ -549,10 +531,7 @@ pub trait ScoringModelRepository: Send + Sync {
 #[allow(async_fn_in_trait)]
 pub trait ScoringRunRepository: Send + Sync {
     /// 插入一条评分运行并返回落库记录。
-    async fn create_run(
-        &self,
-        run: &NewScoringRun,
-    ) -> Result<ScoringRunRecord, AppError>;
+    async fn create_run(&self, run: &NewScoringRun) -> Result<ScoringRunRecord, AppError>;
 
     /// 按 ID 查询评分运行；不存在返回 `Ok(None)`。
     async fn find_run(&self, id: &str) -> Result<Option<ScoringRunRecord>, AppError>;
@@ -575,10 +554,7 @@ pub trait ScoringRunRepository: Send + Sync {
     ) -> Result<(), AppError>;
 
     /// 插入一条评分明细并返回落库记录。
-    async fn add_item(
-        &self,
-        item: &NewScoringItem,
-    ) -> Result<ScoringItemRecord, AppError>;
+    async fn add_item(&self, item: &NewScoringItem) -> Result<ScoringItemRecord, AppError>;
 
     /// 按运行列出明细，按维度配置排序。
     async fn list_items(&self, run_id: &str) -> Result<Vec<ScoringItemRecord>, AppError>;

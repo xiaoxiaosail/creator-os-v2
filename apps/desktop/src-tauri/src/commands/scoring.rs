@@ -8,13 +8,11 @@
 //! 不在本卡开放，提案在 feedback 申报 W0。
 
 use application::{
-    CreateModelVersionInput, CreateScoringModelInput, CreateScoringRunInput,
-    ExecuteItemInput, ExecuteScoringRunInput, ScoringRunDetail, ScoringService,
-    ScoringVersionDetail, VersionDimensionInput,
+    CreateModelVersionInput, CreateScoringModelInput, CreateScoringRunInput, ExecuteItemInput,
+    ExecuteScoringRunInput, ScoringRunDetail, ScoringService, ScoringVersionDetail,
+    VersionDimensionInput,
 };
-use domain::scoring::{
-    ScoringModelRecord, ScoringRunRecord,
-};
+use domain::scoring::{ScoringModelRecord, ScoringRunRecord};
 use serde::Deserialize;
 use shared::error::AppError;
 use shared::trace::TraceId;
@@ -336,7 +334,13 @@ pub async fn scoring_run_execute(
         .collect();
     let detail = handles
         .service
-        .execute_run(ExecuteScoringRunInput { run_id: payload.run_id, items }, &trace)
+        .execute_run(
+            ExecuteScoringRunInput {
+                run_id: payload.run_id,
+                items,
+            },
+            &trace,
+        )
         .await?;
     Ok(run_detail_dto(detail))
 }
@@ -363,7 +367,12 @@ pub async fn scoring_run_list(
     let handles = resolve_scoring_handles(&state, &trace)?;
     let runs = handles
         .service
-        .list_runs(&query.project_id, query.target_type.as_deref(), query.target_id.as_deref(), &trace)
+        .list_runs(
+            &query.project_id,
+            query.target_type.as_deref(),
+            query.target_id.as_deref(),
+            &trace,
+        )
         .await?;
     Ok(runs.into_iter().map(run_dto).collect())
 }
@@ -491,5 +500,3 @@ fn run_detail_dto(detail: ScoringRunDetail) -> ScoringRunDetailDto {
         .collect();
     ScoringRunDetailDto { run, items, links }
 }
-
-

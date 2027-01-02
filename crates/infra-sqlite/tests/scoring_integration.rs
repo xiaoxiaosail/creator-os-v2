@@ -42,11 +42,10 @@ fn cleanup(path: &std::path::Path) {
     }
 }
 
-fn service(pool: &SqlitePool) -> ScoringService<
-    SqliteScoringModelRepository,
-    SqliteScoringRunRepository,
-    SqliteAuditRepository,
-> {
+fn service(
+    pool: &SqlitePool,
+) -> ScoringService<SqliteScoringModelRepository, SqliteScoringRunRepository, SqliteAuditRepository>
+{
     ScoringService::new(
         SqliteScoringModelRepository::new(pool.clone()),
         SqliteScoringRunRepository::new(pool.clone()),
@@ -109,13 +108,12 @@ async fn scoring_tables_migrated() {
         "scoring_evidence_links",
         "scoring_model_experiments",
     ] {
-        let row: Option<(i64,)> = sqlx::query_as(
-            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
-        )
-        .bind(table)
-        .fetch_optional(&pool)
-        .await
-        .expect("query sqlite_master");
+        let row: Option<(i64,)> =
+            sqlx::query_as("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?")
+                .bind(table)
+                .fetch_optional(&pool)
+                .await
+                .expect("query sqlite_master");
         assert!(row.is_some(), "表 {table} 未迁移");
     }
 
@@ -187,11 +185,7 @@ async fn missing_dimension_total_score_is_null() {
         .create_version(
             CreateModelVersionInput {
                 scoring_model_id: model.id.clone(),
-                dimensions: dimensions_payload(&[
-                    (0.5, "hook"),
-                    (0.3, "value"),
-                    (0.2, "finish"),
-                ]),
+                dimensions: dimensions_payload(&[(0.5, "hook"), (0.3, "value"), (0.2, "finish")]),
                 created_by: None,
             },
             &trace,
@@ -249,7 +243,10 @@ async fn missing_dimension_total_score_is_null() {
         .expect("execute partial run");
 
     assert_eq!(detail.run.evaluation_status.as_str(), "partial");
-    assert!(detail.run.total_score.is_none(), "缺失维度时总分必须为 NULL");
+    assert!(
+        detail.run.total_score.is_none(),
+        "缺失维度时总分必须为 NULL"
+    );
     assert_eq!(detail.items.len(), 2);
 
     cleanup(&path);
@@ -386,7 +383,10 @@ async fn manual_adjustment_keeps_original_run() {
         .expect("execute adjusted run");
 
     // 原 run 结果保留。
-    let original = svc.get_run(&first.id, &trace).await.expect("get original run");
+    let original = svc
+        .get_run(&first.id, &trace)
+        .await
+        .expect("get original run");
     assert_eq!(original.run.total_score, first_total);
     assert_eq!(original.run.evaluation_status.as_str(), "completed");
     assert_eq!(second_detail.run.total_score, Some(90.0));
@@ -426,9 +426,7 @@ async fn released_version_dimensions_are_immutable() {
         )
         .await
         .expect("create v1");
-    svc.enable_version(&v1.id, &trace)
-        .await
-        .expect("enable v1");
+    svc.enable_version(&v1.id, &trace).await.expect("enable v1");
 
     // 新版本复用同模型；旧版本的维度与权重在数据库中保持不变。
     let v2 = svc
@@ -498,11 +496,7 @@ async fn full_scoring_flow_and_compare() {
         .create_version(
             CreateModelVersionInput {
                 scoring_model_id: model.id.clone(),
-                dimensions: dimensions_payload(&[
-                    (0.5, "hook"),
-                    (0.3, "value"),
-                    (0.2, "finish"),
-                ]),
+                dimensions: dimensions_payload(&[(0.5, "hook"), (0.3, "value"), (0.2, "finish")]),
                 created_by: None,
             },
             &trace,

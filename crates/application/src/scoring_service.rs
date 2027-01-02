@@ -15,11 +15,12 @@
 
 use domain::scoring::{
     ConfidenceLevel, EvaluationStatus, ModelCategory, ModelStatus, NewScoringDimension,
-    NewScoringEvidenceLink, NewScoringExperiment, NewScoringModel, NewScoringModelDimension,
-    NewScoringModelVersion, NewScoringRun, NewScoringItem, ScoringAuditPort,
-    ScoringDimensionRecord, ScoringEvidenceLinkRecord, ScoringItemRecord, ScoringModelDimensionRecord,
-    ScoringModelExperimentRecord, ScoringModelRecord, ScoringModelRepository,
-    ScoringModelVersionRecord, ScoringRunRecord, ScoringRunRepository, ScoringMethod, TargetType,
+    NewScoringEvidenceLink, NewScoringExperiment, NewScoringItem, NewScoringModel,
+    NewScoringModelDimension, NewScoringModelVersion, NewScoringRun, ScoringAuditPort,
+    ScoringDimensionRecord, ScoringEvidenceLinkRecord, ScoringItemRecord, ScoringMethod,
+    ScoringModelDimensionRecord, ScoringModelExperimentRecord, ScoringModelRecord,
+    ScoringModelRepository, ScoringModelVersionRecord, ScoringRunRecord, ScoringRunRepository,
+    TargetType,
 };
 use serde_json::json;
 use shared::audit::{ActorType, AuditEntry, OperationStatus};
@@ -142,7 +143,11 @@ where
 {
     /// 以仓储端口与审计端口构造服务。
     pub fn new(models: Models, runs: Runs, audit: Audit) -> Self {
-        Self { models, runs, audit }
+        Self {
+            models,
+            runs,
+            audit,
+        }
     }
 
     /// 创建评分模型（初始 `draft`；模型版本另行创建）。
@@ -182,10 +187,7 @@ where
     }
 
     /// 列出全部评分模型。
-    pub async fn list_models(
-        &self,
-        trace: &TraceId,
-    ) -> Result<Vec<ScoringModelRecord>, AppError> {
+    pub async fn list_models(&self, trace: &TraceId) -> Result<Vec<ScoringModelRecord>, AppError> {
         let _ = trace;
         self.models.list_models().await
     }
@@ -202,7 +204,10 @@ where
             .await?
             .ok_or_else(|| not_found("模型版本不存在", trace))?;
         let dimensions = self.models.list_version_dimensions(&version.id).await?;
-        Ok(ScoringVersionDetail { version, dimensions })
+        Ok(ScoringVersionDetail {
+            version,
+            dimensions,
+        })
     }
 
     /// 创建模型版本（含维度、权重与评分标准）；创建时校验权重和为 1。
@@ -620,7 +625,8 @@ where
             .find_version(&input.model_version_id)
             .await?
             .ok_or_else(|| not_found("评分模型版本不存在", trace))?;
-        let experiment_name = require_text("experiment_name", &input.experiment_name, TEXT_MAX, trace)?;
+        let experiment_name =
+            require_text("experiment_name", &input.experiment_name, TEXT_MAX, trace)?;
         let now = current_timestamp_iso();
         let new_experiment = NewScoringExperiment {
             id: new_uuid(),
@@ -741,10 +747,7 @@ fn evidence_coverage(
 // 校验辅助
 // ---------------------------------------------------------------------------
 
-fn validate_weights(
-    dimensions: &[VersionDimensionInput],
-    trace: &TraceId,
-) -> Result<(), AppError> {
+fn validate_weights(dimensions: &[VersionDimensionInput], trace: &TraceId) -> Result<(), AppError> {
     let sum: f64 = dimensions.iter().map(|d| d.weight).sum();
     if dimensions.iter().any(|d| d.weight < 0.0) {
         return Err(validation_failed("weight", "权重不能为负数", trace));
@@ -780,9 +783,8 @@ fn validate_config_weights(
 }
 
 fn parse_category(value: &str, trace: &TraceId) -> Result<ModelCategory, AppError> {
-    ModelCategory::from_code(value.trim()).ok_or_else(|| {
-        validation_failed("model_category", "模型类别不合法", trace)
-    })
+    ModelCategory::from_code(value.trim())
+        .ok_or_else(|| validation_failed("model_category", "模型类别不合法", trace))
 }
 
 fn parse_target_type(value: &str, trace: &TraceId) -> Result<TargetType, AppError> {
@@ -820,7 +822,11 @@ fn require_text(field: &str, value: &str, max: usize, trace: &TraceId) -> Result
         return Err(validation_failed(field, "不能为空", trace));
     }
     if trimmed.chars().count() > max {
-        return Err(validation_failed(field, &format!("长度不能超过 {max} 字符"), trace));
+        return Err(validation_failed(
+            field,
+            &format!("长度不能超过 {max} 字符"),
+            trace,
+        ));
     }
     Ok(trimmed)
 }
@@ -833,7 +839,11 @@ fn optional_text(value: Option<String>, trace: &TraceId) -> Result<Option<String
                 Ok(None)
             } else {
                 if trimmed.chars().count() > TEXT_MAX {
-                    return Err(validation_failed("text", &format!("长度不能超过 {TEXT_MAX} 字符"), trace));
+                    return Err(validation_failed(
+                        "text",
+                        &format!("长度不能超过 {TEXT_MAX} 字符"),
+                        trace,
+                    ));
                 }
                 Ok(Some(trimmed))
             }
