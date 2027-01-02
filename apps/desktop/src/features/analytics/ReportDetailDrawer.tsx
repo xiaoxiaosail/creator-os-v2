@@ -82,11 +82,11 @@ export function ReportDetailDrawer({ reportId, onClose }: ReportDetailDrawerProp
 
           <section className="flex flex-col gap-2">
             <h4 className="text-sm font-medium text-foreground">版本记录</h4>
-            {detail.versions.length === 0 ? (
+            {(detail?.versions ?? []).length === 0 ? (
               <p className="text-xs text-muted-foreground">—</p>
             ) : (
               <ul className="flex flex-col gap-2">
-                {detail.versions.map((version) => (
+                {(detail?.versions ?? []).map((version) => (
                   <li key={version.id} className="flex flex-col gap-1 rounded-md border border-border p-2">
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-medium">v{version.version_number}</span>
