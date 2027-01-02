@@ -37,6 +37,10 @@ pub enum SqliteError {
     /// 当前 SQLite 构建未启用 FTS5（docs/04 §3.8、§15.1）。
     #[error("FTS5 is not available in the bundled SQLite build")]
     Fts5Unavailable,
+
+    /// 数据库文件/目录创建或权限收紧失败（SEC-03）。
+    #[error("database file system setup failed")]
+    FsSetup(#[from] std::io::Error),
 }
 
 impl From<SqliteError> for AppError {
@@ -64,6 +68,7 @@ impl From<SqliteError> for AppError {
                 AppError::from_code(ErrorCode::INVALID_STATE, trace_id)
             }
             SqliteError::Fts5Unavailable => AppError::from_code(ErrorCode::DB_CORRUPT, trace_id),
+            SqliteError::FsSetup(_) => AppError::from_code(ErrorCode::DB_CORRUPT, trace_id),
         }
     }
 }
