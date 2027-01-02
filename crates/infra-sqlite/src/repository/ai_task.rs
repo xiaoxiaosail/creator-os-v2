@@ -4,9 +4,9 @@ use std::future::Future;
 
 use domain::repository::{
     AiTaskArtifactRecord, AiTaskListFilter, AiTaskRecord, AiTaskRepository, AiTaskRunRecord,
-    NewAiTask, NewAiTaskArtifact, NewAiTaskRun,
+    NewAiTask, NewAiTaskArtifact, NewAiTaskRun, NewTaskApproval, TaskApprovalRecord,
 };
-use domain::status::{AiTaskRunStatus, AiTaskStatus, ArtifactReviewStatus};
+use domain::status::{AiTaskRunStatus, AiTaskStatus, ArtifactReviewStatus, TaskApprovalStatus};
 use shared::error::{AppError, ErrorCode};
 use shared::pagination::{PageResult, ValidatedPage};
 use shared::trace::TraceId;
@@ -158,6 +158,42 @@ impl TryFrom<ArtifactRow> for AiTaskArtifactRecord {
             target_object_type: row.target_object_type,
             target_object_id: row.target_object_id,
             review_status,
+            created_at: row.created_at,
+        })
+    }
+}
+
+#[derive(Debug, sqlx::FromRow)]
+struct ApprovalRow {
+    id: String,
+    ai_task_run_id: String,
+    reviewer_id: Option<String>,
+    approval_status: String,
+    review_comment: Option<String>,
+    reviewed_at: Option<String>,
+    created_at: String,
+}
+
+impl TryFrom<ApprovalRow> for TaskApprovalRecord {
+    type Error = AppError;
+
+    fn try_from(row: ApprovalRow) -> Result<Self, Self::Error> {
+        let approval_status =
+            TaskApprovalStatus::from_code(&row.approval_status).ok_or_else(|| {
+                AppError::new(
+                    ErrorCode::INVALID_STATE,
+                    format!("unknown task approval status: {}", row.approval_status),
+                    None,
+                    TraceId::generate(),
+                )
+            })?;
+        Ok(Self {
+            id: row.id,
+            ai_task_run_id: row.ai_task_run_id,
+            reviewer_id: row.reviewer_id,
+            approval_status,
+            review_comment: row.review_comment,
+            reviewed_at: row.reviewed_at,
             created_at: row.created_at,
         })
     }
@@ -714,6 +750,106 @@ impl AiTaskRepository for SqliteAiTaskRepository {
             rows.into_iter()
                 .map(TryInto::try_into)
                 .collect::<Result<Vec<_>, _>>()
+        }
+    }
+
+    fn find_artifact(
+        &self,
+        artifact_id: &str,
+    ) -> impl Future<Output = Result<Option<AiTaskArtifactRecord>, AppError>> + Send {
+        let pool = self.pool.clone();
+        let artifact_id = artifact_id.to_owned();
+        async move {
+            let row = sqlx::query_as::<_, ArtifactRow>(
+                r#"
+                SELECT * FROM ai_task_artifacts
+                WHERE id = ?
+                "#,
+            )
+            .bind(artifact_id)
+            .fetch_optional(&pool)
+            .await
+            .map_err(|e| AppError::from(SqliteError::Access(e)))?;
+
+            row.map(TryInto::try_into).transpose()
+        }
+    }
+
+    fn create_task_approval(
+        &self,
+        new: NewTaskApproval,
+    ) -> impl Future<Output = Result<TaskApprovalRecord, AppError>> + Send {
+        let pool = self.pool.clone();
+        async move {
+            let row = sqlx::query_as::<_, ApprovalRow>(
+                r#"
+                INSERT INTO ai_task_approvals (
+                    id, ai_task_run_id, reviewer_id, approval_status, review_comment, reviewed_at
+                ) VALUES (?, ?, ?, ?, ?, ?)
+                RETURNING *
+                "#,
+            )
+            .bind(new.id)
+            .bind(new.ai_task_run_id)
+            .bind(new.reviewer_id)
+            .bind(new.approval_status.as_str())
+            .bind(new.review_comment)
+            .bind(new.reviewed_at)
+            .fetch_one(&pool)
+            .await
+            .map_err(|e| AppError::from(SqliteError::Access(e)))?;
+
+            row.try_into()
+        }
+    }
+
+    fn latest_task_approval(
+        &self,
+        ai_task_run_id: &str,
+    ) -> impl Future<Output = Result<Option<TaskApprovalRecord>, AppError>> + Send {
+        let pool = self.pool.clone();
+        let ai_task_run_id = ai_task_run_id.to_owned();
+        async move {
+            let row = sqlx::query_as::<_, ApprovalRow>(
+                r#"
+                SELECT * FROM ai_task_approvals
+                WHERE ai_task_run_id = ?
+                ORDER BY created_at DESC, id DESC
+                LIMIT 1
+                "#,
+            )
+            .bind(ai_task_run_id)
+            .fetch_optional(&pool)
+            .await
+            .map_err(|e| AppError::from(SqliteError::Access(e)))?;
+
+            row.map(TryInto::try_into).transpose()
+        }
+    }
+
+    fn update_artifact_review(
+        &self,
+        artifact_id: &str,
+        status: ArtifactReviewStatus,
+    ) -> impl Future<Output = Result<u32, AppError>> + Send {
+        let pool = self.pool.clone();
+        let artifact_id = artifact_id.to_owned();
+        let status = status.as_str().to_owned();
+        async move {
+            let result = sqlx::query(
+                r#"
+                UPDATE ai_task_artifacts
+                SET review_status = ?
+                WHERE id = ?
+                "#,
+            )
+            .bind(status)
+            .bind(artifact_id)
+            .execute(&pool)
+            .await
+            .map_err(|e| AppError::from(SqliteError::Access(e)))?;
+
+            Ok(result.rows_affected() as u32)
         }
     }
 }

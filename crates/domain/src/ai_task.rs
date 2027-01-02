@@ -5,6 +5,7 @@
 //! application 层经本端口编排，不直接依赖基础设施 crate（docs/06 §5.1）。
 
 use serde::{Deserialize, Serialize};
+use shared::audit::AuditEntry;
 use shared::error::AppError;
 
 /// 允许进入 AI 任务上下文的对象类型（与 MCP Resources 边界一致；不含凭据、密钥）。
@@ -51,4 +52,11 @@ pub struct TaskContextSnapshot {
 pub trait ContextBuildPort {
     /// 按对象类型白名单与引用完整性裁剪候选资源，返回纳入 / 排除后的快照。
     fn build(&self, candidates: &[ContextResourceInput]) -> Result<TaskContextSnapshot, AppError>;
+}
+
+/// AI 任务域审计写入端口（与文案 / 研究域一致，另建异步端口，不改动既有同步端口）。
+#[allow(async_fn_in_trait)]
+pub trait AiTaskAuditPort {
+    /// 追加一条只增审计记录。
+    async fn record(&self, entry: AuditEntry) -> Result<(), AppError>;
 }

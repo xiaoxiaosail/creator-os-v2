@@ -6,6 +6,7 @@
 use sqlx::SqlitePool;
 
 use domain::account::AccountAuditPort;
+use domain::ai_task::AiTaskAuditPort;
 use domain::asset::AssetAuditPort;
 use domain::production::ProductionAuditPort;
 use domain::project::ProjectAuditPort;
@@ -41,6 +42,12 @@ impl AccountAuditPort for SqliteAuditRepository {
 }
 
 impl ApprovalAuditPort for SqliteAuditRepository {
+    async fn record(&self, entry: AuditEntry) -> Result<(), AppError> {
+        self.insert(entry).await
+    }
+}
+
+impl AiTaskAuditPort for SqliteAuditRepository {
     async fn record(&self, entry: AuditEntry) -> Result<(), AppError> {
         self.insert(entry).await
     }
