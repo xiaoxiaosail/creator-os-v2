@@ -1,0 +1,20 @@
+[package]
+name = "creator-os-security-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lints]
+workspace = true
+
+# W8-05 独立安全验收测试专用包（docs/16 §12.1）。
+# 仅路径依赖既有 crate 的公开 API，不引入生产代码、不新增外部注册表依赖；
+# 本包不随桌面应用打包发布。
+
+[dependencies]
+shared = { path = "../../crates/shared" }
+domain = { path = "../../crates/domain" }
+mcp-server = { path = "../../crates/mcp-server" }
+application = { path = "../../crates/application" }
+infra-storage = { path = "../../crates/infra-storage" }
+serde_json = { workspace = true }

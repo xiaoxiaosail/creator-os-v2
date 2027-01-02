@@ -12,6 +12,7 @@ members = [
     "crates/mcp-server",
     "crates/shared",
     "crates/worker",
+    "tests/security",
 ]
 
 [workspace.lints.cargo]
