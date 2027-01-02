@@ -1,5 +1,12 @@
 import { lazy, Suspense } from "react";
-import { Navigate, Route, Routes, useParams } from "react-router-dom";
+import {
+  createHashRouter,
+  createMemoryRouter,
+  createRoutesFromChildren,
+  Navigate,
+  Route,
+  useParams,
+} from "react-router-dom";
 import { AppShell } from "../shared/layout/AppShell";
 import { PlaceholderPage } from "../pages/PlaceholderPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
@@ -133,127 +140,134 @@ function ScriptStageAliasRedirect() {
 }
 
 /**
- * 集中式路由表（docs/18 §1.2：HashRouter + 集中式路由表 + TanStack Query 数据加载）。
- * 本卡交付骨架：一级导航、项目 14 阶段、独立模块与系统管理子路由占位 + 404 / 启动状态页。
+ * 集中式路由表（docs/18 §1.2：Hash 数据路由 + 集中式路由表 + TanStack Query 数据加载）。
+ * 裸 `<Route>` 树经 `createRoutesFromChildren` 交给数据路由；404 / 全局错误边界 /
+ * 启动加载 / 通知面板均由 AppShell 与 Provider 层保留，路由 slug 与 14 导航不变。
  */
-export function AppRoutes() {
-  return (
-    <Routes>
-      <Route element={<AppShell />}>
-        <Route path="/settings" element={<SettingsLayout />}>
-          <Route index element={<SettingsPage />} />
-          <Route path="storage" element={<StoragePage />} />
-          <Route path="database" element={<DatabasePage />} />
-          <Route path="backups" element={<BackupsPage />} />
-          <Route path="mcp" element={<McpPage />} />
-          <Route path="logs" element={<LogsPage />} />
-          <Route path="audit" element={<AuditPage />} />
-          <Route path="health" element={<HealthPage />} />
-          <Route path="about" element={<AboutPage />} />
-          <Route
-            path="ai"
-            element={
-              <PlaceholderPage
-                title="AI 服务商与凭据"
-                description="服务商、模型、路由与凭据状态（仅显示状态与掩码；P1 阶段完善，骨架占位）。"
-                priority="P1"
-              />
-            }
+const routeTree = (
+  <Route element={<AppShell />}>
+    <Route path="/settings" element={<SettingsLayout />}>
+      <Route index element={<SettingsPage />} />
+      <Route path="storage" element={<StoragePage />} />
+      <Route path="database" element={<DatabasePage />} />
+      <Route path="backups" element={<BackupsPage />} />
+      <Route path="mcp" element={<McpPage />} />
+      <Route path="logs" element={<LogsPage />} />
+      <Route path="audit" element={<AuditPage />} />
+      <Route path="health" element={<HealthPage />} />
+      <Route path="about" element={<AboutPage />} />
+      <Route
+        path="ai"
+        element={
+          <PlaceholderPage
+            title="AI 服务商与凭据"
+            description="服务商、模型、路由与凭据状态（仅显示状态与掩码；P1 阶段完善，骨架占位）。"
+            priority="P1"
           />
-        </Route>
+        }
+      />
+    </Route>
 
-        {NAV_ITEMS.filter((item) => item.id !== "settings").map((item) => (
-          <Route
-            key={item.id}
-            path={item.path}
-            element={
-              item.path === "/" ? (
-                <DashboardPage />
-              ) : item.path === "/projects" ? (
-                <ProjectListPage />
-              ) : item.path === "/topics" ? (
-                <TopicCenterPage />
-              ) : item.path === "/research" ? (
-                <ResearchCenterPage />
-              ) : item.path === "/studio" ? (
-                <StudioCenterPage />
-              ) : item.path === "/assets" ? (
-                <AssetCenterPage />
-              ) : item.path === "/ai" ? (
-                <AiWorkbenchPage />
-              ) : (
-                <PlaceholderPage title={item.title} description={item.description} priority={item.priority} />
-              )
-            }
+    {NAV_ITEMS.filter((item) => item.id !== "settings").map((item) => (
+      <Route
+        key={item.id}
+        path={item.path}
+        element={
+          item.path === "/" ? (
+            <DashboardPage />
+          ) : item.path === "/projects" ? (
+            <ProjectListPage />
+          ) : item.path === "/topics" ? (
+            <TopicCenterPage />
+          ) : item.path === "/research" ? (
+            <ResearchCenterPage />
+          ) : item.path === "/studio" ? (
+            <StudioCenterPage />
+          ) : item.path === "/assets" ? (
+            <AssetCenterPage />
+          ) : item.path === "/ai" ? (
+            <AiWorkbenchPage />
+          ) : (
+            <PlaceholderPage title={item.title} description={item.description} priority={item.priority} />
+          )
+        }
+      />
+    ))}
+
+    {EXTRA_PLACEHOLDERS.map((route) => (
+      <Route
+        key={route.path}
+        path={route.path}
+        element={
+          <PlaceholderPage
+            title={route.title}
+            description={route.description}
+            priority={route.priority}
           />
-        ))}
+        }
+      />
+    ))}
 
-        {EXTRA_PLACEHOLDERS.map((route) => (
-          <Route
-            key={route.path}
-            path={route.path}
-            element={
-              <PlaceholderPage
-                title={route.title}
-                description={route.description}
-                priority={route.priority}
-              />
-            }
-          />
-        ))}
-
-        <Route path="/projects/new" element={<NewProjectWizardPage />} />
-        <Route path="/topics/new" element={<TopicCenterPage />} />
-        <Route path="/topics/:topicId" element={<TopicCenterPage />} />
-        <Route path="/research/tasks/:taskId" element={<ResearchCenterPage />} />
-        <Route path="/research/reports/:reportId" element={<ResearchCenterPage />} />
-        <Route path="/assets/:assetId" element={<AssetCenterPage />} />
-        <Route path="/projects/:projectId" element={<ProjectWorkspacePage />}>
-          <Route index element={<Navigate to="overview" replace />} />
-          {PROJECT_STAGES.map((stage) => (
-            <Route
-              key={stage.slug}
-              path={stage.slug}
-              element={
-                stage.slug === "script" ? (
-                  <ScriptStagePage />
-                ) : stage.slug === "topics" ? (
-                  <TopicsStagePage />
-                ) : stage.slug === "research" ? (
-                  <ResearchStagePage />
-                ) : stage.slug === "assets" ? (
-                  <AssetsStagePage />
-                ) : stage.slug === "storyboard" ? (
-                  <StoryboardStagePage />
-                ) : (
-                  <StagePlaceholderPage stage={stage.slug} />
-                )
-              }
-            />
-          ))}
-          {/* docs/18 §3.1：`/scripts` 为 `/script` 文案阶段的别名，重定向到此。 */}
-          <Route path="scripts" element={<ScriptStageAliasRedirect />} />
-          <Route path="*" element={<NotFoundPage />} />
-        </Route>
-
-        <Route path="/design-system" element={<DesignSystemPage />} />
+    <Route path="/projects/new" element={<NewProjectWizardPage />} />
+    <Route path="/topics/new" element={<TopicCenterPage />} />
+    <Route path="/topics/:topicId" element={<TopicCenterPage />} />
+    <Route path="/research/tasks/:taskId" element={<ResearchCenterPage />} />
+    <Route path="/research/reports/:reportId" element={<ResearchCenterPage />} />
+    <Route path="/assets/:assetId" element={<AssetCenterPage />} />
+    <Route path="/projects/:projectId" element={<ProjectWorkspacePage />}>
+      <Route index element={<Navigate to="overview" replace />} />
+      {PROJECT_STAGES.map((stage) => (
         <Route
-          path="/dev/components"
+          key={stage.slug}
+          path={stage.slug}
           element={
-            import.meta.env.DEV ? (
-              <Suspense fallback={null}>
-                <ComponentsShowcase />
-              </Suspense>
+            stage.slug === "script" ? (
+              <ScriptStagePage />
+            ) : stage.slug === "topics" ? (
+              <TopicsStagePage />
+            ) : stage.slug === "research" ? (
+              <ResearchStagePage />
+            ) : stage.slug === "assets" ? (
+              <AssetsStagePage />
+            ) : stage.slug === "storyboard" ? (
+              <StoryboardStagePage />
             ) : (
-              <NotFoundPage />
+              <StagePlaceholderPage stage={stage.slug} />
             )
           }
         />
-        <Route path="/startup" element={<StartupPage />} />
-        <Route path="/403" element={<ForbiddenPage />} />
-        <Route path="/404" element={<NotFoundPage />} />
-        <Route path="*" element={<NotFoundPage />} />
-      </Route>
-    </Routes>
-  );
+      ))}
+      {/* docs/18 §3.1：`/scripts` 为 `/script` 文案阶段的别名，重定向到此。 */}
+      <Route path="scripts" element={<ScriptStageAliasRedirect />} />
+      <Route path="*" element={<NotFoundPage />} />
+    </Route>
+
+    <Route path="/design-system" element={<DesignSystemPage />} />
+    <Route
+      path="/dev/components"
+      element={
+        import.meta.env.DEV ? (
+          <Suspense fallback={null}>
+            <ComponentsShowcase />
+          </Suspense>
+        ) : (
+          <NotFoundPage />
+        )
+      }
+    />
+    <Route path="/startup" element={<StartupPage />} />
+    <Route path="/403" element={<ForbiddenPage />} />
+    <Route path="/404" element={<NotFoundPage />} />
+    <Route path="*" element={<NotFoundPage />} />
+  </Route>
+);
+
+/** 生产 Hash 数据路由（createHashRouter；hash URL 形态与 14 导航保持不变）。 */
+export function createAppRouter() {
+  return createHashRouter(createRoutesFromChildren(routeTree));
+}
+
+/** 测试用内存路由（可指定初始条目；保持别名 / 深链行为断言）。 */
+export function createTestRouter(initialEntries: string[]) {
+  return createMemoryRouter(createRoutesFromChildren(routeTree), { initialEntries });
 }
