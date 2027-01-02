@@ -81,6 +81,50 @@ async fn seed_project(pool: &SqlitePool) {
     .expect("seed project");
 }
 
+/// W6-03 FK 衔接：`prediction_errors.actual_observation_id` 现引用 `performance_observations(id)`
+/// （docs/04 §5.9）。误差夹具需先落一条真实观测及其上游指标 / 记录 / 快照，满足外键存在性校验。
+async fn seed_error_observation(pool: &SqlitePool, observation_id: &str, metric_code: &str) {
+    let metric_id = format!("metric-{observation_id}");
+    sqlx::query(
+        "INSERT INTO performance_metrics
+            (id, metric_code, metric_name, metric_category, unit, description)
+         VALUES (?, ?, ?, 'engagement', 'count', '预测误差 FK 夹具')",
+    )
+    .bind(&metric_id)
+    .bind(metric_code)
+    .bind(metric_code)
+    .execute(pool)
+    .await
+    .expect("seed metric for error observation");
+    sqlx::query(
+        "INSERT INTO publish_records
+            (id, project_id, platform_id, creator_account_id, title, publish_status, created_at, updated_at)
+         VALUES ('record-err', 'proj-1', 'plat-1', 'acc-1', '预测误差夹具', 'published',
+             CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+    )
+    .execute(pool)
+    .await
+    .expect("seed record for error observation");
+    sqlx::query(
+        "INSERT INTO publish_snapshots
+            (id, publish_record_id, collected_at, collection_status, created_at)
+         VALUES ('snapshot-err', 'record-err', CURRENT_TIMESTAMP, 'collected', CURRENT_TIMESTAMP)",
+    )
+    .execute(pool)
+    .await
+    .expect("seed snapshot for error observation");
+    sqlx::query(
+        "INSERT INTO performance_observations
+            (id, publish_snapshot_id, metric_id, metric_value, source_type, created_at)
+         VALUES (?, 'snapshot-err', ?, NULL, 'system_computed', CURRENT_TIMESTAMP)",
+    )
+    .bind(observation_id)
+    .bind(&metric_id)
+    .execute(pool)
+    .await
+    .expect("seed error observation");
+}
+
 #[tokio::test]
 async fn prediction_tables_migrated() {
     let path = temp_db_path();
@@ -325,6 +369,7 @@ async fn relative_error_is_null_when_actual_is_zero() {
     )
     .await
     .expect("execute run");
+    seed_error_observation(&pool, "obs-1", "comment_count").await;
 
     // actual = 0：相对误差必须 NULL，绝对误差与区间覆盖仍按口径计算。
     let error = svc
@@ -400,6 +445,7 @@ async fn error_computed_and_interval_covered_flag() {
     )
     .await
     .expect("execute run");
+    seed_error_observation(&pool, "obs-2", "play_count").await;
 
     // actual 1200 落在 [800, 1200]：绝对误差 200，相对误差 0.2，区间覆盖 true。
     let error = svc
