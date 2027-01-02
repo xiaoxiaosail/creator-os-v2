@@ -8,6 +8,7 @@ pub mod backup;
 pub mod prediction;
 pub mod production;
 pub mod project;
+pub mod provider;
 pub mod research;
 pub mod scoring;
 pub mod script;
@@ -53,6 +54,16 @@ pub fn register(builder: Builder<Wry>) -> Builder<Wry> {
         approval::ai_approval_get,
         approval::ai_approval_decide,
         approval::ai_approval_cancel,
+        provider::ai_provider_list,
+        provider::ai_provider_create,
+        provider::ai_provider_update,
+        provider::ai_provider_test,
+        provider::ai_credential_status,
+        provider::ai_credential_set,
+        provider::ai_credential_delete,
+        provider::ai_model_list,
+        provider::ai_model_create,
+        provider::ai_model_update,
         project::project_list,
         project::project_get,
         project::project_create,

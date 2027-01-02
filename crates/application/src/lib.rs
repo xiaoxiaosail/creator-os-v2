@@ -17,6 +17,7 @@ pub mod platform_service;
 pub mod prediction_service;
 pub mod production_service;
 pub mod project_service;
+pub mod provider_service;
 pub mod research_service;
 pub mod rich_text;
 pub mod scoring_service;
@@ -64,6 +65,10 @@ pub use production_service::{
 pub use project_service::{
     AdvanceStageInput, ArchiveProjectInput, CreateNoteInput, CreateProjectInput, CreateTaskInput,
     ProjectService, UpdateProjectInput, UpdateTaskInput,
+};
+pub use provider_service::{
+    CreateModelInput, CreateProviderInput, ProviderService, SetCredentialInput, UpdateModelInput,
+    UpdateProviderInput,
 };
 pub use research_service::{
     ClaimEvidenceLinkService, CreateClaimEvidenceLinkInput, CreateResearchClaimInput,

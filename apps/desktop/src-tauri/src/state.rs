@@ -8,7 +8,7 @@
 use std::sync::Arc;
 
 use application::{
-    AiReviewService, AiTaskService, ApprovalService, AssetService, ImportService,
+    AiReviewService, AiTaskService, ApprovalService, AssetService, ImportService, ProviderService,
     ScriptWritebackAdapter,
 };
 use application::{
@@ -18,7 +18,8 @@ use application::{
     ResearchTaskService, ScoringService, ScriptService, StoryboardService, SystemService,
     TopicService,
 };
-use infra_ai::ContextBuilder;
+use infra_ai::{ContextBuilder, UnavailableProviderHealthPort};
+use infra_security::{InMemoryCredentialStore, UNAVAILABLE_REASON};
 use infra_sqlite::account::{SqliteCreatorAccountRepository, SqlitePlatformRepository};
 use infra_sqlite::asset::{
     SqliteAssetRepository, SqliteAssetTagRepository, SqliteStorageRootRepository,
@@ -33,7 +34,8 @@ use infra_sqlite::project::{
 use infra_sqlite::repository::{
     SqliteAiApprovalRepository, SqliteAiTaskRepository, SqliteAuditLogRepository,
     SqliteBackupRepository, SqliteMigrationRepository, SqliteNotificationRepository,
-    SqliteOutboxRepository, SqliteSettingsRepository, SqliteSystemLogRepository,
+    SqliteOutboxRepository, SqliteProviderRepository, SqliteSettingsRepository,
+    SqliteSystemLogRepository,
 };
 use infra_sqlite::research::{
     SqliteClaimEvidenceLinkRepository, SqliteResearchClaimRepository,
@@ -719,6 +721,52 @@ pub(crate) fn resolve_approval_handles<'a>(
         .ok_or_else(|| approval_not_ready(trace))
 }
 
+/// Provider / 模型目录 / 凭据引用域已装配的服务句柄。
+pub struct ProviderHandles {
+    pub provider: ProviderService<
+        SqliteProviderRepository,
+        SqliteAuditRepository,
+        InMemoryCredentialStore,
+        UnavailableProviderHealthPort,
+    >,
+}
+
+impl ProviderHandles {
+    /// 由连接池组装 Provider 域服务句柄（组合根唯一装配点）。
+    ///
+    /// 凭据存储当前注入不可用模式的内存占位：OS keyring 后端经 W0 批准后替换，
+    /// 不伪造成功；健康检查占位适配器返回明确不可用错误，真实协议适配器在 W3-11 落地。
+    pub fn assemble(pool: Arc<SqlitePool>) -> Self {
+        let provider_repo = SqliteProviderRepository::new(pool.as_ref().clone());
+        let audit_repo = SqliteAuditRepository::new(pool.as_ref().clone());
+        let store = InMemoryCredentialStore::unavailable(UNAVAILABLE_REASON);
+        let health = UnavailableProviderHealthPort::new();
+        Self {
+            provider: ProviderService::new(provider_repo, audit_repo, store, health),
+        }
+    }
+}
+
+pub(crate) fn provider_not_ready(trace: &TraceId) -> AppError {
+    AppError::new(
+        ErrorCode::INTERNAL_ERROR,
+        "Provider 服务尚未初始化",
+        None,
+        trace.clone(),
+    )
+}
+
+/// 解析 Provider 域句柄；组合根未装配时返回 `INTERNAL_ERROR` 安全错误。
+pub(crate) fn resolve_provider_handles<'a>(
+    state: &'a AppState,
+    trace: &TraceId,
+) -> Result<&'a ProviderHandles, AppError> {
+    state
+        .provider_handles
+        .as_ref()
+        .ok_or_else(|| provider_not_ready(trace))
+}
+
 /// Shared application state managed by Tauri.
 #[derive(Default)]
 pub struct AppState {
@@ -740,6 +788,7 @@ pub struct AppState {
     pub production_handles: Option<ProductionHandles>,
     pub scoring_handles: Option<ScoringHandles>,
     pub prediction_handles: Option<PredictionHandles>,
+    pub provider_handles: Option<ProviderHandles>,
 }
 
 #[cfg(test)]
@@ -811,6 +860,7 @@ mod tests {
             production_handles: None,
             scoring_handles: None,
             prediction_handles: None,
+            provider_handles: None,
         };
 
         // 句柄解析（与命令层 `resolve_handles` 同一取值路径）。
@@ -924,6 +974,7 @@ mod tests {
             production_handles: None,
             scoring_handles: None,
             prediction_handles: None,
+            provider_handles: None,
         };
         let trace = TraceId::generate();
         match resolve_handles(&state, &trace) {
@@ -970,6 +1021,7 @@ mod tests {
             production_handles: None,
             scoring_handles: None,
             prediction_handles: None,
+            provider_handles: None,
         };
         let resolved = state
             .project_handles
@@ -1139,6 +1191,7 @@ mod tests {
             production_handles: None,
             scoring_handles: None,
             prediction_handles: None,
+            provider_handles: None,
         };
         let resolved = state
             .topic_handles
@@ -1234,6 +1287,7 @@ mod tests {
             production_handles: None,
             scoring_handles: None,
             prediction_handles: None,
+            provider_handles: None,
         };
         let resolved = state
             .research_handles
@@ -1526,6 +1580,7 @@ mod tests {
             production_handles: None,
             scoring_handles: None,
             prediction_handles: None,
+            provider_handles: None,
         };
         let resolved = state
             .script_handles

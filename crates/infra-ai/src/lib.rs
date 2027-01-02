@@ -6,6 +6,8 @@
 
 pub mod acceptance_registry;
 pub mod context;
+pub mod health;
 
 pub use acceptance_registry::AcceptanceCheckerRegistry;
 pub use context::ContextBuilder;
+pub use health::UnavailableProviderHealthPort;
