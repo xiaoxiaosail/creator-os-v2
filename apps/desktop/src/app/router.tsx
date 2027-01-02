@@ -31,6 +31,8 @@ import { StoryboardStagePage } from "../pages/project-workspace/stages/storyboar
 import { ProductionStagePage } from "../pages/project-workspace/stages/production/ProductionStagePage";
 import { ScoringStagePage } from "../pages/project-workspace/stages/scoring/ScoringStagePage";
 import { ScoringCenterPage } from "../pages/scoring/ScoringCenterPage";
+import { PredictionStagePage } from "../pages/project-workspace/stages/prediction/PredictionStagePage";
+import { PredictionCenterPage } from "../pages/prediction/PredictionCenterPage";
 import { SettingsLayout } from "../pages/system/SettingsLayout";
 import { SettingsPage } from "../pages/system/SettingsPage";
 import { StoragePage } from "../pages/system/StoragePage";
@@ -190,6 +192,8 @@ const routeTree = (
             <AssetCenterPage />
           ) : item.path === "/scoring" ? (
             <ScoringCenterPage />
+          ) : item.path === "/predictions" ? (
+            <PredictionCenterPage />
           ) : item.path === "/ai" ? (
             <AiWorkbenchPage />
           ) : (
@@ -238,6 +242,8 @@ const routeTree = (
               <StoryboardStagePage />
             ) : stage.slug === "scoring" ? (
               <ScoringStagePage />
+            ) : stage.slug === "prediction" ? (
+              <PredictionStagePage />
             ) : stage.slug === "production" ? (
               <ProductionStagePage />
             ) : (
