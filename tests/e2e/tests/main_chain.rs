@@ -337,6 +337,7 @@ async fn main_chain_project_to_production_links_every_segment() {
         .expect("create script");
     let script_version_id = script
         .current_version_id
+        .clone()
         .expect("script current version id");
     assert_eq!(script.project_id, project.id);
 
