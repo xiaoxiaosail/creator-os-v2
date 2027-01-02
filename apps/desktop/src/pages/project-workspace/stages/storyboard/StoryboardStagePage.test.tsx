@@ -67,6 +67,7 @@ function makeVersion(overrides: Record<string, unknown> = {}) {
     project_id: "p1",
     script_version_id: "sv1",
     version_number: 1,
+    revision: 1,
     total_duration_ms: 3000,
     storyboard_status: "draft",
     restored_from_version_id: null,
@@ -231,7 +232,9 @@ describe("分镜阶段 · 镜头变更", () => {
     fireEvent.click(screen.getByText("开场画面"));
     fireEvent.click(screen.getByRole("button", { name: /删除镜头/ }));
 
-    await waitFor(() => expect(mocks.storyboardShotDelete).toHaveBeenCalledWith("sh1"));
+    await waitFor(() =>
+      expect(mocks.storyboardShotDelete).toHaveBeenCalledWith({ id: "sh1", expected_revision: 1 }),
+    );
   });
 
   it("下移镜头后按新顺序提交重排", async () => {

@@ -284,7 +284,7 @@ export function StoryboardStagePage() {
   );
   const createShotMutation = useIpcMutation((vars: Parameters<typeof createShot>[0]) => createShot(vars));
   const updateShotMutation = useIpcMutation((vars: Parameters<typeof updateShot>[0]) => updateShot(vars));
-  const deleteShotMutation = useIpcMutation((id: string) => deleteShot(id));
+  const deleteShotMutation = useIpcMutation((vars: Parameters<typeof deleteShot>[0]) => deleteShot(vars));
   const reorderMutation = useIpcMutation((vars: Parameters<typeof reorderShots>[0]) => reorderShots(vars));
   const addAssetMutation = useIpcMutation((vars: Parameters<typeof addShotAsset>[0]) => addShotAsset(vars));
   const removeAssetMutation = useIpcMutation((id: string) => removeShotAsset(id));
@@ -359,7 +359,11 @@ export function StoryboardStagePage() {
     const shotIds = shots.map((shot) => shot.id);
     [shotIds[index], shotIds[target]] = [shotIds[target], shotIds[index]];
     reorderMutation.mutate(
-      { storyboard_version_id: activeVersion.id, shot_ids: shotIds },
+      {
+        storyboard_version_id: activeVersion.id,
+        expected_revision: activeVersion.revision,
+        shot_ids: shotIds,
+      },
       {
         onSuccess: () => {
           invalidateStoryboards();
@@ -371,7 +375,7 @@ export function StoryboardStagePage() {
   };
 
   const handleSaveShot = (draft: ShotDraft) => {
-    if (!selectedShot) return;
+    if (!selectedShot || !activeVersion) return;
     const durationText = draft.durationSec.trim();
     let durationMs: number | null = null;
     if (durationText) {
@@ -386,6 +390,7 @@ export function StoryboardStagePage() {
     updateShotMutation.mutate(
       {
         id: selectedShot.id,
+        expected_revision: activeVersion.revision,
         duration_ms: durationMs,
         shot_size: draft.shotSize,
         camera_movement: draft.cameraMovement,
@@ -408,18 +413,21 @@ export function StoryboardStagePage() {
   };
 
   const handleDeleteShot = () => {
-    if (!selectedShot) return;
+    if (!selectedShot || !activeVersion) return;
     const index = shots.findIndex((shot) => shot.id === selectedShot.id);
-    deleteShotMutation.mutate(selectedShot.id, {
-      onSuccess: () => {
-        toast.success("镜头已删除");
-        const next = shots[index + 1] ?? shots[index - 1] ?? null;
-        setSelectedShotId(next?.id ?? null);
-        invalidateStoryboards();
-        void versionQuery.refetch();
+    deleteShotMutation.mutate(
+      { id: selectedShot.id, expected_revision: activeVersion.revision },
+      {
+        onSuccess: () => {
+          toast.success("镜头已删除");
+          const next = shots[index + 1] ?? shots[index - 1] ?? null;
+          setSelectedShotId(next?.id ?? null);
+          invalidateStoryboards();
+          void versionQuery.refetch();
+        },
+        onError: (error) => toast.error(describeError(error), { description: error.trace_id || undefined }),
       },
-      onError: (error) => toast.error(describeError(error), { description: error.trace_id || undefined }),
-    });
+    );
   };
 
   const handleConfirmAssets = (assetIds: string[]) => {

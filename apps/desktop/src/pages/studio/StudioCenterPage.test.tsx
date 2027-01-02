@@ -48,6 +48,7 @@ function makeStoryboard(overrides: Partial<StoryboardVersionDto> = {}): Storyboa
     project_id: "p1",
     script_version_id: "sv1",
     version_number: 1,
+    revision: 0,
     total_duration_ms: 12000,
     storyboard_status: "draft",
     restored_from_version_id: null,
