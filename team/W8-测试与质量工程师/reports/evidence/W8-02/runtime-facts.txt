@@ -1,0 +1,7 @@
+﻿pid=42256
+threads=38
+workingSetMB=38.4
+title=Creator OS
+hwnd=27462056
+rect=52,52 1456x939
+startedAt=2027-01-02 13:21:07

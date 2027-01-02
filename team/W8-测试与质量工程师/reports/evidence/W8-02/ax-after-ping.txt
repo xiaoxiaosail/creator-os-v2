@@ -1,0 +1,143 @@
+﻿ControlType.Window | Name='Creator OS' | AutomationId='' | Class='Tauri Window' | Rect=52,52,1456,939 | Offscreen=False
+  ControlType.Pane | Name='' | AutomationId='' | Class='WRY_WEBVIEW' | Rect=60,83,1440,900 | Offscreen=False
+    ControlType.Pane | Name='Creator OS' | AutomationId='' | Class='Chrome_WidgetWin_1' | Rect=60,83,1440,900 | Offscreen=False
+      ControlType.Pane | Name='' | AutomationId='' | Class='Intermediate D3D Window' | Rect=60,83,1440,900 | Offscreen=False
+      ControlType.Pane | Name='Creator OS - Web 内容' | AutomationId='' | Class='RootView' | Rect=60,83,1440,900 | Offscreen=False
+        ControlType.Pane | Name='' | AutomationId='' | Class='NonClientView' | Rect=60,83,1440,900 | Offscreen=False
+          <read error>
+          ControlType.Pane | Name='' | AutomationId='' | Class='NativeFrameView' | Rect=60,83,1440,900 | Offscreen=False
+            ControlType.Pane | Name='' | AutomationId='' | Class='ClientView' | Rect=60,83,1440,900 | Offscreen=False
+              ControlType.Document | Name='Creator OS' | AutomationId='RootWebArea' | Class='' | Rect=60,83,1440,900 | Offscreen=False
+                ControlType.Group | Name='' | AutomationId='' | Class='' | Rect=60,83,1440,900 | Offscreen=False
+                  ControlType.Group | Name='' | AutomationId='root' | Class='' | Rect=60,83,1440,900 | Offscreen=False
+                    ControlType.Group | Name='' | AutomationId='' | Class='flex h-[var(--layout-topbar-height)] items-center gap-3 border-b border-border bg-background px-4' | Rect=60,83,1440,56 | Offscreen=False
+                      ControlType.Hyperlink | Name='Creator OS' | AutomationId='' | Class='flex items-center gap-2 font-semibold text-foreground' | Rect=76,96,113,29 | Offscreen=False
+                      ControlType.Button | Name='全局搜索（Ctrl+K）' | AutomationId='' | Class='ml-4 flex w-64 items-center gap-2 rounded-md border border-border bg-surface px-3 py-1.5 text-sm text-muted-foreground hover:bg-surface-2' | Rect=216,94,257,33 | Offscreen=False
+                      ControlType.Button | Name='快捷创建' | AutomationId='' | Class='flex h-9 w-9 items-center justify-center rounded-md text-secondary hover:bg-surface-2' | Rect=1328,92,36,37 | Offscreen=False
+                      ControlType.Button | Name='通知中心' | AutomationId='' | Class='relative flex h-9 w-9 items-center justify-center rounded-md text-secondary hover:bg-surface-2' | Rect=1368,92,36,37 | Offscreen=False
+                      ControlType.Button | Name='关闭上下文面板' | AutomationId='' | Class='flex h-9 w-9 items-center justify-center rounded-md hover:bg-surface-2 text-primary' | Rect=1408,92,36,37 | Offscreen=False
+                      ControlType.Hyperlink | Name='系统设置' | AutomationId='' | Class='flex h-9 w-9 items-center justify-center rounded-md text-secondary hover:bg-surface-2' | Rect=1448,92,36,37 | Offscreen=False
+                    ControlType.Group | Name='一级导航' | AutomationId='' | Class='flex flex-col border-r border-border bg-surface transition-[width] w-sidebar' | Rect=60,139,220,816 | Offscreen=False
+                      ControlType.List | Name='' | AutomationId='' | Class='flex-1 space-y-1 overflow-y-auto p-2' | Rect=60,139,219,723 | Offscreen=False
+                        ControlType.ListItem | Name='工作台' | AutomationId='' | Class='' | Rect=68,147,203,36 | Offscreen=False
+                          ControlType.Hyperlink | Name='工作台' | AutomationId='' | Class='flex items-center gap-3 rounded-md px-3 py-2 text-sm bg-primary-soft text-primary' | Rect=68,147,203,36 | Offscreen=False
+                        ControlType.ListItem | Name='内容项目' | AutomationId='' | Class='' | Rect=68,187,203,36 | Offscreen=False
+                          ControlType.Hyperlink | Name='内容项目' | AutomationId='' | Class='flex items-center gap-3 rounded-md px-3 py-2 text-sm text-secondary hover:bg-surface-2' | Rect=68,187,203,36 | Offscreen=False
+                        ControlType.ListItem | Name='选题中心' | AutomationId='' | Class='' | Rect=68,227,203,36 | Offscreen=False
+                          ControlType.Hyperlink | Name='选题中心' | AutomationId='' | Class='flex items-center gap-3 rounded-md px-3 py-2 text-sm text-secondary hover:bg-surface-2' | Rect=68,227,203,36 | Offscreen=False
+                        ControlType.ListItem | Name='素材中心' | AutomationId='' | Class='' | Rect=68,267,203,36 | Offscreen=False
+                          ControlType.Hyperlink | Name='素材中心' | AutomationId='' | Class='flex items-center gap-3 rounded-md px-3 py-2 text-sm text-secondary hover:bg-surface-2' | Rect=68,267,203,36 | Offscreen=False
+                        ControlType.ListItem | Name='研究中心' | AutomationId='' | Class='' | Rect=68,307,203,36 | Offscreen=False
+                          ControlType.Hyperlink | Name='研究中心' | AutomationId='' | Class='flex items-center gap-3 rounded-md px-3 py-2 text-sm text-secondary hover:bg-surface-2' | Rect=68,307,203,36 | Offscreen=False
+                        ControlType.ListItem | Name='脚本与分镜' | AutomationId='' | Class='' | Rect=68,347,203,36 | Offscreen=False
+                          ControlType.Hyperlink | Name='脚本与分镜' | AutomationId='' | Class='flex items-center gap-3 rounded-md px-3 py-2 text-sm text-secondary hover:bg-surface-2' | Rect=68,347,203,36 | Offscreen=False
+                        ControlType.ListItem | Name='评分中心' | AutomationId='' | Class='' | Rect=68,387,203,36 | Offscreen=False
+                          ControlType.Hyperlink | Name='评分中心' | AutomationId='' | Class='flex items-center gap-3 rounded-md px-3 py-2 text-sm text-secondary hover:bg-surface-2' | Rect=68,387,203,36 | Offscreen=False
+                        ControlType.ListItem | Name='预测中心' | AutomationId='' | Class='' | Rect=68,427,203,36 | Offscreen=False
+                          ControlType.Hyperlink | Name='预测中心' | AutomationId='' | Class='flex items-center gap-3 rounded-md px-3 py-2 text-sm text-secondary hover:bg-surface-2' | Rect=68,427,203,36 | Offscreen=False
+                        ControlType.ListItem | Name='运营分析' | AutomationId='' | Class='' | Rect=68,467,203,36 | Offscreen=False
+                          ControlType.Hyperlink | Name='运营分析' | AutomationId='' | Class='flex items-center gap-3 rounded-md px-3 py-2 text-sm text-secondary hover:bg-surface-2' | Rect=68,467,203,36 | Offscreen=False
+                        ControlType.ListItem | Name='创作实验' | AutomationId='' | Class='' | Rect=68,507,203,36 | Offscreen=False
+                          ControlType.Hyperlink | Name='创作实验' | AutomationId='' | Class='flex items-center gap-3 rounded-md px-3 py-2 text-sm text-secondary hover:bg-surface-2' | Rect=68,507,203,36 | Offscreen=False
+                        ControlType.ListItem | Name='商业分析' | AutomationId='' | Class='' | Rect=68,547,203,36 | Offscreen=False
+                          ControlType.Hyperlink | Name='商业分析' | AutomationId='' | Class='flex items-center gap-3 rounded-md px-3 py-2 text-sm text-secondary hover:bg-surface-2' | Rect=68,547,203,36 | Offscreen=False
+                        ControlType.ListItem | Name='知识库' | AutomationId='' | Class='' | Rect=68,587,203,36 | Offscreen=False
+                          ControlType.Hyperlink | Name='知识库' | AutomationId='' | Class='flex items-center gap-3 rounded-md px-3 py-2 text-sm text-secondary hover:bg-surface-2' | Rect=68,587,203,36 | Offscreen=False
+                        ControlType.ListItem | Name='AI 工作台' | AutomationId='' | Class='' | Rect=68,627,203,36 | Offscreen=False
+                          ControlType.Hyperlink | Name='AI 工作台' | AutomationId='' | Class='flex items-center gap-3 rounded-md px-3 py-2 text-sm text-secondary hover:bg-surface-2' | Rect=68,627,203,36 | Offscreen=False
+                        ControlType.ListItem | Name='系统管理' | AutomationId='' | Class='' | Rect=68,667,203,36 | Offscreen=False
+                          ControlType.Hyperlink | Name='系统管理' | AutomationId='' | Class='flex items-center gap-3 rounded-md px-3 py-2 text-sm text-secondary hover:bg-surface-2' | Rect=68,667,203,36 | Offscreen=False
+                      ControlType.Hyperlink | Name='设计令牌' | AutomationId='' | Class='flex items-center gap-3 rounded-md px-3 py-2 text-sm text-secondary hover:bg-surface-2' | Rect=68,871,203,36 | Offscreen=False
+                      ControlType.Button | Name='折叠导航' | AutomationId='' | Class='flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-secondary hover:bg-surface-2' | Rect=68,911,203,36 | Offscreen=False
+                    ControlType.Group | Name='' | AutomationId='' | Class='flex-1 overflow-y-auto' | Rect=280,139,900,816 | Offscreen=False
+                      ControlType.Group | Name='' | AutomationId='' | Class='flex flex-wrap items-center justify-between gap-3' | Rect=304,163,837,51 | Offscreen=False
+                        ControlType.Text | Name='工作台' | AutomationId='' | Class='text-2xl font-semibold text-foreground' | Rect=304,163,124,28 | Offscreen=False
+                        ControlType.Text | Name='2027年1月2日星期六' | AutomationId='' | Class='' | Rect=304,196,124,16 | Offscreen=False
+                        ControlType.Group | Name='工作台快捷入口' | AutomationId='' | Class='flex flex-wrap gap-2' | Rect=509,172,632,33 | Offscreen=False
+                          ControlType.Hyperlink | Name='内容项目' | AutomationId='' | Class='inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-3 py-1.5 text-sm text-secondary transition-colors hover:bg-surface-2 hover:text-foreground' | Rect=509,172,99,33 | Offscreen=False
+                          ControlType.Hyperlink | Name='选题中心' | AutomationId='' | Class='inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-3 py-1.5 text-sm text-secondary transition-colors hover:bg-surface-2 hover:text-foreground' | Rect=615,172,99,33 | Offscreen=False
+                          ControlType.Hyperlink | Name='素材中心' | AutomationId='' | Class='inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-3 py-1.5 text-sm text-secondary transition-colors hover:bg-surface-2 hover:text-foreground' | Rect=721,172,99,33 | Offscreen=False
+                          ControlType.Hyperlink | Name='研究中心' | AutomationId='' | Class='inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-3 py-1.5 text-sm text-secondary transition-colors hover:bg-surface-2 hover:text-foreground' | Rect=827,172,99,33 | Offscreen=False
+                          ControlType.Hyperlink | Name='AI 工作台' | AutomationId='' | Class='inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-3 py-1.5 text-sm text-secondary transition-colors hover:bg-surface-2 hover:text-foreground' | Rect=933,172,102,33 | Offscreen=False
+                          ControlType.Hyperlink | Name='系统健康' | AutomationId='' | Class='inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-3 py-1.5 text-sm text-secondary transition-colors hover:bg-surface-2 hover:text-foreground' | Rect=1043,172,98,33 | Offscreen=False
+                      ControlType.Text | Name='今日工作' | AutomationId='' | Class='text-sm font-semibold text-foreground' | Rect=321,242,176,19 | Offscreen=False
+                      ControlType.Text | Name='待处理事项、审批与 AI 结果回传' | AutomationId='' | Class='' | Rect=321,262,176,16 | Offscreen=False
+                      ControlType.Text | Name='暂无待处理事项' | AutomationId='' | Class='' | Rect=463,386,92,17 | Offscreen=False
+                      ControlType.Text | Name='项目任务、审批与 AI 结果回传会汇总在这里；可以先进入内容项目开始创作。' | AutomationId='' | Class='' | Rect=349,411,320,33 | Offscreen=False
+                      ControlType.Hyperlink | Name='查看内容项目' | AutomationId='' | Class='text-sm text-primary hover:underline' | Rect=470,462,79,17 | Offscreen=False
+                      ControlType.Text | Name='内容项目概览' | AutomationId='' | Class='text-sm font-semibold text-foreground' | Rect=747,242,109,19 | Offscreen=False
+                      ControlType.Text | Name='最近更新的内容项目' | AutomationId='' | Class='' | Rect=747,262,109,16 | Offscreen=False
+                      ControlType.Hyperlink | Name='全部项目' | AutomationId='' | Class='text-xs text-primary hover:underline' | Rect=1076,252,48,18 | Offscreen=False
+                      ControlType.Text | Name='还没有内容项目' | AutomationId='' | Class='' | Rect=890,386,92,17 | Offscreen=False
+                      ControlType.Text | Name='创建第一个内容项目后，这里会展示项目卡片、当前阶段与最近更新。' | AutomationId='' | Class='' | Rect=773,411,325,33 | Offscreen=False
+                      ControlType.Hyperlink | Name='新建内容项目' | AutomationId='' | Class='text-sm text-primary hover:underline' | Rect=896,462,79,17 | Offscreen=False
+                      ControlType.Text | Name='创作进度' | AutomationId='' | Class='text-sm font-semibold text-foreground' | Rect=321,564,156,20 | Offscreen=False
+                      ControlType.Text | Name='按工作流阶段统计的项目分布' | AutomationId='' | Class='' | Rect=321,585,156,16 | Offscreen=False
+                      ControlType.Text | Name='暂无创作进度' | AutomationId='' | Class='' | Rect=470,708,79,17 | Offscreen=False
+                      ControlType.Text | Name='项目进入选题、文案、分镜、拍摄、剪辑、发布等阶段后，这里会展示各阶段数量。' | AutomationId='' | Class='' | Rect=347,734,325,32 | Offscreen=False
+                      ControlType.Hyperlink | Name='新建内容项目' | AutomationId='' | Class='text-sm text-primary hover:underline' | Rect=470,785,79,17 | Offscreen=False
+                      ControlType.Text | Name='研究与 AI 任务' | AutomationId='' | Class='text-sm font-semibold text-foreground' | Rect=747,564,221,20 | Offscreen=False
+                      ControlType.Text | Name='进行中的研究、AI 执行任务与待验收结果' | AutomationId='' | Class='' | Rect=747,585,221,16 | Offscreen=False
+                      ControlType.Text | Name='暂无研究与 AI 任务' | AutomationId='' | Class='' | Rect=879,708,113,17 | Offscreen=False
+                      ControlType.Text | Name='研究资料、结论验证与 AI 任务执行 / 验收结果将汇总在这里。' | AutomationId='' | Class='' | Rect=782,734,308,32 | Offscreen=False
+                      ControlType.Hyperlink | Name='研究中心' | AutomationId='' | Class='inline-flex items-center gap-1 text-sm text-primary hover:underline' | Rect=857,783,71,19 | Offscreen=False
+                      ControlType.Hyperlink | Name='AI 工作台' | AutomationId='' | Class='inline-flex items-center gap-1 text-sm text-primary hover:underline' | Rect=939,783,75,19 | Offscreen=False
+                      ControlType.Text | Name='数据表现概览' | AutomationId='' | Class='text-sm font-semibold text-foreground' | Rect=321,887,192,19 | Offscreen=False
+                      ControlType.Text | Name='发布数量、播放、互动、涨粉与线索' | AutomationId='' | Class='' | Rect=321,907,192,16 | Offscreen=False
+                      ControlType.Text | Name='表现数据尚未接入' | AutomationId='' | Class='' | Rect=457,1031,105,17 | Offscreen=True
+                      ControlType.Text | Name='内容表现、账号互动与线索统计由运营分析模块提供；当前不展示预估或示例指标。' | AutomationId='' | Class='' | Rect=347,1056,325,33 | Offscreen=True
+                      ControlType.Hyperlink | Name='运营分析（P1）' | AutomationId='' | Class='text-sm text-primary hover:underline' | Rect=409,1106,95,19 | Offscreen=True
+                      ControlType.Hyperlink | Name='预测中心（P1）' | AutomationId='' | Class='text-sm text-primary hover:underline' | Rect=515,1106,94,19 | Offscreen=True
+                      ControlType.Text | Name='系统状态' | AutomationId='' | Class='text-sm font-semibold text-foreground' | Rect=747,887,121,19 | Offscreen=False
+                      ControlType.Text | Name='数据库与应用运行摘要' | AutomationId='' | Class='' | Rect=747,907,121,16 | Offscreen=False
+                      ControlType.Hyperlink | Name='系统健康' | AutomationId='' | Class='text-xs text-primary hover:underline' | Rect=1076,897,48,18 | Offscreen=False
+                      ControlType.Group | Name='数据库' | AutomationId='' | Class='flex flex-col gap-1 rounded-lg border border-border px-3 py-2' | Rect=747,949,118,78 | Offscreen=False
+                        ControlType.Text | Name='数据库' | AutomationId='' | Class='' | Rect=760,958,37,16 | Offscreen=True
+                        ControlType.Text | Name='在线' | AutomationId='' | Class='' | Rect=784,981,13,33 | Offscreen=True
+                        ControlType.Text | Name='sqlite' | AutomationId='' | Class='' | Rect=821,989,31,16 | Offscreen=True
+                      ControlType.Group | Name='数据库迁移' | AutomationId='' | Class='flex flex-col gap-1 rounded-lg border border-border px-3 py-2' | Rect=877,949,118,78 | Offscreen=False
+                        ControlType.Text | Name='数据库迁移' | AutomationId='' | Class='' | Rect=890,958,60,16 | Offscreen=True
+                        ControlType.Text | Name='v' | AutomationId='' | Class='' | Rect=890,980,7,17 | Offscreen=True
+                        ControlType.Text | Name='206' | AutomationId='' | Class='' | Rect=896,980,24,17 | Offscreen=True
+                        ControlType.Text | Name=' ' | AutomationId='' | Class='' | Rect=919,981,5,16 | Offscreen=True
+                        ControlType.Text | Name='· 共 ' | AutomationId='' | Class='' | Rect=923,981,23,16 | Offscreen=True
+                        ControlType.Text | Name='24' | AutomationId='' | Class='' | Rect=945,981,15,16 | Offscreen=True
+                        ControlType.Text | Name=' 项' | AutomationId='' | Class='' | Rect=959,981,16,16 | Offscreen=True
+                      ControlType.Group | Name='未读通知' | AutomationId='' | Class='flex flex-col gap-1 rounded-lg border border-border px-3 py-2' | Rect=1006,949,118,78 | Offscreen=False
+                        ControlType.Text | Name='未读通知' | AutomationId='' | Class='' | Rect=1019,958,49,16 | Offscreen=True
+                        ControlType.Text | Name='0' | AutomationId='' | Class='' | Rect=1019,980,9,17 | Offscreen=True
+                      ControlType.Text | Name='应用版本 ' | AutomationId='' | Class='' | Rect=747,1038,53,16 | Offscreen=True
+                      ControlType.Text | Name='0.1.0' | AutomationId='' | Class='' | Rect=799,1038,27,16 | Offscreen=True
+                      ControlType.Text | Name='部分后台检查延迟到系统健康页' | AutomationId='' | Class='' | Rect=833,1038,169,16 | Offscreen=True
+                      ControlType.Text | Name='NAS' | AutomationId='' | Class='' | Rect=755,1068,26,16 | Offscreen=True
+                      ControlType.Text | Name='：未接入' | AutomationId='' | Class='' | Rect=780,1068,49,16 | Offscreen=True
+                      ControlType.Text | Name='文件扫描' | AutomationId='' | Class='' | Rect=852,1068,49,16 | Offscreen=True
+                      ControlType.Text | Name='：未接入' | AutomationId='' | Class='' | Rect=900,1068,49,16 | Offscreen=True
+                      ControlType.Text | Name='备份' | AutomationId='' | Class='' | Rect=972,1068,25,16 | Offscreen=True
+                      ControlType.Text | Name='：未接入' | AutomationId='' | Class='' | Rect=996,1068,49,16 | Offscreen=True
+                      ControlType.Text | Name='MCP 服务' | AutomationId='' | Class='' | Rect=755,1097,56,16 | Offscreen=True
+                      ControlType.Text | Name='：未接入' | AutomationId='' | Class='' | Rect=810,1097,49,16 | Offscreen=True
+                      ControlType.Text | Name='AI 服务商' | AutomationId='' | Class='' | Rect=882,1097,52,16 | Offscreen=True
+                      ControlType.Text | Name='：未接入' | AutomationId='' | Class='' | Rect=933,1097,49,16 | Offscreen=True
+                      ControlType.Text | Name='后台任务' | AutomationId='' | Class='' | Rect=1005,1097,49,16 | Offscreen=True
+                      ControlType.Text | Name='：未接入' | AutomationId='' | Class='' | Rect=1053,1097,49,16 | Offscreen=True
+                    ControlType.Group | Name='上下文面板' | AutomationId='' | Class='flex h-full flex-col border-border bg-surface w-panel border-l' | Rect=1180,139,320,816 | Offscreen=False
+                      ControlType.Text | Name='上下文面板' | AutomationId='' | Class='' | Rect=1221,158,65,17 | Offscreen=False
+                      ControlType.Button | Name='关闭上下文面板' | AutomationId='' | Class='ml-auto flex h-8 w-8 items-center justify-center rounded-md text-secondary hover:bg-surface-2' | Rect=1452,150,32,33 | Offscreen=False
+                      ControlType.Text | Name='关联对象、版本历史、AI 任务、操作记录与建议将在此面板展示；当前为骨架占位，不展示示例数据。' | AutomationId='' | Class='' | Rect=1208,548,265,54 | Offscreen=False
+                    ControlType.Group | Name='' | AutomationId='' | Class='flex h-[var(--layout-statusbar-height)] items-center gap-4 border-t border-border bg-surface px-4 text-xs text-muted-foreground' | Rect=60,955,1440,28 | Offscreen=False
+                      ControlType.Text | Name='数据库：未接入' | AutomationId='' | Class='' | Rect=76,961,84,16 | Offscreen=False
+                      ControlType.Text | Name='NAS：未接入' | AutomationId='' | Class='' | Rect=176,961,74,16 | Offscreen=False
+                      ControlType.Text | Name='同步：未接入' | AutomationId='' | Class='' | Rect=265,961,73,16 | Offscreen=False
+                      ControlType.Text | Name='后台任务：未接入' | AutomationId='' | Class='' | Rect=353,961,97,16 | Offscreen=False
+                      ControlType.Button | Name='测试连接' | AutomationId='' | Class='rounded-sm border border-border px-2 py-0.5 text-xs text-secondary hover:bg-surface-2 disabled:opacity-50' | Rect=1273,958,67,23 | Offscreen=False
+                      ControlType.Text | Name='返回：pong' | AutomationId='' | Class='' | Rect=1347,961,67,16 | Offscreen=False
+                      ControlType.Text | Name='版本 0.1.0' | AutomationId='' | Class='' | Rect=1429,961,55,16 | Offscreen=False
+                  <read error>
+              <read error>
+  ControlType.TitleBar | Name='Creator OS' | AutomationId='TitleBar' | Class='' | Rect=60,60,1440,23 | Offscreen=False
+    ControlType.MenuBar | Name='System Menu Bar' | AutomationId='SystemMenuBar' | Class='' | Rect=60,60,22,22 | Offscreen=False
+      ControlType.MenuItem | Name='System' | AutomationId='Item 1' | Class='' | Rect=60,60,22,22 | Offscreen=False
+    ControlType.Button | Name='Minimize' | AutomationId='Minimize' | Class='' | Rect=1361,53,47,30 | Offscreen=False
+    ControlType.Button | Name='Maximize' | AutomationId='Maximize' | Class='' | Rect=1408,53,46,30 | Offscreen=False
+    ControlType.Button | Name='Close' | AutomationId='Close' | Class='' | Rect=1454,53,47,30 | Offscreen=False
