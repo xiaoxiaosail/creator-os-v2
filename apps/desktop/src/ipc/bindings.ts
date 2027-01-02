@@ -256,6 +256,16 @@ export const commands = {
 	analyticsReportGet: (payload: GetReportPayload, options?: InvokeOptions) => __TAURI_INVOKE<ReportDetailDto_Serialize>("analytics_report_get", { payload }, options),
 	/** 创建分析报告并落首个版本（version_number = 1）。 */
 	analyticsReportCreate: (payload: CreateReportPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ReportDetailDto_Serialize>("analytics_report_create", { payload }, options),
+	/** 列出实验，可按状态过滤，创建时间最新在前。 */
+	experimentList: (query: ListExperimentsQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ExperimentDto_Serialize[]>("experiment_list", { query }, options),
+	/** 按 ID 读取实验详情。 */
+	experimentGet: (payload: GetExperimentPayload, options?: InvokeOptions) => __TAURI_INVOKE<ExperimentDetailDto_Serialize>("experiment_get", { payload }, options),
+	/** 创建实验，并随实验落分组与评价指标。 */
+	experimentCreate: (payload: CreateExperimentPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ExperimentDetailDto_Serialize>("experiment_create", { payload }, options),
+	/** 更新实验可变字段（未传字段保持原值）。 */
+	experimentUpdate: (payload: UpdateExperimentPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ExperimentDto_Serialize>("experiment_update", { payload }, options),
+	/** 记录实验结果：结论须带样本范围与局限；统计结果缺失以 NULL 承载。 */
+	experimentResultCreate: (payload: CreateResultPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ExperimentResultDto_Serialize>("experiment_result_create", { payload }, options),
 	/** 分页查询文案。 */
 	scriptList: (query: ListScriptsQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PageResult<ScriptDto_Serialize>>("script_list", { query }, options),
 	/** 按 id 读取文案（携带当前版本号与派生纯文本）。 */
@@ -440,6 +450,21 @@ export type AccountDto_Serialize = {
 	revision: number,
 	created_at: string,
 	updated_at: string,
+};
+
+/**  创建实验的评价指标入参。 */
+export type AddMetricPayload = AddMetricPayload_Serialize | AddMetricPayload_Deserialize;
+
+/**  创建实验的评价指标入参。 */
+export type AddMetricPayload_Deserialize = {
+	metric_code: string,
+	evaluation_method?: string | null,
+};
+
+/**  创建实验的评价指标入参。 */
+export type AddMetricPayload_Serialize = {
+	metric_code: string,
+	evaluation_method: string | null,
 };
 
 /**  追加版本入参。 */
@@ -1237,6 +1262,35 @@ export type CreateClaimEvidenceLinkPayload_Serialize = {
 	relevance_note: string | null,
 };
 
+/**  创建实验入参。 */
+export type CreateExperimentPayload = CreateExperimentPayload_Serialize | CreateExperimentPayload_Deserialize;
+
+/**  创建实验入参。 */
+export type CreateExperimentPayload_Deserialize = {
+	experiment_name: string,
+	objective?: string | null,
+	hypothesis?: string | null,
+	experiment_type: string,
+	status?: string | null,
+	start_at?: string | null,
+	end_at?: string | null,
+	variants: CreateVariantPayload_Deserialize[],
+	metrics: AddMetricPayload_Deserialize[],
+};
+
+/**  创建实验入参。 */
+export type CreateExperimentPayload_Serialize = {
+	experiment_name: string,
+	objective: string | null,
+	hypothesis: string | null,
+	experiment_type: string,
+	status: string | null,
+	start_at: string | null,
+	end_at: string | null,
+	variants: CreateVariantPayload_Serialize[],
+	metrics: AddMetricPayload_Serialize[],
+};
+
 /**  创建灵感入参。 */
 export type CreateInspirationPayload = CreateInspirationPayload_Serialize | CreateInspirationPayload_Deserialize;
 
@@ -1656,6 +1710,27 @@ export type CreateResearchTaskPayload_Serialize = {
 	scope: string | null,
 };
 
+/**  记录实验结果入参。 */
+export type CreateResultPayload = CreateResultPayload_Serialize | CreateResultPayload_Deserialize;
+
+/**  记录实验结果入参。 */
+export type CreateResultPayload_Deserialize = {
+	experiment_id: string,
+	result_summary?: string | null,
+	statistical_result_json?: string | null,
+	limitations?: string | null,
+	conclusion?: string | null,
+};
+
+/**  记录实验结果入参。 */
+export type CreateResultPayload_Serialize = {
+	experiment_id: string,
+	result_summary: string | null,
+	statistical_result_json: string | null,
+	limitations: string | null,
+	conclusion: string | null,
+};
+
 /**  创建评分模型入参。 */
 export type CreateScoringModelPayload = CreateScoringModelPayload_Serialize | CreateScoringModelPayload_Deserialize;
 
@@ -1867,6 +1942,23 @@ export type CreateTopicPayload_Serialize = {
 	priority: string | null,
 };
 
+/**  创建实验的分组入参。 */
+export type CreateVariantPayload = CreateVariantPayload_Serialize | CreateVariantPayload_Deserialize;
+
+/**  创建实验的分组入参。 */
+export type CreateVariantPayload_Deserialize = {
+	variant_name: string,
+	variant_type: string,
+	variable_configuration_json?: string | null,
+};
+
+/**  创建实验的分组入参。 */
+export type CreateVariantPayload_Serialize = {
+	variant_name: string,
+	variant_type: string,
+	variable_configuration_json: string | null,
+};
+
 /**  凭据引用 DTO（`secure_storage_ref` 仅返回掩码形式）。 */
 export type CredentialDto = CredentialDto_Serialize | CredentialDto_Deserialize;
 
@@ -2025,6 +2117,138 @@ export type ExecuteScoringRunPayload_Serialize = {
 	items: ExecuteItemPayload_Serialize[],
 };
 
+/**  实验详情 DTO（主记录 + 分组 / 项目 / 指标）。 */
+export type ExperimentDetailDto = ExperimentDetailDto_Serialize | ExperimentDetailDto_Deserialize;
+
+/**  实验详情 DTO（主记录 + 分组 / 项目 / 指标）。 */
+export type ExperimentDetailDto_Deserialize = {
+	experiment: ExperimentDto_Deserialize,
+	variants: ExperimentVariantDto_Deserialize[],
+	projects: ExperimentProjectDto_Deserialize[],
+	metrics: ExperimentMetricDto_Deserialize[],
+};
+
+/**  实验详情 DTO（主记录 + 分组 / 项目 / 指标）。 */
+export type ExperimentDetailDto_Serialize = {
+	experiment: ExperimentDto_Serialize,
+	variants: ExperimentVariantDto_Serialize[],
+	projects: ExperimentProjectDto_Serialize[],
+	metrics: ExperimentMetricDto_Serialize[],
+};
+
+/**  实验主记录 DTO。 */
+export type ExperimentDto = ExperimentDto_Serialize | ExperimentDto_Deserialize;
+
+/**  实验主记录 DTO。 */
+export type ExperimentDto_Deserialize = {
+	id: string,
+	experiment_name: string,
+	objective?: string | null,
+	hypothesis?: string | null,
+	experiment_type: string,
+	experiment_status: string,
+	start_at?: string | null,
+	end_at?: string | null,
+	created_at: string,
+};
+
+/**  实验主记录 DTO。 */
+export type ExperimentDto_Serialize = {
+	id: string,
+	experiment_name: string,
+	objective: string | null,
+	hypothesis: string | null,
+	experiment_type: string,
+	experiment_status: string,
+	start_at: string | null,
+	end_at: string | null,
+	created_at: string,
+};
+
+/**  评价指标 DTO。 */
+export type ExperimentMetricDto = ExperimentMetricDto_Serialize | ExperimentMetricDto_Deserialize;
+
+/**  评价指标 DTO。 */
+export type ExperimentMetricDto_Deserialize = {
+	id: string,
+	experiment_id: string,
+	metric_code: string,
+	evaluation_method?: string | null,
+};
+
+/**  评价指标 DTO。 */
+export type ExperimentMetricDto_Serialize = {
+	id: string,
+	experiment_id: string,
+	metric_code: string,
+	evaluation_method: string | null,
+};
+
+/**  参与项目 DTO。 */
+export type ExperimentProjectDto = ExperimentProjectDto_Serialize | ExperimentProjectDto_Deserialize;
+
+/**  参与项目 DTO。 */
+export type ExperimentProjectDto_Deserialize = {
+	id: string,
+	experiment_id: string,
+	variant_id?: string | null,
+	project_id: string,
+};
+
+/**  参与项目 DTO。 */
+export type ExperimentProjectDto_Serialize = {
+	id: string,
+	experiment_id: string,
+	variant_id: string | null,
+	project_id: string,
+};
+
+/**  实验结果 DTO。 */
+export type ExperimentResultDto = ExperimentResultDto_Serialize | ExperimentResultDto_Deserialize;
+
+/**  实验结果 DTO。 */
+export type ExperimentResultDto_Deserialize = {
+	id: string,
+	experiment_id: string,
+	result_summary?: string | null,
+	statistical_result_json?: string | null,
+	limitations?: string | null,
+	conclusion?: string | null,
+	created_at: string,
+};
+
+/**  实验结果 DTO。 */
+export type ExperimentResultDto_Serialize = {
+	id: string,
+	experiment_id: string,
+	result_summary: string | null,
+	statistical_result_json: string | null,
+	limitations: string | null,
+	conclusion: string | null,
+	created_at: string,
+};
+
+/**  实验组 / 对照组 DTO。 */
+export type ExperimentVariantDto = ExperimentVariantDto_Serialize | ExperimentVariantDto_Deserialize;
+
+/**  实验组 / 对照组 DTO。 */
+export type ExperimentVariantDto_Deserialize = {
+	id: string,
+	experiment_id: string,
+	variant_name: string,
+	variant_type: string,
+	variable_configuration_json?: string | null,
+};
+
+/**  实验组 / 对照组 DTO。 */
+export type ExperimentVariantDto_Serialize = {
+	id: string,
+	experiment_id: string,
+	variant_name: string,
+	variant_type: string,
+	variable_configuration_json: string | null,
+};
+
 /**  特征快照 DTO。 */
 export type FeatureSnapshotDto = FeatureSnapshotDto_Serialize | FeatureSnapshotDto_Deserialize;
 
@@ -2046,6 +2270,11 @@ export type FeatureSnapshotDto_Serialize = {
 	feature_values_json: string | null,
 	source_summary_json: string | null,
 	created_at: string,
+};
+
+/**  按 ID 读取命令入参。 */
+export type GetExperimentPayload = {
+	experiment_id: string,
 };
 
 /**  按 ID 读取命令入参。 */
@@ -2357,6 +2586,19 @@ export type ListAssetsQuery_Serialize = {
 /**  误差列表查询。 */
 export type ListErrorsQuery = {
 	run_id: string,
+};
+
+/**  实验列表查询（可按状态过滤）。 */
+export type ListExperimentsQuery = ListExperimentsQuery_Serialize | ListExperimentsQuery_Deserialize;
+
+/**  实验列表查询（可按状态过滤）。 */
+export type ListExperimentsQuery_Deserialize = {
+	status?: string | null,
+};
+
+/**  实验列表查询（可按状态过滤）。 */
+export type ListExperimentsQuery_Serialize = {
+	status: string | null,
 };
 
 export type ListImportJobsQuery = ListImportJobsQuery_Serialize | ListImportJobsQuery_Deserialize;
@@ -4510,6 +4752,31 @@ export type UpdateAccountPayload_Serialize = {
 export type UpdateAssetTagsPayload = {
 	asset_id: string,
 	tag_ids: string[],
+};
+
+/**  更新实验入参。 */
+export type UpdateExperimentPayload = UpdateExperimentPayload_Serialize | UpdateExperimentPayload_Deserialize;
+
+/**  更新实验入参。 */
+export type UpdateExperimentPayload_Deserialize = {
+	experiment_id: string,
+	experiment_name?: string | null,
+	objective?: string | null,
+	hypothesis?: string | null,
+	status?: string | null,
+	start_at?: string | null,
+	end_at?: string | null,
+};
+
+/**  更新实验入参。 */
+export type UpdateExperimentPayload_Serialize = {
+	experiment_id: string,
+	experiment_name: string | null,
+	objective: string | null,
+	hypothesis: string | null,
+	status: string | null,
+	start_at: string | null,
+	end_at: string | null,
 };
 
 /**  编辑灵感入参。 */
