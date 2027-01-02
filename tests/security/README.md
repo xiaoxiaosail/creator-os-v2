@@ -27,10 +27,14 @@ cargo test -p creator-os-security-tests
 | 4 MCP 工具无任意 SQL/路径/命令；停用与越权拒绝 | `tests/mcp_access.rs` | 冻结目录 17 工具；名称/入参无危险类别；权限矩阵；写工具幂等键 |
 | 5 路径穿越/符号链接越界/非法文件名拒绝；哈希失败不标完成 | `tests/path_safety.rs`、`tests/import_gate.rs` | 词法穿越拒绝、root real-path 收口、符号链接逃逸拒绝；导入状态机仅 `verifying → completed` |
 | 8 模型输出脚本/HTML 不执行；安全链接白名单 | `tests/rich_text_xss.rs` | 脚本/iframe/危险 scheme/事件属性/未知节点拒绝；安全 scheme 放行 |
+| 打包侧 CSP、生产 devtools 关闭、capabilities 最小化（docs/16 §6；W8 SEC-01/SEC-02，W1-09） | `tests/desktop_config.rs` | `devtools=false`；CSP 非空且 `script-src` 不含 `unsafe-eval`/`unsafe-inline`；capabilities 仅事件 listen/unlisten 且限 `main` 窗口 |
 
 ## 未在本套件执行的清单项
 
 §12.1 第 6（NAS 离线可用）、7（Prompt 注入）、9（高风险审批端到端）、10（备份恢复演练/文件权限）、
-11（迁移 checksum）、12（依赖漏洞/许可证/产物校验和）以及前端 CSP、生产调试工具禁用、前端 F12 密钥检查，
+11（迁移 checksum）、12（依赖漏洞/产物校验和）以及前端 F12 密钥检查、打包产物内运行时行为实测，
 其验收结论、证据与跟踪项见 `team/W8-测试与质量工程师/reviews/P0-安全测试报告.md`。
 其中依赖现有链路或打包阶段的项目，不在本纯逻辑套件内重复构造端到端用例。
+
+> `tests/desktop_config.rs` 为打包配置读取断言，覆盖 CSP/devtools/capabilities 的静态口径；
+> 生产安装包内的运行时 F12 与 WebView 实测仍属打包/真机验收环节。

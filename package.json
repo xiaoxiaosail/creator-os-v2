@@ -14,6 +14,7 @@
     "test": "pnpm --filter @creator-os/desktop test",
     "lint": "eslint apps/desktop/src",
     "audit": "pnpm audit -P --audit-level high",
+    "license:check": "node scripts/check_frontend_licenses.mjs",
     "test:e2e": "node scripts/screenshot.mjs",
     "screenshot": "node scripts/screenshot.mjs",
     "tauri:build": "pnpm --filter @creator-os/desktop tauri build",

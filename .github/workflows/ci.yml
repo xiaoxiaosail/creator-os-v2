@@ -62,6 +62,9 @@ jobs:
       - name: Dependency audit
         run: pnpm audit -P --audit-level high
 
+      - name: Dependency license audit (frontend)
+        run: pnpm license:check
+
       - name: Rust fmt
         run: cargo fmt --check
 
@@ -70,6 +73,14 @@ jobs:
 
       - name: Rust test
         run: cargo test --workspace
+
+      # W1-09 / SEC-04：Rust 依赖许可证扫描。工具固定 cargo-deny 0.22.3（crates.io，
+      # cargo install --locked），规则见仓库根 deny.toml；在 Rust 测试之后运行，
+      # 复用已预热的注册表缓存。
+      - name: Dependency license audit (Rust)
+        run: |
+          cargo install --locked cargo-deny --version 0.22.3
+          cargo deny check licenses
 
       - name: Dependency boundary check
         run: bash scripts/check_dependency_boundaries.sh
