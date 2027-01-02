@@ -15,18 +15,18 @@ cargo test -p creator-os-security-tests
 ```
 
 > 本目录是一个测试专用 Cargo 包；注册进根工作空间 `members` 仅为让 `cargo test --workspace`
-> 发现本套件，不随桌面应用打包发布，不引入生产依赖。
+> 发现本套件，不随桌面应用打包发布，不引入生产依赖。用例以 Cargo 集成测试目标置于本包 `tests/` 下。
 
 ## 用例与 §12.1 清单对照
 
-| §12.1 项 | 用例模块 | 覆盖要点 |
+| §12.1 项 | 用例文件 | 覆盖要点 |
 |-|-|-|
-| 1 凭据/Authorization/secure_storage_ref 不落库、不进日志、不出现在导出/诊断 | `src/redaction.rs` | Bearer、命名密钥、裸令牌、连接串密码、PEM、JSON 递归脱敏；明文不出现在输出 |
-| 2 界面只显示配置状态与掩码，无“查看完整密钥” | `src/credential_mask.rs` | `SecretValue`/`CredentialReference` Debug/Display 掩码；状态枚举不含密钥；非法引用拒绝 |
-| 3 MCP HTTP 默认关闭、仅回环；局域网开启需令牌+白名单；无/错令牌拒绝 | `src/mcp_access.rs` | 默认配置、令牌非空校验、白名单校验、常量时间比较、503/401/405/413 |
-| 4 MCP 工具无任意 SQL/路径/命令；停用与越权拒绝 | `src/mcp_access.rs` | 冻结目录 17 工具；名称/入参无危险类别；权限矩阵；写工具幂等键 |
-| 5 路径穿越/符号链接越界/非法文件名拒绝；哈希失败不标完成 | `src/path_safety.rs`、`src/import_gate.rs` | 词法穿越拒绝、root real-path 收口、符号链接逃逸拒绝；导入状态机仅 `verifying → completed` |
-| 8 模型输出脚本/HTML 不执行；安全链接白名单 | `src/rich_text_xss.rs` | 脚本/iframe/危险 scheme/事件属性/未知节点拒绝；安全 scheme 放行 |
+| 1 凭据/Authorization/secure_storage_ref 不落库、不进日志、不出现在导出/诊断 | `tests/redaction.rs` | Bearer、命名密钥、裸令牌、连接串密码、PEM、JSON 递归脱敏；明文不出现在输出 |
+| 2 界面只显示配置状态与掩码，无“查看完整密钥” | `tests/credential_mask.rs` | `SecretValue`/`CredentialReference` Debug/Display 掩码；状态枚举不含密钥；非法引用拒绝 |
+| 3 MCP HTTP 默认关闭、仅回环；局域网开启需令牌+白名单；无/错令牌拒绝 | `tests/mcp_access.rs` | 默认配置、令牌非空校验、白名单校验、常量时间比较、503/401/405/413 |
+| 4 MCP 工具无任意 SQL/路径/命令；停用与越权拒绝 | `tests/mcp_access.rs` | 冻结目录 17 工具；名称/入参无危险类别；权限矩阵；写工具幂等键 |
+| 5 路径穿越/符号链接越界/非法文件名拒绝；哈希失败不标完成 | `tests/path_safety.rs`、`tests/import_gate.rs` | 词法穿越拒绝、root real-path 收口、符号链接逃逸拒绝；导入状态机仅 `verifying → completed` |
+| 8 模型输出脚本/HTML 不执行；安全链接白名单 | `tests/rich_text_xss.rs` | 脚本/iframe/危险 scheme/事件属性/未知节点拒绝；安全 scheme 放行 |
 
 ## 未在本套件执行的清单项
 

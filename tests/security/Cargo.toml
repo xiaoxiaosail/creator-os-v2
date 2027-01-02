@@ -9,9 +9,9 @@ workspace = true
 
 # W8-05 独立安全验收测试专用包（docs/16 §12.1）。
 # 仅路径依赖既有 crate 的公开 API，不引入生产代码、不新增外部注册表依赖；
-# 本包不随桌面应用打包发布。
+# 本包不随桌面应用打包发布；全部依赖仅服务 tests/ 下的集成测试目标。
 
-[dependencies]
+[dev-dependencies]
 shared = { path = "../../crates/shared" }
 domain = { path = "../../crates/domain" }
 mcp-server = { path = "../../crates/mcp-server" }
