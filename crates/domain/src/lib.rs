@@ -8,6 +8,7 @@ pub mod account;
 pub mod ai_task;
 pub mod asset;
 pub mod asset_import;
+pub mod ops;
 pub mod port;
 pub mod prediction;
 pub mod production;

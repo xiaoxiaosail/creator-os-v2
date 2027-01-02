@@ -12,6 +12,7 @@ pub mod backup_restore_service;
 pub mod import_service;
 pub mod job_service;
 pub mod mcp_service;
+pub mod ops_service;
 pub mod outbox_service;
 pub mod platform_service;
 pub mod prediction_service;
@@ -50,6 +51,11 @@ pub use backup_restore_service::BackupRestoreService;
 pub use import_service::ImportService;
 pub use job_service::{JobService, SubmitJobInput};
 pub use mcp_service::{McpApprovalService, McpAuditService, McpToolCallAudit};
+pub use ops_service::{
+    CreateObservationInput, CreatePublishRecordInput, CreateReportInput, CreateSnapshotInput,
+    ObservationPreview, OpsService, PreviewObservationRow, PreviewRowError, ReportDetail,
+    ResolvedObservationRow, UpdatePublishRecordInput,
+};
 pub use outbox_service::OutboxService;
 pub use platform_service::PlatformService;
 pub use prediction_service::{

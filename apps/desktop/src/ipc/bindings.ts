@@ -234,6 +234,28 @@ export const commands = {
 	predictionErrorList: (query: ListErrorsQuery, options?: InvokeOptions) => __TAURI_INVOKE<PredictionErrorDto_Serialize[]>("prediction_error_list", { query }, options),
 	/** 重算误差（派生数据；原始预测与观测不被覆盖；actual=0 相对误差为 NULL）。 */
 	predictionErrorRecalculate: (payload: RecalculateErrorPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PredictionErrorDto_Serialize>("prediction_error_recalculate", { payload }, options),
+	/** 列出发布记录，可按项目过滤，最新在前。 */
+	publishRecordList: (query: ListPublishRecordsQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PublishRecordDto_Serialize[]>("publish_record_list", { query }, options),
+	/** 按 ID 读取发布记录。 */
+	publishRecordGet: (payload: GetPublishRecordPayload, options?: InvokeOptions) => __TAURI_INVOKE<PublishRecordDto_Serialize>("publish_record_get", { payload }, options),
+	/** 创建发布记录（校验账号归属平台；状态缺省 `draft`；新记录不覆盖旧记录）。 */
+	publishRecordCreate: (payload: CreatePublishRecordPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PublishRecordDto_Serialize>("publish_record_create", { payload }, options),
+	/** 更新发布记录可变字段（未传字段保持原值）。 */
+	publishRecordUpdate: (payload: UpdatePublishRecordPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PublishRecordDto_Serialize>("publish_record_update", { payload }, options),
+	/** 创建采集快照（只追加，历史快照不被新批次覆盖）。 */
+	publishSnapshotCreate: (payload: CreateSnapshotPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PublishSnapshotDto_Serialize>("publish_snapshot_create", { payload }, options),
+	/** 按快照列出观测值。 */
+	performanceObservationList: (query: ListObservationsQuery, options?: InvokeOptions) => __TAURI_INVOKE<PerformanceObservationDto_Serialize[]>("performance_observation_list", { query }, options),
+	/** 创建观测（指标须已在字典中定义；缺失值以 NULL / 文本承载，不填 0、不伪造）。 */
+	performanceObservationCreate: (payload: CreateObservationPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PerformanceObservationDto_Serialize>("performance_observation_create", { payload }, options),
+	/** 运营汇总计数（库内真实计数，不伪造指标）。 */
+	analyticsSummaryGet: (query: OpsSummaryQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<OpsSummaryDto_Serialize>("analytics_summary_get", { query }, options),
+	/** 列出分析报告，可按账号过滤，最新在前。 */
+	analyticsReportList: (query: ListReportsQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<AnalyticsReportDto_Serialize[]>("analytics_report_list", { query }, options),
+	/** 读取报告详情（报告 + 版本列表）。 */
+	analyticsReportGet: (payload: GetReportPayload, options?: InvokeOptions) => __TAURI_INVOKE<ReportDetailDto_Serialize>("analytics_report_get", { payload }, options),
+	/** 创建分析报告并落首个版本（version_number = 1）。 */
+	analyticsReportCreate: (payload: CreateReportPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ReportDetailDto_Serialize>("analytics_report_create", { payload }, options),
 	/** 分页查询文案。 */
 	scriptList: (query: ListScriptsQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PageResult<ScriptDto_Serialize>>("script_list", { query }, options),
 	/** 按 id 读取文案（携带当前版本号与派生纯文本）。 */
@@ -554,6 +576,56 @@ export type AiTaskDto_Serialize = {
 	completed_at: string | null,
 	created_at: string,
 	updated_at: string,
+};
+
+/**  分析报告 DTO。 */
+export type AnalyticsReportDto = AnalyticsReportDto_Serialize | AnalyticsReportDto_Deserialize;
+
+/**  分析报告 DTO。 */
+export type AnalyticsReportDto_Deserialize = {
+	id: string,
+	report_name: string,
+	creator_account_id?: string | null,
+	platform_id?: string | null,
+	period_start?: string | null,
+	period_end?: string | null,
+	report_type?: string | null,
+	report_content?: string | null,
+	created_at: string,
+};
+
+/**  分析报告 DTO。 */
+export type AnalyticsReportDto_Serialize = {
+	id: string,
+	report_name: string,
+	creator_account_id: string | null,
+	platform_id: string | null,
+	period_start: string | null,
+	period_end: string | null,
+	report_type: string | null,
+	report_content: string | null,
+	created_at: string,
+};
+
+/**  分析报告版本 DTO。 */
+export type AnalyticsReportVersionDto = AnalyticsReportVersionDto_Serialize | AnalyticsReportVersionDto_Deserialize;
+
+/**  分析报告版本 DTO。 */
+export type AnalyticsReportVersionDto_Deserialize = {
+	id: string,
+	report_id: string,
+	version_number: number,
+	content?: string | null,
+	created_at: string,
+};
+
+/**  分析报告版本 DTO。 */
+export type AnalyticsReportVersionDto_Serialize = {
+	id: string,
+	report_id: string,
+	version_number: number,
+	content: string | null,
+	created_at: string,
 };
 
 /**  Unified error envelope returned over IPC / MCP (docs/17 §3.2). */
@@ -1259,6 +1331,29 @@ export type CreateNotePayload_Serialize = {
 	note_type: string | null,
 };
 
+/**  创建观测入参。 */
+export type CreateObservationPayload = CreateObservationPayload_Serialize | CreateObservationPayload_Deserialize;
+
+/**  创建观测入参。 */
+export type CreateObservationPayload_Deserialize = {
+	snapshot_id: string,
+	metric_code: string,
+	metric_value?: number | null,
+	metric_value_text?: string | null,
+	source_type: string,
+	confidence_note?: string | null,
+};
+
+/**  创建观测入参。 */
+export type CreateObservationPayload_Serialize = {
+	snapshot_id: string,
+	metric_code: string,
+	metric_value: number | null,
+	metric_value_text: string | null,
+	source_type: string,
+	confidence_note: string | null,
+};
+
 /**  创建预测运行入参。 */
 export type CreatePredictionRunPayload = CreatePredictionRunPayload_Serialize | CreatePredictionRunPayload_Deserialize;
 
@@ -1398,6 +1493,62 @@ export type CreateProviderPayload_Serialize = {
 	api_base_url: string,
 	protocol_type: string,
 	default_credential_ref_id: string | null,
+};
+
+/**  创建发布记录入参。 */
+export type CreatePublishRecordPayload = CreatePublishRecordPayload_Serialize | CreatePublishRecordPayload_Deserialize;
+
+/**  创建发布记录入参。 */
+export type CreatePublishRecordPayload_Deserialize = {
+	project_id: string,
+	platform_id: string,
+	creator_account_id: string,
+	title: string,
+	caption?: string | null,
+	cover_asset_id?: string | null,
+	published_at?: string | null,
+	platform_content_id?: string | null,
+	content_url?: string | null,
+	status?: string | null,
+};
+
+/**  创建发布记录入参。 */
+export type CreatePublishRecordPayload_Serialize = {
+	project_id: string,
+	platform_id: string,
+	creator_account_id: string,
+	title: string,
+	caption: string | null,
+	cover_asset_id: string | null,
+	published_at: string | null,
+	platform_content_id: string | null,
+	content_url: string | null,
+	status: string | null,
+};
+
+/**  创建分析报告入参。 */
+export type CreateReportPayload = CreateReportPayload_Serialize | CreateReportPayload_Deserialize;
+
+/**  创建分析报告入参。 */
+export type CreateReportPayload_Deserialize = {
+	report_name: string,
+	creator_account_id?: string | null,
+	platform_id?: string | null,
+	period_start?: string | null,
+	period_end?: string | null,
+	report_type?: string | null,
+	report_content?: string | null,
+};
+
+/**  创建分析报告入参。 */
+export type CreateReportPayload_Serialize = {
+	report_name: string,
+	creator_account_id: string | null,
+	platform_id: string | null,
+	period_start: string | null,
+	period_end: string | null,
+	report_type: string | null,
+	report_content: string | null,
 };
 
 /**  创建研究主张入参。 */
@@ -1584,6 +1735,29 @@ export type CreateScriptPayload_Serialize = {
 	hashtags: string[] | null,
 	change_summary: string | null,
 	version_source: string | null,
+};
+
+/**  创建采集快照入参。 */
+export type CreateSnapshotPayload = CreateSnapshotPayload_Serialize | CreateSnapshotPayload_Deserialize;
+
+/**  创建采集快照入参。 */
+export type CreateSnapshotPayload_Deserialize = {
+	publish_record_id: string,
+	collected_at: string,
+	observation_window?: string | null,
+	collection_source?: string | null,
+	source_reference?: string | null,
+	status?: string | null,
+};
+
+/**  创建采集快照入参。 */
+export type CreateSnapshotPayload_Serialize = {
+	publish_record_id: string,
+	collected_at: string,
+	observation_window: string | null,
+	collection_source: string | null,
+	source_reference: string | null,
+	status: string | null,
 };
 
 export type CreateStorageRootPayload = CreateStorageRootPayload_Serialize | CreateStorageRootPayload_Deserialize;
@@ -1877,6 +2051,16 @@ export type FeatureSnapshotDto_Serialize = {
 /**  按 ID 读取命令入参。 */
 export type GetPredictionRunPayload = {
 	run_id: string,
+};
+
+/**  按 ID 读取命令入参。 */
+export type GetPublishRecordPayload = {
+	record_id: string,
+};
+
+/**  按 ID 读取报告入参。 */
+export type GetReportPayload = {
+	report_id: string,
 };
 
 /**  按 ID 读取命令入参。 */
@@ -2214,6 +2398,11 @@ export type ListInspirationsQuery_Serialize = {
 	sort_order: SortOrder | null,
 };
 
+/**  观测列表查询（按快照）。 */
+export type ListObservationsQuery = {
+	snapshot_id: string,
+};
+
 /**  预测运行列表查询。 */
 export type ListPredictionRunsQuery = ListPredictionRunsQuery_Serialize | ListPredictionRunsQuery_Deserialize;
 
@@ -2277,6 +2466,32 @@ export type ListProjectsQuery_Serialize = {
 	page_size: number | null,
 	sort_by: string | null,
 	sort_order: SortOrder | null,
+};
+
+/**  发布记录列表查询（可按项目过滤）。 */
+export type ListPublishRecordsQuery = ListPublishRecordsQuery_Serialize | ListPublishRecordsQuery_Deserialize;
+
+/**  发布记录列表查询（可按项目过滤）。 */
+export type ListPublishRecordsQuery_Deserialize = {
+	project_id?: string | null,
+};
+
+/**  发布记录列表查询（可按项目过滤）。 */
+export type ListPublishRecordsQuery_Serialize = {
+	project_id: string | null,
+};
+
+/**  报告列表查询（可按账号过滤）。 */
+export type ListReportsQuery = ListReportsQuery_Serialize | ListReportsQuery_Deserialize;
+
+/**  报告列表查询（可按账号过滤）。 */
+export type ListReportsQuery_Deserialize = {
+	creator_account_id?: string | null,
+};
+
+/**  报告列表查询（可按账号过滤）。 */
+export type ListReportsQuery_Serialize = {
+	creator_account_id: string | null,
 };
 
 /**  研究证据列表查询。 */
@@ -2599,6 +2814,38 @@ export type NotificationEntry_Serialize = {
 	created_at: string,
 };
 
+/**  运营汇总 DTO。 */
+export type OpsSummaryDto = OpsSummaryDto_Serialize | OpsSummaryDto_Deserialize;
+
+/**  运营汇总 DTO。 */
+export type OpsSummaryDto_Deserialize = {
+	record_count: number,
+	snapshot_count: number,
+	observation_count: number,
+	latest_collected_at?: string | null,
+};
+
+/**  运营汇总 DTO。 */
+export type OpsSummaryDto_Serialize = {
+	record_count: number,
+	snapshot_count: number,
+	observation_count: number,
+	latest_collected_at: string | null,
+};
+
+/**  运营汇总查询（可按项目过滤）。 */
+export type OpsSummaryQuery = OpsSummaryQuery_Serialize | OpsSummaryQuery_Deserialize;
+
+/**  运营汇总查询（可按项目过滤）。 */
+export type OpsSummaryQuery_Deserialize = {
+	project_id?: string | null,
+};
+
+/**  运营汇总查询（可按项目过滤）。 */
+export type OpsSummaryQuery_Serialize = {
+	project_id: string | null,
+};
+
 /**  Pagination request as received from the frontend; all fields optional. */
 export type PageRequest = PageRequest_Serialize | PageRequest_Deserialize;
 
@@ -2630,6 +2877,33 @@ export type PageResult<T> = {
 	total: number,
 	page: number,
 	page_size: number,
+};
+
+/**  观测值 DTO。 */
+export type PerformanceObservationDto = PerformanceObservationDto_Serialize | PerformanceObservationDto_Deserialize;
+
+/**  观测值 DTO。 */
+export type PerformanceObservationDto_Deserialize = {
+	id: string,
+	publish_snapshot_id: string,
+	metric_id: string,
+	metric_value?: number | null,
+	metric_value_text?: string | null,
+	source_type: string,
+	confidence_note?: string | null,
+	created_at: string,
+};
+
+/**  观测值 DTO。 */
+export type PerformanceObservationDto_Serialize = {
+	id: string,
+	publish_snapshot_id: string,
+	metric_id: string,
+	metric_value: number | null,
+	metric_value_text: string | null,
+	source_type: string,
+	confidence_note: string | null,
+	created_at: string,
 };
 
 /**  平台字典条目 DTO。 */
@@ -3098,6 +3372,70 @@ export type ProviderDto_Serialize = {
 	updated_at: string,
 };
 
+/**  发布记录 DTO。 */
+export type PublishRecordDto = PublishRecordDto_Serialize | PublishRecordDto_Deserialize;
+
+/**  发布记录 DTO。 */
+export type PublishRecordDto_Deserialize = {
+	id: string,
+	project_id: string,
+	platform_id: string,
+	creator_account_id: string,
+	title: string,
+	caption?: string | null,
+	cover_asset_id?: string | null,
+	published_at?: string | null,
+	platform_content_id?: string | null,
+	content_url?: string | null,
+	publish_status: string,
+	created_at: string,
+	updated_at: string,
+};
+
+/**  发布记录 DTO。 */
+export type PublishRecordDto_Serialize = {
+	id: string,
+	project_id: string,
+	platform_id: string,
+	creator_account_id: string,
+	title: string,
+	caption: string | null,
+	cover_asset_id: string | null,
+	published_at: string | null,
+	platform_content_id: string | null,
+	content_url: string | null,
+	publish_status: string,
+	created_at: string,
+	updated_at: string,
+};
+
+/**  采集快照 DTO。 */
+export type PublishSnapshotDto = PublishSnapshotDto_Serialize | PublishSnapshotDto_Deserialize;
+
+/**  采集快照 DTO。 */
+export type PublishSnapshotDto_Deserialize = {
+	id: string,
+	publish_record_id: string,
+	collected_at: string,
+	observation_window?: string | null,
+	collection_source?: string | null,
+	source_reference?: string | null,
+	collection_status: string,
+	created_at: string,
+};
+
+/**  采集快照 DTO。 */
+export type PublishSnapshotDto_Serialize = {
+	id: string,
+	publish_record_id: string,
+	collected_at: string,
+	observation_window: string | null,
+	collection_source: string | null,
+	source_reference: string | null,
+	collection_status: string,
+	created_at: string,
+};
+
 /**  重算误差入参。 */
 export type RecalculateErrorPayload = RecalculateErrorPayload_Serialize | RecalculateErrorPayload_Deserialize;
 
@@ -3148,6 +3486,21 @@ export type ReorderShotsPayload = {
 	storyboard_version_id: string,
 	expected_revision: number,
 	shot_ids: string[],
+};
+
+/**  报告详情 DTO（报告 + 版本列表）。 */
+export type ReportDetailDto = ReportDetailDto_Serialize | ReportDetailDto_Deserialize;
+
+/**  报告详情 DTO（报告 + 版本列表）。 */
+export type ReportDetailDto_Deserialize = {
+	report: AnalyticsReportDto_Deserialize,
+	versions: AnalyticsReportVersionDto_Deserialize[],
+};
+
+/**  报告详情 DTO（报告 + 版本列表）。 */
+export type ReportDetailDto_Serialize = {
+	report: AnalyticsReportDto_Serialize,
+	versions: AnalyticsReportVersionDto_Serialize[],
 };
 
 /**  研究主张 DTO（W0 裁决 W0-2027-01-02-04 §三）。 */
@@ -4298,6 +4651,33 @@ export type UpdateProviderPayload_Serialize = {
 	protocol_type: string | null,
 	status: string | null,
 	default_credential_ref_id: string | null,
+};
+
+/**  更新发布记录入参。 */
+export type UpdatePublishRecordPayload = UpdatePublishRecordPayload_Serialize | UpdatePublishRecordPayload_Deserialize;
+
+/**  更新发布记录入参。 */
+export type UpdatePublishRecordPayload_Deserialize = {
+	record_id: string,
+	title?: string | null,
+	caption?: string | null,
+	cover_asset_id?: string | null,
+	published_at?: string | null,
+	platform_content_id?: string | null,
+	content_url?: string | null,
+	status?: string | null,
+};
+
+/**  更新发布记录入参。 */
+export type UpdatePublishRecordPayload_Serialize = {
+	record_id: string,
+	title: string | null,
+	caption: string | null,
+	cover_asset_id: string | null,
+	published_at: string | null,
+	platform_content_id: string | null,
+	content_url: string | null,
+	status: string | null,
 };
 
 /**  编辑研究资料入参。 */

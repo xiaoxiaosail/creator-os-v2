@@ -114,6 +114,18 @@ const REQUIRED_COMMANDS: &[&str] = &[
     "prediction_run_compare",
     "prediction_error_list",
     "prediction_error_recalculate",
+    // 5.4 发布 / 运营（W6-03 落地的 docs/17 冻结命令）
+    "publish_record_list",
+    "publish_record_get",
+    "publish_record_create",
+    "publish_record_update",
+    "publish_snapshot_create",
+    "performance_observation_list",
+    "performance_observation_create",
+    "analytics_summary_get",
+    "analytics_report_list",
+    "analytics_report_get",
+    "analytics_report_create",
 ];
 
 fn registered_commands() -> BTreeSet<String> {

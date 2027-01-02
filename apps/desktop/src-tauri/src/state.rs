@@ -13,10 +13,10 @@ use application::{
 };
 use application::{
     BackupRestoreService, ClaimEvidenceLinkService, CreatorAccountService, InspirationService,
-    PlatformService, PredictionService, ProductionService, ProjectService, ResearchClaimService,
-    ResearchEvidenceService, ResearchLinkService, ResearchReportService, ResearchSourceService,
-    ResearchTaskService, ScoringService, ScriptService, StoryboardService, SystemService,
-    TopicService,
+    OpsService, PlatformService, PredictionService, ProductionService, ProjectService,
+    ResearchClaimService, ResearchEvidenceService, ResearchLinkService, ResearchReportService,
+    ResearchSourceService, ResearchTaskService, ScoringService, ScriptService, StoryboardService,
+    SystemService, TopicService,
 };
 use infra_ai::{ContextBuilder, UnavailableProviderHealthPort};
 use infra_security::{InMemoryCredentialStore, UNAVAILABLE_REASON};
@@ -26,6 +26,7 @@ use infra_sqlite::asset::{
 };
 use infra_sqlite::audit::SqliteAuditRepository;
 use infra_sqlite::import_job::SqliteImportJobRepository;
+use infra_sqlite::ops::SqliteOpsRepository;
 use infra_sqlite::prediction::{SqlitePredictionModelRepository, SqlitePredictionRunRepository};
 use infra_sqlite::production::SqliteProductionRepository;
 use infra_sqlite::project::{
@@ -323,6 +324,22 @@ impl PredictionHandles {
     }
 }
 
+/// 发布 / 运营域已装配的服务句柄（仓储 + 审计适配器已绑定连接池）。
+pub struct OpsHandles {
+    pub service: OpsService<SqliteOpsRepository, SqliteAuditRepository>,
+}
+
+impl OpsHandles {
+    /// 由连接池组装发布 / 运营域服务句柄（组合根唯一装配点）。
+    pub fn assemble(pool: Arc<SqlitePool>) -> Self {
+        let ops_repo = SqliteOpsRepository::new(pool.as_ref().clone());
+        let audit_repo = SqliteAuditRepository::new(pool.as_ref().clone());
+        Self {
+            service: OpsService::new(ops_repo, audit_repo),
+        }
+    }
+}
+
 pub(crate) fn prediction_not_ready(trace: &TraceId) -> AppError {
     AppError::new(
         ErrorCode::INTERNAL_ERROR,
@@ -539,6 +556,27 @@ pub(crate) fn resolve_prediction_handles<'a>(
         .prediction_handles
         .as_ref()
         .ok_or_else(|| prediction_not_ready(trace))
+}
+
+/// 发布 / 运营域未就绪错误。
+pub(crate) fn ops_not_ready(trace: &TraceId) -> AppError {
+    AppError::new(
+        ErrorCode::INTERNAL_ERROR,
+        "发布 / 运营服务尚未初始化",
+        None,
+        trace.clone(),
+    )
+}
+
+/// 解析发布 / 运营域句柄；组合根未装配时返回 `INTERNAL_ERROR` 安全错误。
+pub(crate) fn resolve_ops_handles<'a>(
+    state: &'a AppState,
+    trace: &TraceId,
+) -> Result<&'a OpsHandles, AppError> {
+    state
+        .ops_handles
+        .as_ref()
+        .ok_or_else(|| ops_not_ready(trace))
 }
 
 /// Concrete system service type shared by the system commands.
@@ -789,6 +827,7 @@ pub struct AppState {
     pub scoring_handles: Option<ScoringHandles>,
     pub prediction_handles: Option<PredictionHandles>,
     pub provider_handles: Option<ProviderHandles>,
+    pub ops_handles: Option<OpsHandles>,
 }
 
 #[cfg(test)]
@@ -861,6 +900,7 @@ mod tests {
             scoring_handles: None,
             prediction_handles: None,
             provider_handles: None,
+            ops_handles: None,
         };
 
         // 句柄解析（与命令层 `resolve_handles` 同一取值路径）。
@@ -975,6 +1015,7 @@ mod tests {
             scoring_handles: None,
             prediction_handles: None,
             provider_handles: None,
+            ops_handles: None,
         };
         let trace = TraceId::generate();
         match resolve_handles(&state, &trace) {
@@ -1022,6 +1063,7 @@ mod tests {
             scoring_handles: None,
             prediction_handles: None,
             provider_handles: None,
+            ops_handles: None,
         };
         let resolved = state
             .project_handles
@@ -1192,6 +1234,7 @@ mod tests {
             scoring_handles: None,
             prediction_handles: None,
             provider_handles: None,
+            ops_handles: None,
         };
         let resolved = state
             .topic_handles
@@ -1288,6 +1331,7 @@ mod tests {
             scoring_handles: None,
             prediction_handles: None,
             provider_handles: None,
+            ops_handles: None,
         };
         let resolved = state
             .research_handles
@@ -1581,6 +1625,7 @@ mod tests {
             scoring_handles: None,
             prediction_handles: None,
             provider_handles: None,
+            ops_handles: None,
         };
         let resolved = state
             .script_handles

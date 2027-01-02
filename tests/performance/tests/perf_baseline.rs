@@ -6,8 +6,8 @@
 //! 本包在临时 SQLite 库上用合成脱敏夹具测量后端列表 / 查询 / 关键词搜索耗时；前端
 //! 页面打开、大文件导入后台执行、批量扫描进度与中断恢复属前端 / 后台任务链路，不在
 //! 本后端性能用例测量范围，缺口与归口见 `team/W8-测试与质量工程师/feedback/W8-06.md`。
-//! 100,000 表现观测对应的后端表 / 服务在当前 main 尚未落地，记为 BLOCKED 并随后端
-//! 卡落地后补测，不伪造基线数据。
+//! 100,000 表现观测对应的后端表 / 服务随 W6-03 落地；本用例先确认表存在，
+//! 100k 规模索引 / 分页查询基线随后续性能卡按 docs/22 §7.4 补测，不伪造基线数据。
 
 use std::future::Future;
 use std::path::{Path, PathBuf};
@@ -319,10 +319,10 @@ async fn perf_asset_list_and_keyword_search_at_10000_assets() {
     assert_below(keyword_stat, KEYWORD_SEARCH_THRESHOLD_MS, "素材关键词搜索");
 }
 
-/// 100,000 表现观测基线：后端观测表 / 服务在当前 main 尚未落地，记 BLOCKED，
-/// 待 W2 发布与运营域（performance_observations / performance_metrics）后端卡落地后补测。
+/// 100,000 表现观测：观测表 / 服务随 W6-03 落地；本用例先确认表已存在，
+/// 100k 规模的索引查询 / 分页列表基线随后续性能卡按 docs/22 §7.4 补测，不伪造基线数据。
 #[tokio::test]
-async fn perf_observations_100000_is_blocked_until_backend_lands() {
+async fn perf_observations_table_landed_pending_scale_baseline() {
     let db = temp_path("obs");
     let pool = apply_migrations(&db).await;
 
@@ -333,12 +333,9 @@ async fn perf_observations_100000_is_blocked_until_backend_lands() {
     .await
     .expect("query sqlite_master");
 
-    assert!(
-        row.is_none(),
-        "performance_observations 表已落地，应补 100,000 观测基线用例"
-    );
+    assert!(row.is_some(), "performance_observations 表应随 W6-03 落地");
     eprintln!(
-        "[perf observations@{}] BLOCKED: 观测表 / 服务未落地，待后端卡落地后补测（本用例仅校验缺口仍存在）",
+        "[perf observations@{}] 表已落地；100k 规模索引 / 分页基线待后续性能卡补测",
         OBSERVATION_BASELINE
     );
 }
