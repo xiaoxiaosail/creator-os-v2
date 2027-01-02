@@ -1,6 +1,9 @@
 {
   "identifier": "default",
-  "description": "Default capability for the Creator OS main window",
+  "description": "Minimal capability for the Creator OS main window. The webview only subscribes to Tauri events (listen/unlisten); no emit, window/menu/tray/path/image/resource/webview management, and no plugin permission is granted.",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten"
+  ]
 }
