@@ -1042,23 +1042,6 @@ export type CreateAiTaskPayload_Serialize = {
 	created_by: string | null,
 };
 
-/**  创建模型版本入参。 */
-export type CreateModelVersionPayload = CreateModelVersionPayload_Serialize | CreateModelVersionPayload_Deserialize;
-
-/**  创建模型版本入参。 */
-export type CreateModelVersionPayload_Deserialize = {
-	scoring_model_id: string,
-	dimensions: VersionDimensionPayload_Deserialize[],
-	created_by?: string | null,
-};
-
-/**  创建模型版本入参。 */
-export type CreateModelVersionPayload_Serialize = {
-	scoring_model_id: string,
-	dimensions: VersionDimensionPayload_Serialize[],
-	created_by: string | null,
-};
-
 /**  创建灵感入参。 */
 export type CreateInspirationPayload = CreateInspirationPayload_Serialize | CreateInspirationPayload_Deserialize;
 
@@ -1078,6 +1061,23 @@ export type CreateInspirationPayload_Serialize = {
 	source_type: string | null,
 	source_url: string | null,
 	captured_at: string | null,
+};
+
+/**  创建模型版本入参。 */
+export type CreateModelVersionPayload = CreateModelVersionPayload_Serialize | CreateModelVersionPayload_Deserialize;
+
+/**  创建模型版本入参。 */
+export type CreateModelVersionPayload_Deserialize = {
+	scoring_model_id: string,
+	dimensions: VersionDimensionPayload_Deserialize[],
+	created_by?: string | null,
+};
+
+/**  创建模型版本入参。 */
+export type CreateModelVersionPayload_Serialize = {
+	scoring_model_id: string,
+	dimensions: VersionDimensionPayload_Serialize[],
+	created_by: string | null,
 };
 
 /**  创建项目备注入参。 */
