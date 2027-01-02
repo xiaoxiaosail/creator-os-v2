@@ -40,20 +40,21 @@ export function LineChart({ data, ariaLabel, unit, height = 220 }: LineChartProp
   const finitePoints = points.filter((p) => data[p.index].value != null && Number.isFinite(data[p.index].value as number));
 
   // 按连续有限段拆分折线，缺失点之间断开。
-  const segments: Point[][] = [];
-  let current: Point[] = [];
-  for (const point of points) {
+  const segments: Point[][] = points.reduce((acc, point) => {
     const datum = data[point.index];
-    if (datum.value != null && Number.isFinite(datum.value as number)) {
-      current.push(point);
-    } else {
-      if (current.length > 0) {
-        segments.push(current);
-        current = [];
+    const finite = datum.value != null && Number.isFinite(datum.value as number);
+    const last = acc[acc.length - 1];
+    if (finite) {
+      if (last && last.length > 0) {
+        last.push(point);
+      } else {
+        acc.push([point]);
       }
+    } else if (last && last.length > 0) {
+      acc.push([]);
     }
-  }
-  if (current.length > 0) segments.push(current);
+    return acc;
+  }, [] as Point[][]);
 
   const yTicks = [0, 0.25, 0.5, 0.75, 1].map((ratio) => ({ ratio, value: scaleTop * ratio }));
 
@@ -78,7 +79,7 @@ export function LineChart({ data, ariaLabel, unit, height = 220 }: LineChartProp
         );
       })}
 
-      {segments.map((segment, segIndex) => {
+      {segments.filter((segment) => segment.length > 0).map((segment, segIndex) => {
         const d = segment
           .map((p, i) => `${i === 0 ? "M" : "L"}${p.x},${p.y}`)
           .join(" ");

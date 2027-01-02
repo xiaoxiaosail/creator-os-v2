@@ -51,14 +51,22 @@ export function PieChart({ data, ariaLabel, donut = true, height = 220 }: PieCha
     .map((datum, index) => ({ datum, index, value: datum.value != null && Number.isFinite(datum.value) && (datum.value as number) > 0 ? (datum.value as number) : 0 }))
     .filter((entry) => entry.value > 0);
 
-  let angle = -90;
-  const slices = valid.map((entry, order) => {
+  interface Slice {
+    index: number;
+    datum: ChartDatum;
+    value: number;
+    order: number;
+    start: number;
+    end: number;
+    fraction: number;
+  }
+  const slices: Slice[] = valid.reduce((acc, entry, order) => {
     const fraction = total != null && total > 0 ? entry.value / total : 0;
-    const start = angle;
-    const end = angle + fraction * 360;
-    angle = end;
-    return { ...entry, order, start, end, fraction };
-  });
+    const start = acc.length === 0 ? -90 : acc[acc.length - 1].end;
+    const end = start + fraction * 360;
+    acc.push({ ...entry, order, start, end, fraction });
+    return acc;
+  }, [] as Slice[]);
 
   return (
     <svg
