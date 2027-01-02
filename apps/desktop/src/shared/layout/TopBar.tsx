@@ -63,6 +63,7 @@ export function TopBar({ panelOpen, onTogglePanel, onOpenPalette, onOpenNotifica
           ) : null}
         </button>
         <button
+          type="button"
           onClick={onTogglePanel}
           aria-label={panelOpen ? "关闭上下文面板" : "打开上下文面板"}
           aria-pressed={panelOpen}
