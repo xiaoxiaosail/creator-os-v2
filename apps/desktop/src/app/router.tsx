@@ -29,6 +29,7 @@ import { AssetsStagePage } from "../pages/project-workspace/stages/assets/Assets
 import { ScriptStagePage } from "../pages/project-workspace/stages/script/ScriptStagePage";
 import { StoryboardStagePage } from "../pages/project-workspace/stages/storyboard/StoryboardStagePage";
 import { ProductionStagePage } from "../pages/project-workspace/stages/production/ProductionStagePage";
+import { PublishStagePage } from "../pages/project-workspace/stages/publish/PublishStagePage";
 import { ScoringStagePage } from "../pages/project-workspace/stages/scoring/ScoringStagePage";
 import { ScoringCenterPage } from "../pages/scoring/ScoringCenterPage";
 import { PredictionStagePage } from "../pages/project-workspace/stages/prediction/PredictionStagePage";
@@ -246,6 +247,8 @@ const routeTree = (
               <PredictionStagePage />
             ) : stage.slug === "production" ? (
               <ProductionStagePage />
+            ) : stage.slug === "publish" || stage.slug === "data" ? (
+              <PublishStagePage />
             ) : (
               <StagePlaceholderPage stage={stage.slug} />
             )
