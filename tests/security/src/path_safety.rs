@@ -11,7 +11,7 @@ use shared::trace::TraceId;
 
 #[test]
 fn lexical_traversal_and_absolute_paths_are_rejected() {
-    let unsafe = [
+    let unsafe_paths = [
         "../escape",
         "../../etc/passwd",
         "notes/../../escape",
@@ -24,7 +24,7 @@ fn lexical_traversal_and_absolute_paths_are_rejected() {
         "a\\0b",
         "dir/..",
     ];
-    for path in unsafe {
+    for path in unsafe_paths {
         assert!(!is_safe_relative_path(path), "应拒绝: {path}");
     }
 }
