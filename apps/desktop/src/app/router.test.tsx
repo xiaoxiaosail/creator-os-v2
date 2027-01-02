@@ -121,6 +121,6 @@ describe("HashRouter 路由骨架", () => {
 
   it("`/scripts` 别名重定向到 `/script` 文案阶段（docs/18 §3.1）", async () => {
     renderAt("/projects/123e4567-e89b-42d3-a567-426614174000/scripts");
-    expect(await screen.findByRole("heading", { name: "文案" })).toBeTruthy();
+    expect(await screen.findByText("本项目还没有文案")).toBeTruthy();
   });
 });
