@@ -5,9 +5,11 @@ import { Drawer, EmptyState, ErrorState, TimeText } from "../../shared/ui";
 import { AiTaskStatusBadge, ConnectionBadge } from "./ai-badges";
 import {
   AI_KEYS,
+  canReviewTask,
   fallbackText,
   fetchTask,
 } from "./ai-data";
+import { AiArtifactReviewPanel } from "./AiArtifactReviewPanel";
 
 interface TaskDetailDrawerProps {
   taskId: string;
@@ -25,7 +27,7 @@ function DetailField({ label, children }: { label: string; children: ReactNode }
 
 /**
  * AI 任务详情抽屉（docs/19 §7.1 右列详情、docs/05 §8.4）：只读展示任务元数据与输入摘要；
- * 提交 / 重试 / 取消等操作入口归属任务创建流程与后续生命周期命令卡，本抽屉不渲染操作按钮。
+ * `pending_review` 状态下挂载产出物审核面板（W5-12）；重试 / 取消等操作入口归属后续生命周期命令卡。
  */
 export function TaskDetailDrawer({ taskId, onClose }: TaskDetailDrawerProps) {
   const query = useIpcQuery(AI_KEYS.taskDetail(taskId), () => fetchTask(taskId), {
@@ -96,6 +98,10 @@ export function TaskDetailDrawer({ taskId, onClose }: TaskDetailDrawerProps) {
                   <TimeText date={task.updated_at} absolute />
                 </DetailField>
               </div>
+
+              {canReviewTask(task.task_status) ? (
+                <AiArtifactReviewPanel task={task} onReviewed={() => void query.refetch()} />
+              ) : null}
             </div>
           );
         })()

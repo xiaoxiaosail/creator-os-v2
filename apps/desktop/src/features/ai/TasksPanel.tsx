@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { describeError, isRetryableError } from "../../shared/api";
 import { useIpcQuery } from "../../shared/hooks";
 import {
+  Button,
   Card,
   EmptyState,
   ErrorState,
@@ -22,17 +23,19 @@ import {
   type AiTaskDto,
   type AiTaskFilters,
 } from "./ai-data";
+import { AiTaskCreateDialog } from "./AiTaskCreateDialog";
 import { TaskDetailDrawer } from "./TaskDetailDrawer";
 
 /**
  * 任务与调用记录页签（docs/18 §4.2、docs/19 §7.1 左列任务列表、docs/05 §8.4）：
- * 分页 + 状态 / 通道筛选，行内只读查看任务详情；提交 / 重试 / 取消命令未在生成物中暴露，
- * 本页签不渲染对应操作按钮（归属任务创建流程与后续生命周期命令卡）。
+ * 分页 + 状态 / 通道筛选，行内只读查看任务详情；顶部入口打开 AI 任务创建对话框（W5-12）；
+ * 重试 / 取消命令未在生成物中暴露，本页签不渲染对应操作按钮。
  */
 export function TasksPanel() {
   const [filters, setFilters] = useState<AiTaskFilters>(EMPTY_TASK_FILTERS);
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
 
   const query = useIpcQuery(AI_KEYS.tasks(filters), () => fetchTasks(filters, page), {
     refetchOnWindowFocus: false,
@@ -141,6 +144,9 @@ export function TasksPanel() {
           onChange={(value) => channelFilter(value || null)}
           placeholder="全部通道"
         />
+        <Button variant="primary" className="ml-auto" onClick={() => setCreateOpen(true)}>
+          新建 AI 任务
+        </Button>
       </div>
 
       <Table<AiTaskDto>
@@ -162,6 +168,8 @@ export function TasksPanel() {
         total={query.data?.total ?? 0}
         onPageChange={setPage}
       />
+
+      <AiTaskCreateDialog open={createOpen} onClose={() => setCreateOpen(false)} />
 
       {selectedId ? (
         <TaskDetailDrawer taskId={selectedId} onClose={() => setSelectedId(null)} />

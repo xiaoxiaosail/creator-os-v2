@@ -1,12 +1,12 @@
 /**
- * AI 工作台数据约定（W4-09、docs/18 §4.2 `/ai`、docs/19 §7.1、docs/03 §5.12、docs/09 §3–4/7）。
+ * AI 工作台数据约定（W4-09、docs/18 §4.2 `/ai`、docs/19 §7.1、docs/03 §5.12、docs/09 §3–4/7、W5-12）。
  *
  * 本模块只做命令封装、展示层映射与定位路由构造：
  * - 查询经统一 IPC 客户端（useIpcQuery），变更经 useIpcMutation，不直连 invoke、
  *   不访问 SQLite / 文件系统 / 密钥；DTO 只引用 bindings 生成物，不自造字段；
  * - 状态 / 文案仅用于展示，业务口径以后端命令返回为准；null 缺失值展示 —，不用 0 或假值填充；
  * - 生成物中未暴露的命令（客户端连接清单、工具/Skills/Resources 注册表、服务商目录、
- *   任务重试/取消命令）不在本模块补造，对应页面按数据不足显式呈现。
+ *   任务重试/取消命令、产物条目清单）不在本模块补造，对应页面按数据不足显式呈现。
  */
 
 import type { QueryKey } from "@tanstack/react-query";
@@ -15,6 +15,11 @@ import {
   type AiTaskDto,
   type ApprovalDto,
   type AuditLogEntry,
+  type ContextResourcePayload_Deserialize,
+  type CreateAiTaskPayload_Deserialize,
+  type ReviewDecisionDto,
+  type ReviewDecisionPayload_Deserialize,
+  type WritebackOutcomeDto,
 } from "../../ipc/bindings";
 import { queryListKey } from "../../shared/hooks";
 
@@ -117,6 +122,29 @@ export function cancelApproval(id: string) {
   return commands.aiApprovalCancel(id);
 }
 
+/**
+ * 创建 AI 任务（`ai_task_create`；上下文勾选清单与非法引用由服务层裁剪，docs/05 §8.2）。
+ * 创建后任务处于 `pending_submit`，再经 `submitAiTask` 提交进入 `submitted`。
+ */
+export function createAiTask(payload: CreateAiTaskPayload_Deserialize) {
+  return commands.aiTaskCreate(payload);
+}
+
+/** 提交任务（`ai_task_submit`：pending_submit → submitted；docs/05 §8.4）。 */
+export function submitAiTask(id: string) {
+  return commands.aiTaskSubmit(id);
+}
+
+/** 产出物审核结论（`ai_task_approval_decide`：accepted / partial_accepted / rejected，docs/12 §2.2、§5）。 */
+export function reviewDecide(payload: ReviewDecisionPayload_Deserialize) {
+  return commands.aiTaskApprovalDecide(payload);
+}
+
+/** 审核通过后写回业务对象（`ai_task_review_writeback`：生成不可变新版本，不覆盖原稿 / 历史版本）。 */
+export function reviewWriteback(taskId: string) {
+  return commands.aiTaskReviewWriteback(taskId);
+}
+
 /** AI 相关操作记录（`audit_log_list`；resource_type 见下方 ACTIVITY_LOG_RESOURCES）。 */
 export function fetchActivityLogs(resourceType: string) {
   return commands.auditLogList({ page: 1, page_size: AI_PAGE_SIZE }, resourceType, null);
@@ -160,6 +188,27 @@ const APPROVAL_STATUS_META: Readonly<Record<string, { label: string; variant: Ba
 const CONNECTION_META: Readonly<Record<string, string>> = {
   external_mcp: "外部 AI 客户端（MCP）",
   direct_api: "直接 API",
+  manual: "手动录入",
+};
+
+/** 任务类型编码（对齐 application 层 `ALLOWED_TASK_TYPES`；docs/12 §4 分类型验收）。 */
+const TASK_TYPE_META: Readonly<Record<string, string>> = {
+  deep_research: "选题研究",
+  copywriting: "文案创作",
+  copy_revision: "文案修订",
+  storyboard_analysis: "分镜分析",
+  content_scoring: "内容评分",
+  prediction_explanation: "预测解读",
+  review_analysis: "视频复盘",
+  data_analysis: "数据分析",
+};
+
+/** 产出物审核 / 产物评审状态（docs/12 §2.1 `review_status`、§5.4）。 */
+const ARTIFACT_REVIEW_META: Readonly<Record<string, { label: string; variant: BadgeVariant }>> = {
+  pending: { label: "待审核", variant: "warning" },
+  accepted: { label: "已接受", variant: "success" },
+  partial_accepted: { label: "部分接受", variant: "info" },
+  rejected: { label: "已拒绝", variant: "danger" },
 };
 
 /** operation_type 编码（docs/09 §2.3）。 */
@@ -195,8 +244,19 @@ export function approvalStatusDefinition(status: string | null | undefined): {
   return APPROVAL_STATUS_META[status ?? ""] ?? { label: status ?? "—", variant: "neutral" };
 }
 
+export function artifactReviewStatusDefinition(status: string | null | undefined): {
+  label: string;
+  variant: BadgeVariant;
+} {
+  return ARTIFACT_REVIEW_META[status ?? ""] ?? { label: status ?? "—", variant: "neutral" };
+}
+
 export function connectionLabel(connectionType: string | null | undefined): string {
   return CONNECTION_META[connectionType ?? ""] ?? connectionType ?? "—";
+}
+
+export function taskTypeLabel(type: string | null | undefined): string {
+  return TASK_TYPE_META[type ?? ""] ?? type ?? "—";
 }
 
 export function operationTypeLabel(operationType: string | null | undefined): string {
@@ -213,13 +273,25 @@ export const CONNECTION_OPTIONS: { value: string; label: string }[] = Object.ent
   ([value, label]) => ({ value, label }),
 );
 
+/** 任务类型选项（创建任务对话框；仅服务层允许的类型）。 */
+export const TASK_TYPE_OPTIONS: { value: string; label: string }[] = Object.entries(TASK_TYPE_META).map(
+  ([value, label]) => ({ value, label }),
+);
+
+/** 产出物审核动作选项（接受 / 部分接受 / 拒绝；docs/12 §2.2、§5）。 */
+export const REVIEW_ACTION_OPTIONS: { value: string; label: string }[] = [
+  { value: "accepted", label: "接受" },
+  { value: "partial_accepted", label: "部分接受" },
+  { value: "rejected", label: "拒绝" },
+];
+
 /** 审批状态筛选选项（未登记状态不进选项）。 */
 export const APPROVAL_STATUS_OPTIONS: { value: string; label: string }[] = Object.entries(
   APPROVAL_STATUS_META,
 ).map(([value, meta]) => ({ value, label: meta.label }));
 
 // ---------------------------------------------------------------------------
-// 审批动作可用性（docs/09 §4.2 状态迁移、§5.2、§5.4）
+// 动作可用性（docs/09 §4.2 状态迁移、§5.2、§5.4；docs/12 §5.4）
 // ---------------------------------------------------------------------------
 
 /** 终态：不可再受理任何审批动作。 */
@@ -250,6 +322,11 @@ export function isDestroyedApproval(status: string | null | undefined): boolean 
   return status === "destroyed";
 }
 
+/** 任务是否可受理产出物审核：仅 `pending_review`（docs/12 §5.4）。 */
+export function canReviewTask(status: string | null | undefined): boolean {
+  return status === "pending_review";
+}
+
 // ---------------------------------------------------------------------------
 // 映射与回退
 // ---------------------------------------------------------------------------
@@ -271,4 +348,13 @@ export function approvalGroupLabel(scope: ApprovalScope): string {
   return scope === "today" ? "今日审批记录" : "历史审批记录";
 }
 
-export type { AiTaskDto, ApprovalDto, AuditLogEntry };
+export type {
+  AiTaskDto,
+  ApprovalDto,
+  AuditLogEntry,
+  ContextResourcePayload_Deserialize,
+  CreateAiTaskPayload_Deserialize,
+  ReviewDecisionDto,
+  ReviewDecisionPayload_Deserialize,
+  WritebackOutcomeDto,
+};
