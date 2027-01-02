@@ -8,7 +8,7 @@
 
 use application::{
     AddMetricInput, CreateExperimentRequest, CreateResultInput, CreateVariantInput,
-    ExperimentService, UpdateExperimentInput,
+    UpdateExperimentInput,
 };
 use domain::experiments::{
     ExperimentDetail, ExperimentMetricRecord, ExperimentProjectRecord, ExperimentRecord,
