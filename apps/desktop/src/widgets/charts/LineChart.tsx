@@ -95,6 +95,14 @@ export function LineChart({ data, ariaLabel, unit, height = 220 }: LineChartProp
         </g>
       ))}
 
+      {points
+        .filter((point) => data[point.index].value == null || !Number.isFinite(data[point.index].value as number))
+        .map((point) => (
+          <text key={point.index} x={point.x} y={PAD.top + 12} textAnchor="middle" fontSize={11} fill={colors.mutedForeground}>
+            —
+          </text>
+        ))}
+
       {points.map((point) => (
         <text
           key={point.index}

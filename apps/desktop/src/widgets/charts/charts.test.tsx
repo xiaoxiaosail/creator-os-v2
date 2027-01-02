@@ -1,6 +1,6 @@
 /**
  * 分析线图表组件测试（W7-07、docs/03 §9.5、§10.1–10.5、docs/20 §2）：
- * 四态渲染、缺失值不填 0、各图型标签 / 图例 / 散点绘制。纯组件，无 IPC 假数据。
+ * 四态渲染、缺失值不填 0、各图型标签 / 图例 / 散点断言。纯组件，无 IPC 假数据。
  */
 
 import { render, screen } from "@testing-library/react";
@@ -28,10 +28,10 @@ describe("ChartCard 状态外壳", () => {
         <div>图表内容</div>
       </ChartCard>,
     );
-    expect(screen.getByText("通过率")).toBeInTheDocument();
-    expect(screen.getByText("2027-01 全项目")).toBeInTheDocument();
-    expect(screen.getByText(/评分中心 · 最近一次运行/)).toBeInTheDocument();
-    expect(screen.getByText("图表内容")).toBeInTheDocument();
+    expect(screen.getByText("通过率")).toBeTruthy();
+    expect(screen.getByText("2027-01 全项目")).toBeTruthy();
+    expect(screen.getByText(/评分中心 · 最近一次运行/)).toBeTruthy();
+    expect(screen.getByText("图表内容")).toBeTruthy();
   });
 
   it("加载中渲染骨架屏，不渲染图表本体", () => {
@@ -40,8 +40,8 @@ describe("ChartCard 状态外壳", () => {
         <div>图表内容</div>
       </ChartCard>,
     );
-    expect(screen.queryByText("图表内容")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("图表加载中")).toBeInTheDocument();
+    expect(screen.queryByText("图表内容")).toBeNull();
+    expect(screen.getByLabelText("图表加载中")).toBeTruthy();
   });
 
   it("错误态展示消息与错误码", () => {
@@ -50,8 +50,8 @@ describe("ChartCard 状态外壳", () => {
         <div>图表内容</div>
       </ChartCard>,
     );
-    expect(screen.getByText("评分数据加载失败")).toBeInTheDocument();
-    expect(screen.getByText(/E_SCORING/)).toBeInTheDocument();
+    expect(screen.getByText("评分数据加载失败")).toBeTruthy();
+    expect(screen.getByText(/E_SCORING/)).toBeTruthy();
   });
 
   it("空状态渲染 EmptyState，不渲染空图表", () => {
@@ -60,8 +60,8 @@ describe("ChartCard 状态外壳", () => {
         <div>图表内容</div>
       </ChartCard>,
     );
-    expect(screen.getByText("暂无评分数据")).toBeInTheDocument();
-    expect(screen.queryByText("图表内容")).not.toBeInTheDocument();
+    expect(screen.getByText("暂无评分数据")).toBeTruthy();
+    expect(screen.queryByText("图表内容")).toBeNull();
   });
 
   it("数据不足时标注可信度受限说明", () => {
@@ -70,20 +70,20 @@ describe("ChartCard 状态外壳", () => {
         <div>图表内容</div>
       </ChartCard>,
     );
-    expect(screen.getByText("样本不足 30 条，仅供参考")).toBeInTheDocument();
-    expect(screen.getByText("图表内容")).toBeInTheDocument();
+    expect(screen.getByText("样本不足 30 条，仅供参考")).toBeTruthy();
+    expect(screen.getByText("图表内容")).toBeTruthy();
   });
 });
 
 describe("BarChart 柱状图", () => {
   it("渲染分类标签与数值，缺失值标注 — 而不是 0", () => {
     render(<BarChart data={barData} ariaLabel="通过率柱状图" unit="%" />);
-    expect(screen.getByText("甲")).toBeInTheDocument();
-    expect(screen.getByText("丙")).toBeInTheDocument();
-    expect(screen.getByText("30%")).toBeInTheDocument();
-    expect(screen.getByText("50%")).toBeInTheDocument();
-    expect(screen.getByText("—")).toBeInTheDocument();
-    expect(screen.queryByText("0%")).not.toBeInTheDocument();
+    expect(screen.getByText("甲")).toBeTruthy();
+    expect(screen.getByText("丙")).toBeTruthy();
+    expect(screen.getByText("30%")).toBeTruthy();
+    expect(screen.getByText("50%")).toBeTruthy();
+    expect(screen.getByText("—")).toBeTruthy();
+    expect(screen.queryByText("0%")).toBeNull();
   });
 });
 
@@ -95,12 +95,12 @@ describe("LineChart 折线图", () => {
       { label: "周三", value: 18 },
     ];
     render(<LineChart data={data} ariaLabel="通过率趋势" />);
-    expect(screen.getByText("周一")).toBeInTheDocument();
-    expect(screen.getByText("周二")).toBeInTheDocument();
-    expect(screen.getByText("周三")).toBeInTheDocument();
-    expect(screen.getByText("12")).toBeInTheDocument();
-    expect(screen.getByText("18")).toBeInTheDocument();
-    expect(screen.getByText("—")).toBeInTheDocument();
+    expect(screen.getByText("周一")).toBeTruthy();
+    expect(screen.getByText("周二")).toBeTruthy();
+    expect(screen.getByText("周三")).toBeTruthy();
+    expect(screen.getByText("12")).toBeTruthy();
+    expect(screen.getByText("18")).toBeTruthy();
+    expect(screen.getByText("—")).toBeTruthy();
   });
 });
 
@@ -111,10 +111,10 @@ describe("PieChart 饼/环形图", () => {
       { label: "图文", value: 40 },
     ];
     render(<PieChart data={data} ariaLabel="素材构成" />);
-    expect(screen.getByText("视频")).toBeInTheDocument();
-    expect(screen.getByText("图文")).toBeInTheDocument();
-    expect(screen.getByText(/60（60%）/)).toBeInTheDocument();
-    expect(screen.getByText(/40（40%）/)).toBeInTheDocument();
+    expect(screen.getByText("视频")).toBeTruthy();
+    expect(screen.getByText("图文")).toBeTruthy();
+    expect(screen.getByText(/60（60%）/)).toBeTruthy();
+    expect(screen.getByText(/40（40%）/)).toBeTruthy();
   });
 });
 
@@ -126,8 +126,8 @@ describe("ScatterChart 散点图", () => {
       { x: 3, y: null, label: "C" },
     ];
     render(<ScatterChart data={data} ariaLabel="误差分布" xLabel="预测" yLabel="实际" />);
-    expect(screen.getByText("A")).toBeInTheDocument();
-    expect(screen.queryByText("B")).not.toBeInTheDocument();
-    expect(screen.queryByText("C")).not.toBeInTheDocument();
+    expect(screen.getByText("A")).toBeTruthy();
+    expect(screen.queryByText("B")).toBeNull();
+    expect(screen.queryByText("C")).toBeNull();
   });
 });
