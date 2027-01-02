@@ -17,6 +17,7 @@ pub mod error;
 pub mod import_job;
 pub mod migrations;
 pub mod permissions;
+pub mod prediction;
 pub mod production;
 pub mod project;
 pub mod repository;

@@ -103,6 +103,17 @@ const REQUIRED_COMMANDS: &[&str] = &[
     "scoring_run_get",
     "scoring_run_list",
     "scoring_run_compare",
+    // 5.4 预测（W6-02 落地的 docs/17 冻结命令）
+    "prediction_model_list",
+    "prediction_model_version_create",
+    "prediction_model_version_enable",
+    "prediction_run_create",
+    "prediction_run_execute",
+    "prediction_run_get",
+    "prediction_run_list",
+    "prediction_run_compare",
+    "prediction_error_list",
+    "prediction_error_recalculate",
 ];
 
 fn registered_commands() -> BTreeSet<String> {

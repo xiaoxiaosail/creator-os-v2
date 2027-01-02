@@ -14,6 +14,7 @@ pub mod job_service;
 pub mod mcp_service;
 pub mod outbox_service;
 pub mod platform_service;
+pub mod prediction_service;
 pub mod production_service;
 pub mod project_service;
 pub mod research_service;
@@ -50,6 +51,12 @@ pub use job_service::{JobService, SubmitJobInput};
 pub use mcp_service::{McpApprovalService, McpAuditService, McpToolCallAudit};
 pub use outbox_service::OutboxService;
 pub use platform_service::PlatformService;
+pub use prediction_service::{
+    CreateCalibrationInput, CreatePredictionModelInput, CreatePredictionRunInput,
+    CreatePredictionVersionInput, ExecutePredictionInput, ExecuteResultInput,
+    PredictionModelDetail, PredictionRunDetail, PredictionService, RecalculateErrorInput,
+    SnapshotInput,
+};
 pub use production_service::{
     CreateProductionInput, NewProductionVersionInput, ProductionService,
     UpdateProductionRecordInput,

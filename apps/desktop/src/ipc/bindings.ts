@@ -194,6 +194,26 @@ export const commands = {
 	scoringRunList: (query: ListScoringRunsQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ScoringRunDto_Serialize[]>("scoring_run_list", { query }, options),
 	/** 比较同一对象两次评分（不同模型版本或不同时间）。 */
 	scoringRunCompare: (payload: CompareRunsPayload, options?: InvokeOptions) => __TAURI_INVOKE<CompareRunsDto_Serialize>("scoring_run_compare", { payload }, options),
+	/** 列出全部预测模型及其版本。 */
+	predictionModelList: (options?: InvokeOptions) => __TAURI_INVOKE<PredictionModelDetailDto_Serialize[]>("prediction_model_list", undefined, options),
+	/** 创建模型版本（算法、特征 schema、参数、训练/验证信息落库后不可变）。 */
+	predictionModelVersionCreate: (payload: CreatePredictionVersionPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PredictionModelVersionDto_Serialize>("prediction_model_version_create", { payload }, options),
+	/** 启用模型版本（校验特征 schema；同模型旧启用版本停用）。 */
+	predictionModelVersionEnable: (payload: PredictionModelVersionPayload, options?: InvokeOptions) => __TAURI_INVOKE<PredictionModelVersionDto_Serialize>("prediction_model_version_enable", { payload }, options),
+	/** 创建预测运行（绑定模型版本、目标版本与数据截止时间，状态 `pending`）。 */
+	predictionRunCreate: (payload: CreatePredictionRunPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PredictionRunDto_Serialize>("prediction_run_create", { payload }, options),
+	/** 执行预测（写入不可变特征快照与结果；无校准概率 / 置信度为 NULL）。 */
+	predictionRunExecute: (payload: ExecutePredictionPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PredictionRunDetailDto_Serialize>("prediction_run_execute", { payload }, options),
+	/** 按 ID 读取预测运行详情。 */
+	predictionRunGet: (payload: GetPredictionRunPayload, options?: InvokeOptions) => __TAURI_INVOKE<PredictionRunDetailDto_Serialize>("prediction_run_get", { payload }, options),
+	/** 按项目（可空对象类型 / 对象 ID 过滤）列出预测运行，最新在前。 */
+	predictionRunList: (query: ListPredictionRunsQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PredictionRunDto_Serialize[]>("prediction_run_list", { query }, options),
+	/** 比较同一对象两次预测（不同模型版本或不同时间）。 */
+	predictionRunCompare: (payload: ComparePredictionRunsPayload, options?: InvokeOptions) => __TAURI_INVOKE<ComparePredictionRunsDto_Serialize>("prediction_run_compare", { payload }, options),
+	/** 按运行列出误差记录。 */
+	predictionErrorList: (query: ListErrorsQuery, options?: InvokeOptions) => __TAURI_INVOKE<PredictionErrorDto_Serialize[]>("prediction_error_list", { query }, options),
+	/** 重算误差（派生数据；原始预测与观测不被覆盖；actual=0 相对误差为 NULL）。 */
+	predictionErrorRecalculate: (payload: RecalculateErrorPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PredictionErrorDto_Serialize>("prediction_error_recalculate", { payload }, options),
 	/** 分页查询文案。 */
 	scriptList: (query: ListScriptsQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PageResult<ScriptDto_Serialize>>("script_list", { query }, options),
 	/** 按 id 读取文案（携带当前版本号与派生纯文本）。 */
@@ -884,6 +904,27 @@ export type ClaimEvidenceLinkDto_Serialize = {
 	relevance_note: string | null,
 };
 
+/**  两次预测比较结果 DTO。 */
+export type ComparePredictionRunsDto = ComparePredictionRunsDto_Serialize | ComparePredictionRunsDto_Deserialize;
+
+/**  两次预测比较结果 DTO。 */
+export type ComparePredictionRunsDto_Deserialize = {
+	left: PredictionRunDetailDto_Deserialize,
+	right: PredictionRunDetailDto_Deserialize,
+};
+
+/**  两次预测比较结果 DTO。 */
+export type ComparePredictionRunsDto_Serialize = {
+	left: PredictionRunDetailDto_Serialize,
+	right: PredictionRunDetailDto_Serialize,
+};
+
+/**  两次预测比较入参。 */
+export type ComparePredictionRunsPayload = {
+	left_run_id: string,
+	right_run_id: string,
+};
+
 /**  两次评分比较结果 DTO。 */
 export type CompareRunsDto = CompareRunsDto_Serialize | CompareRunsDto_Deserialize;
 
@@ -1157,6 +1198,60 @@ export type CreateNotePayload_Serialize = {
 	project_id: string,
 	content: string,
 	note_type: string | null,
+};
+
+/**  创建预测运行入参。 */
+export type CreatePredictionRunPayload = CreatePredictionRunPayload_Serialize | CreatePredictionRunPayload_Deserialize;
+
+/**  创建预测运行入参。 */
+export type CreatePredictionRunPayload_Deserialize = {
+	project_id: string,
+	prediction_model_version_id: string,
+	target_type: string,
+	target_id: string,
+	target_version_id?: string | null,
+	prediction_time: string,
+	prediction_horizon?: string | null,
+	platform_id?: string | null,
+	data_cutoff_at: string,
+};
+
+/**  创建预测运行入参。 */
+export type CreatePredictionRunPayload_Serialize = {
+	project_id: string,
+	prediction_model_version_id: string,
+	target_type: string,
+	target_id: string,
+	target_version_id: string | null,
+	prediction_time: string,
+	prediction_horizon: string | null,
+	platform_id: string | null,
+	data_cutoff_at: string,
+};
+
+/**  创建模型版本入参。 */
+export type CreatePredictionVersionPayload = CreatePredictionVersionPayload_Serialize | CreatePredictionVersionPayload_Deserialize;
+
+/**  创建模型版本入参。 */
+export type CreatePredictionVersionPayload_Deserialize = {
+	prediction_model_id: string,
+	algorithm_type: string,
+	feature_schema_version: string,
+	model_parameters_json?: string | null,
+	training_data_period?: string | null,
+	validation_method?: string | null,
+	created_by?: string | null,
+};
+
+/**  创建模型版本入参。 */
+export type CreatePredictionVersionPayload_Serialize = {
+	prediction_model_id: string,
+	algorithm_type: string,
+	feature_schema_version: string,
+	model_parameters_json: string | null,
+	training_data_period: string | null,
+	validation_method: string | null,
+	created_by: string | null,
 };
 
 /**  创建制作记录入参（成本以最小货币单位整数传入）。 */
@@ -1582,6 +1677,52 @@ export type ExecuteItemPayload_Serialize = {
 	evidence_ids: string[] | null,
 };
 
+/**  执行预测运行入参。 */
+export type ExecutePredictionPayload = ExecutePredictionPayload_Serialize | ExecutePredictionPayload_Deserialize;
+
+/**  执行预测运行入参。 */
+export type ExecutePredictionPayload_Deserialize = {
+	run_id: string,
+	status: string,
+	snapshot: SnapshotPayload_Deserialize,
+	results: ExecuteResultPayload_Deserialize[],
+};
+
+/**  执行预测运行入参。 */
+export type ExecutePredictionPayload_Serialize = {
+	run_id: string,
+	status: string,
+	snapshot: SnapshotPayload_Serialize,
+	results: ExecuteResultPayload_Serialize[],
+};
+
+/**  执行预测结果入参。 */
+export type ExecuteResultPayload = ExecuteResultPayload_Serialize | ExecuteResultPayload_Deserialize;
+
+/**  执行预测结果入参。 */
+export type ExecuteResultPayload_Deserialize = {
+	metric_code: string,
+	predicted_value?: number | null,
+	lower_bound?: number | null,
+	upper_bound?: number | null,
+	confidence_level?: number | null,
+	scenario_type: string,
+	probability?: number | null,
+	unit?: string | null,
+};
+
+/**  执行预测结果入参。 */
+export type ExecuteResultPayload_Serialize = {
+	metric_code: string,
+	predicted_value: number | null,
+	lower_bound: number | null,
+	upper_bound: number | null,
+	confidence_level: number | null,
+	scenario_type: string,
+	probability: number | null,
+	unit: string | null,
+};
+
 /**  执行评分运行入参。 */
 export type ExecuteScoringRunPayload = ExecuteScoringRunPayload_Serialize | ExecuteScoringRunPayload_Deserialize;
 
@@ -1595,6 +1736,34 @@ export type ExecuteScoringRunPayload_Deserialize = {
 export type ExecuteScoringRunPayload_Serialize = {
 	run_id: string,
 	items: ExecuteItemPayload_Serialize[],
+};
+
+/**  特征快照 DTO。 */
+export type FeatureSnapshotDto = FeatureSnapshotDto_Serialize | FeatureSnapshotDto_Deserialize;
+
+/**  特征快照 DTO。 */
+export type FeatureSnapshotDto_Deserialize = {
+	id: string,
+	prediction_run_id: string,
+	feature_schema_version: string,
+	feature_values_json?: string | null,
+	source_summary_json?: string | null,
+	created_at: string,
+};
+
+/**  特征快照 DTO。 */
+export type FeatureSnapshotDto_Serialize = {
+	id: string,
+	prediction_run_id: string,
+	feature_schema_version: string,
+	feature_values_json: string | null,
+	source_summary_json: string | null,
+	created_at: string,
+};
+
+/**  按 ID 读取命令入参。 */
+export type GetPredictionRunPayload = {
+	run_id: string,
 };
 
 /**  按 ID 读取命令入参。 */
@@ -1869,6 +2038,11 @@ export type ListAssetsQuery_Serialize = {
 	project_id: string | null,
 };
 
+/**  误差列表查询。 */
+export type ListErrorsQuery = {
+	run_id: string,
+};
+
 export type ListImportJobsQuery = ListImportJobsQuery_Serialize | ListImportJobsQuery_Deserialize;
 
 export type ListImportJobsQuery_Deserialize = {
@@ -1906,6 +2080,23 @@ export type ListInspirationsQuery_Serialize = {
 	page_size: number | null,
 	sort_by: string | null,
 	sort_order: SortOrder | null,
+};
+
+/**  预测运行列表查询。 */
+export type ListPredictionRunsQuery = ListPredictionRunsQuery_Serialize | ListPredictionRunsQuery_Deserialize;
+
+/**  预测运行列表查询。 */
+export type ListPredictionRunsQuery_Deserialize = {
+	project_id: string,
+	target_type?: string | null,
+	target_id?: string | null,
+};
+
+/**  预测运行列表查询。 */
+export type ListPredictionRunsQuery_Serialize = {
+	project_id: string,
+	target_type: string | null,
+	target_id: string | null,
 };
 
 /**  制作记录列表查询。 */
@@ -2279,6 +2470,198 @@ export type PongPayload = {
 	trace_id: string,
 };
 
+/**  预测误差 DTO。 */
+export type PredictionErrorDto = PredictionErrorDto_Serialize | PredictionErrorDto_Deserialize;
+
+/**  预测误差 DTO。 */
+export type PredictionErrorDto_Deserialize = {
+	id: string,
+	prediction_run_id: string,
+	actual_observation_id?: string | null,
+	metric_code: string,
+	absolute_error?: number | null,
+	relative_error?: number | null,
+	interval_covered?: boolean | null,
+	calculated_at: string,
+};
+
+/**  预测误差 DTO。 */
+export type PredictionErrorDto_Serialize = {
+	id: string,
+	prediction_run_id: string,
+	actual_observation_id: string | null,
+	metric_code: string,
+	absolute_error: number | null,
+	relative_error: number | null,
+	interval_covered: boolean | null,
+	calculated_at: string,
+};
+
+/**  预测模型详情 DTO（模型 + 版本列表）。 */
+export type PredictionModelDetailDto = PredictionModelDetailDto_Serialize | PredictionModelDetailDto_Deserialize;
+
+/**  预测模型详情 DTO（模型 + 版本列表）。 */
+export type PredictionModelDetailDto_Deserialize = {
+	model: PredictionModelDto_Deserialize,
+	versions: PredictionModelVersionDto_Deserialize[],
+};
+
+/**  预测模型详情 DTO（模型 + 版本列表）。 */
+export type PredictionModelDetailDto_Serialize = {
+	model: PredictionModelDto_Serialize,
+	versions: PredictionModelVersionDto_Serialize[],
+};
+
+/**  预测模型 DTO。 */
+export type PredictionModelDto = PredictionModelDto_Serialize | PredictionModelDto_Deserialize;
+
+/**  预测模型 DTO。 */
+export type PredictionModelDto_Deserialize = {
+	id: string,
+	model_code: string,
+	model_name: string,
+	platform_id?: string | null,
+	model_type: string,
+	description?: string | null,
+	status: string,
+	created_at: string,
+};
+
+/**  预测模型 DTO。 */
+export type PredictionModelDto_Serialize = {
+	id: string,
+	model_code: string,
+	model_name: string,
+	platform_id: string | null,
+	model_type: string,
+	description: string | null,
+	status: string,
+	created_at: string,
+};
+
+/**  预测模型版本 DTO。 */
+export type PredictionModelVersionDto = PredictionModelVersionDto_Serialize | PredictionModelVersionDto_Deserialize;
+
+/**  预测模型版本 DTO。 */
+export type PredictionModelVersionDto_Deserialize = {
+	id: string,
+	prediction_model_id: string,
+	version_number: number,
+	algorithm_type: string,
+	feature_schema_version: string,
+	model_parameters_json?: string | null,
+	training_data_period?: string | null,
+	validation_method?: string | null,
+	version_status: string,
+	created_at: string,
+};
+
+/**  预测模型版本 DTO。 */
+export type PredictionModelVersionDto_Serialize = {
+	id: string,
+	prediction_model_id: string,
+	version_number: number,
+	algorithm_type: string,
+	feature_schema_version: string,
+	model_parameters_json: string | null,
+	training_data_period: string | null,
+	validation_method: string | null,
+	version_status: string,
+	created_at: string,
+};
+
+/**  启用命令入参。 */
+export type PredictionModelVersionPayload = {
+	version_id: string,
+};
+
+/**  预测结果 DTO。 */
+export type PredictionResultDto = PredictionResultDto_Serialize | PredictionResultDto_Deserialize;
+
+/**  预测结果 DTO。 */
+export type PredictionResultDto_Deserialize = {
+	id: string,
+	prediction_run_id: string,
+	metric_code: string,
+	predicted_value?: number | null,
+	lower_bound?: number | null,
+	upper_bound?: number | null,
+	confidence_level?: number | null,
+	scenario_type: string,
+	probability?: number | null,
+	unit?: string | null,
+	created_at: string,
+};
+
+/**  预测结果 DTO。 */
+export type PredictionResultDto_Serialize = {
+	id: string,
+	prediction_run_id: string,
+	metric_code: string,
+	predicted_value: number | null,
+	lower_bound: number | null,
+	upper_bound: number | null,
+	confidence_level: number | null,
+	scenario_type: string,
+	probability: number | null,
+	unit: string | null,
+	created_at: string,
+};
+
+/**  预测运行详情 DTO（运行 + 快照 + 结果）。 */
+export type PredictionRunDetailDto = PredictionRunDetailDto_Serialize | PredictionRunDetailDto_Deserialize;
+
+/**  预测运行详情 DTO（运行 + 快照 + 结果）。 */
+export type PredictionRunDetailDto_Deserialize = {
+	run: PredictionRunDto_Deserialize,
+	snapshot?: FeatureSnapshotDto_Deserialize | null,
+	results: PredictionResultDto_Deserialize[],
+};
+
+/**  预测运行详情 DTO（运行 + 快照 + 结果）。 */
+export type PredictionRunDetailDto_Serialize = {
+	run: PredictionRunDto_Serialize,
+	snapshot: FeatureSnapshotDto_Serialize | null,
+	results: PredictionResultDto_Serialize[],
+};
+
+/**  预测运行 DTO。 */
+export type PredictionRunDto = PredictionRunDto_Serialize | PredictionRunDto_Deserialize;
+
+/**  预测运行 DTO。 */
+export type PredictionRunDto_Deserialize = {
+	id: string,
+	project_id: string,
+	prediction_model_version_id: string,
+	target_type: string,
+	target_id: string,
+	target_version_id?: string | null,
+	prediction_time: string,
+	prediction_horizon?: string | null,
+	platform_id?: string | null,
+	prediction_status: string,
+	data_cutoff_at: string,
+	feature_snapshot_id?: string | null,
+	created_at: string,
+};
+
+/**  预测运行 DTO。 */
+export type PredictionRunDto_Serialize = {
+	id: string,
+	project_id: string,
+	prediction_model_version_id: string,
+	target_type: string,
+	target_id: string,
+	target_version_id: string | null,
+	prediction_time: string,
+	prediction_horizon: string | null,
+	platform_id: string | null,
+	prediction_status: string,
+	data_cutoff_at: string,
+	feature_snapshot_id: string | null,
+	created_at: string,
+};
+
 /**  制作记录详情 DTO（记录 + 版本列表，版本号升序）。 */
 export type ProductionRecordDetailDto = ProductionRecordDetailDto_Serialize | ProductionRecordDetailDto_Deserialize;
 
@@ -2503,6 +2886,25 @@ export type ProjectTaskDto_Serialize = {
 	assigned_to: string | null,
 	created_at: string,
 	updated_at: string,
+};
+
+/**  重算误差入参。 */
+export type RecalculateErrorPayload = RecalculateErrorPayload_Serialize | RecalculateErrorPayload_Deserialize;
+
+/**  重算误差入参。 */
+export type RecalculateErrorPayload_Deserialize = {
+	run_id: string,
+	metric_code: string,
+	actual_observation_id?: string | null,
+	actual_value: number | null,
+};
+
+/**  重算误差入参。 */
+export type RecalculateErrorPayload_Serialize = {
+	run_id: string,
+	metric_code: string,
+	actual_observation_id: string | null,
+	actual_value: number | null,
 };
 
 export type RelocateLocationPayload = RelocateLocationPayload_Serialize | RelocateLocationPayload_Deserialize;
@@ -3196,6 +3598,23 @@ export type ShotPayload_Serialize = {
 	location: string | null,
 	production_notes: string | null,
 	assets: ShotAssetPayload_Serialize[] | null,
+};
+
+/**  特征快照入参。 */
+export type SnapshotPayload = SnapshotPayload_Serialize | SnapshotPayload_Deserialize;
+
+/**  特征快照入参。 */
+export type SnapshotPayload_Deserialize = {
+	feature_schema_version: string,
+	feature_values_json?: string | null,
+	source_summary_json?: string | null,
+};
+
+/**  特征快照入参。 */
+export type SnapshotPayload_Serialize = {
+	feature_schema_version: string,
+	feature_values_json: string | null,
+	source_summary_json: string | null,
 };
 
 /**  Sort direction for list queries. */
