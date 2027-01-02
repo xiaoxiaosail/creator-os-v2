@@ -16,6 +16,9 @@ import { AssetCenterPage } from "../pages/assets/AssetCenterPage";
 import { AiWorkbenchPage } from "../pages/ai-workspace/AiWorkbenchPage";
 import { ProjectWorkspacePage } from "../pages/project-workspace/ProjectWorkspacePage";
 import { StagePlaceholderPage } from "../pages/project-workspace/StagePlaceholderPage";
+import { TopicsStagePage } from "../pages/project-workspace/stages/topics/TopicsStagePage";
+import { ResearchStagePage } from "../pages/project-workspace/stages/research/ResearchStagePage";
+import { AssetsStagePage } from "../pages/project-workspace/stages/assets/AssetsStagePage";
 import { ScriptStagePage } from "../pages/project-workspace/stages/script/ScriptStagePage";
 import { SettingsLayout } from "../pages/system/SettingsLayout";
 import { SettingsPage } from "../pages/system/SettingsPage";
@@ -210,7 +213,19 @@ export function AppRoutes() {
             <Route
               key={stage.slug}
               path={stage.slug}
-              element={stage.slug === "script" ? <ScriptStagePage /> : <StagePlaceholderPage stage={stage.slug} />}
+              element={
+                stage.slug === "script" ? (
+                  <ScriptStagePage />
+                ) : stage.slug === "topics" ? (
+                  <TopicsStagePage />
+                ) : stage.slug === "research" ? (
+                  <ResearchStagePage />
+                ) : stage.slug === "assets" ? (
+                  <AssetsStagePage />
+                ) : (
+                  <StagePlaceholderPage stage={stage.slug} />
+                )
+              }
             />
           ))}
           {/* docs/18 §3.1：`/scripts` 为 `/script` 文案阶段的别名，重定向到此。 */}
