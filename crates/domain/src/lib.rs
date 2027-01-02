@@ -5,6 +5,7 @@
 
 pub mod acceptance;
 pub mod account;
+pub mod ai_provider;
 pub mod ai_task;
 pub mod asset;
 pub mod asset_import;
