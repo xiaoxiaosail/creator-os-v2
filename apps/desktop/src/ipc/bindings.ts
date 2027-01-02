@@ -166,10 +166,10 @@ export const commands = {
 	scoringModelVersionCreate: (payload: CreateModelVersionPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ScoringModelVersionDto_Serialize>("scoring_model_version_create", { payload }, options),
 	/** 启用模型版本（校验权重和与维度标准；同模型旧启用版本停用）。 */
 	scoringModelVersionEnable: (payload: ScoringModelVersionPayload, options?: InvokeOptions) => __TAURI_INVOKE<ScoringModelVersionDto_Serialize>("scoring_model_version_enable", { payload }, options),
-	/** 创建评分运行（绑定对象版本与模型版本，状态 pending）。 */
+	/** 创建评分运行（绑定对象版本与模型版本，状态 `pending`）。 */
 	scoringRunCreate: (payload: CreateScoringRunPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ScoringRunDto_Serialize>("scoring_run_create", { payload }, options),
 	/** 执行评分（服务端计算加权分与总分；缺失维度总分 NULL）。 */
-	scoringRunExecute: (payload: ExecuteScoringRunPayload, options?: InvokeOptions) => __TAURI_INVOKE<ScoringRunDetailDto_Serialize>("scoring_run_execute", { payload }, options),
+	scoringRunExecute: (payload: ExecuteScoringRunPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ScoringRunDetailDto_Serialize>("scoring_run_execute", { payload }, options),
 	/** 按 ID 读取评分运行明细。 */
 	scoringRunGet: (payload: GetRunPayload, options?: InvokeOptions) => __TAURI_INVOKE<ScoringRunDetailDto_Serialize>("scoring_run_get", { payload }, options),
 	/** 按项目（可空对象类型 / 对象 ID 过滤）列出评分运行，最新在前。 */
@@ -841,6 +841,27 @@ export type BootstrapPayload = {
 	background_checks_deferred: boolean,
 };
 
+/**  两次评分比较结果 DTO。 */
+export type CompareRunsDto = CompareRunsDto_Serialize | CompareRunsDto_Deserialize;
+
+/**  两次评分比较结果 DTO。 */
+export type CompareRunsDto_Deserialize = {
+	left: ScoringRunDetailDto_Deserialize,
+	right: ScoringRunDetailDto_Deserialize,
+};
+
+/**  两次评分比较结果 DTO。 */
+export type CompareRunsDto_Serialize = {
+	left: ScoringRunDetailDto_Serialize,
+	right: ScoringRunDetailDto_Serialize,
+};
+
+/**  两次评分比较入参。 */
+export type CompareRunsPayload = {
+	left_run_id: string,
+	right_run_id: string,
+};
+
 /**  版本对比结果 DTO（源 / 目标版本；只读，不写库）。 */
 export type CompareScriptVersionDto = CompareScriptVersionDto_Serialize | CompareScriptVersionDto_Deserialize;
 
@@ -863,21 +884,6 @@ export type CompareScriptVersionPayload = {
 	script_id: string,
 	source_version_id: string,
 	target_version_id: string,
-};
-
-/**  两次评分比较结果 DTO。 */
-export type CompareRunsDto = CompareRunsDto_Serialize | CompareRunsDto_Deserialize;
-
-/**  两次评分比较结果 DTO。 */
-export type CompareRunsDto_Deserialize = {
-	left: ScoringRunDetailDto_Deserialize,
-	right: ScoringRunDetailDto_Deserialize,
-};
-
-/**  两次评分比较结果 DTO。 */
-export type CompareRunsDto_Serialize = {
-	left: ScoringRunDetailDto_Serialize,
-	right: ScoringRunDetailDto_Serialize,
 };
 
 /**  AI 任务上下文资源条目（创建时勾选；排除与非法引用由服务层裁剪）。 */
@@ -1036,6 +1042,23 @@ export type CreateAiTaskPayload_Serialize = {
 	created_by: string | null,
 };
 
+/**  创建模型版本入参。 */
+export type CreateModelVersionPayload = CreateModelVersionPayload_Serialize | CreateModelVersionPayload_Deserialize;
+
+/**  创建模型版本入参。 */
+export type CreateModelVersionPayload_Deserialize = {
+	scoring_model_id: string,
+	dimensions: VersionDimensionPayload_Deserialize[],
+	created_by?: string | null,
+};
+
+/**  创建模型版本入参。 */
+export type CreateModelVersionPayload_Serialize = {
+	scoring_model_id: string,
+	dimensions: VersionDimensionPayload_Serialize[],
+	created_by: string | null,
+};
+
 /**  创建灵感入参。 */
 export type CreateInspirationPayload = CreateInspirationPayload_Serialize | CreateInspirationPayload_Deserialize;
 
@@ -1055,23 +1078,6 @@ export type CreateInspirationPayload_Serialize = {
 	source_type: string | null,
 	source_url: string | null,
 	captured_at: string | null,
-};
-
-/**  创建模型版本入参。 */
-export type CreateModelVersionPayload = CreateModelVersionPayload_Serialize | CreateModelVersionPayload_Deserialize;
-
-/**  创建模型版本入参。 */
-export type CreateModelVersionPayload_Deserialize = {
-	scoring_model_id: string,
-	dimensions: VersionDimensionPayload_Deserialize[],
-	created_by?: string | null,
-};
-
-/**  创建模型版本入参。 */
-export type CreateModelVersionPayload_Serialize = {
-	scoring_model_id: string,
-	dimensions: VersionDimensionPayload_Serialize[],
-	created_by: string | null,
 };
 
 /**  创建项目备注入参。 */
@@ -1241,37 +1247,6 @@ export type CreateResearchTaskPayload_Serialize = {
 	scope: string | null,
 };
 
-/**  创建文案入参（同时写入版本 1；五个富文本段为规范化文档 JSON 字符串）。 */
-export type CreateScriptPayload = CreateScriptPayload_Serialize | CreateScriptPayload_Deserialize;
-
-/**  创建文案入参（同时写入版本 1；五个富文本段为规范化文档 JSON 字符串）。 */
-export type CreateScriptPayload_Deserialize = {
-	project_id: string,
-	title: string,
-	opening: string,
-	body: string,
-	ending: string,
-	call_to_action: string,
-	publish_caption: string,
-	hashtags?: string[] | null,
-	change_summary?: string | null,
-	version_source?: string | null,
-};
-
-/**  创建文案入参（同时写入版本 1；五个富文本段为规范化文档 JSON 字符串）。 */
-export type CreateScriptPayload_Serialize = {
-	project_id: string,
-	title: string,
-	opening: string,
-	body: string,
-	ending: string,
-	call_to_action: string,
-	publish_caption: string,
-	hashtags: string[] | null,
-	change_summary: string | null,
-	version_source: string | null,
-};
-
 /**  创建评分模型入参。 */
 export type CreateScoringModelPayload = CreateScoringModelPayload_Serialize | CreateScoringModelPayload_Deserialize;
 
@@ -1320,6 +1295,37 @@ export type CreateScoringRunPayload_Serialize = {
 	scoring_method: string,
 	scored_by: string | null,
 	source_run_id: string | null,
+};
+
+/**  创建文案入参（同时写入版本 1；五个富文本段为规范化文档 JSON 字符串）。 */
+export type CreateScriptPayload = CreateScriptPayload_Serialize | CreateScriptPayload_Deserialize;
+
+/**  创建文案入参（同时写入版本 1；五个富文本段为规范化文档 JSON 字符串）。 */
+export type CreateScriptPayload_Deserialize = {
+	project_id: string,
+	title: string,
+	opening: string,
+	body: string,
+	ending: string,
+	call_to_action: string,
+	publish_caption: string,
+	hashtags?: string[] | null,
+	change_summary?: string | null,
+	version_source?: string | null,
+};
+
+/**  创建文案入参（同时写入版本 1；五个富文本段为规范化文档 JSON 字符串）。 */
+export type CreateScriptPayload_Serialize = {
+	project_id: string,
+	title: string,
+	opening: string,
+	body: string,
+	ending: string,
+	call_to_action: string,
+	publish_caption: string,
+	hashtags: string[] | null,
+	change_summary: string | null,
+	version_source: string | null,
 };
 
 export type CreateStorageRootPayload = CreateStorageRootPayload_Serialize | CreateStorageRootPayload_Deserialize;
@@ -1472,7 +1478,7 @@ export type ExecuteItemPayload = ExecuteItemPayload_Serialize | ExecuteItemPaylo
 /**  执行评分明细入参。 */
 export type ExecuteItemPayload_Deserialize = {
 	dimension_code: string,
-	score: number,
+	score: number | null,
 	explanation?: string | null,
 	confidence_level?: string | null,
 	improvement_suggestion?: string | null,
@@ -1482,7 +1488,7 @@ export type ExecuteItemPayload_Deserialize = {
 /**  执行评分明细入参。 */
 export type ExecuteItemPayload_Serialize = {
 	dimension_code: string,
-	score: number,
+	score: number | null,
 	explanation: string | null,
 	confidence_level: string | null,
 	improvement_suggestion: string | null,
@@ -1490,9 +1496,18 @@ export type ExecuteItemPayload_Serialize = {
 };
 
 /**  执行评分运行入参。 */
-export type ExecuteScoringRunPayload = {
+export type ExecuteScoringRunPayload = ExecuteScoringRunPayload_Serialize | ExecuteScoringRunPayload_Deserialize;
+
+/**  执行评分运行入参。 */
+export type ExecuteScoringRunPayload_Deserialize = {
 	run_id: string,
 	items: ExecuteItemPayload_Deserialize[],
+};
+
+/**  执行评分运行入参。 */
+export type ExecuteScoringRunPayload_Serialize = {
+	run_id: string,
+	items: ExecuteItemPayload_Serialize[],
 };
 
 /**  按 ID 读取命令入参。 */
@@ -2642,6 +2657,165 @@ export type ReviewResearchReportPayload = {
 	approved: boolean,
 };
 
+/**  评分 ↔ 证据关联 DTO。 */
+export type ScoringEvidenceLinkDto = ScoringEvidenceLinkDto_Serialize | ScoringEvidenceLinkDto_Deserialize;
+
+/**  评分 ↔ 证据关联 DTO。 */
+export type ScoringEvidenceLinkDto_Deserialize = {
+	id: string,
+	scoring_item_id: string,
+	evidence_id: string,
+	relevance_note?: string | null,
+};
+
+/**  评分 ↔ 证据关联 DTO。 */
+export type ScoringEvidenceLinkDto_Serialize = {
+	id: string,
+	scoring_item_id: string,
+	evidence_id: string,
+	relevance_note: string | null,
+};
+
+/**  评分明细 DTO。 */
+export type ScoringItemDto = ScoringItemDto_Serialize | ScoringItemDto_Deserialize;
+
+/**  评分明细 DTO。 */
+export type ScoringItemDto_Deserialize = {
+	id: string,
+	dimension_id: string,
+	score: number | null,
+	weight: number | null,
+	weighted_score?: number | null,
+	explanation?: string | null,
+	confidence_level?: string | null,
+	improvement_suggestion?: string | null,
+};
+
+/**  评分明细 DTO。 */
+export type ScoringItemDto_Serialize = {
+	id: string,
+	dimension_id: string,
+	score: number | null,
+	weight: number | null,
+	weighted_score: number | null,
+	explanation: string | null,
+	confidence_level: string | null,
+	improvement_suggestion: string | null,
+};
+
+/**  评分模型 DTO。 */
+export type ScoringModelDto = ScoringModelDto_Serialize | ScoringModelDto_Deserialize;
+
+/**  评分模型 DTO。 */
+export type ScoringModelDto_Deserialize = {
+	id: string,
+	model_code: string,
+	model_name: string,
+	model_category: string,
+	description?: string | null,
+	applicable_scope?: string | null,
+	status: string,
+	created_at: string,
+};
+
+/**  评分模型 DTO。 */
+export type ScoringModelDto_Serialize = {
+	id: string,
+	model_code: string,
+	model_name: string,
+	model_category: string,
+	description: string | null,
+	applicable_scope: string | null,
+	status: string,
+	created_at: string,
+};
+
+/**  评分模型版本 DTO。 */
+export type ScoringModelVersionDto = ScoringModelVersionDto_Serialize | ScoringModelVersionDto_Deserialize;
+
+/**  评分模型版本 DTO。 */
+export type ScoringModelVersionDto_Deserialize = {
+	id: string,
+	scoring_model_id: string,
+	version_number: number,
+	version_status: string,
+	effective_from?: string | null,
+	created_by?: string | null,
+	created_at: string,
+	dimensions: VersionDimensionDto_Deserialize[],
+};
+
+/**  评分模型版本 DTO。 */
+export type ScoringModelVersionDto_Serialize = {
+	id: string,
+	scoring_model_id: string,
+	version_number: number,
+	version_status: string,
+	effective_from: string | null,
+	created_by: string | null,
+	created_at: string,
+	dimensions: VersionDimensionDto_Serialize[],
+};
+
+/**  启用命令入参。 */
+export type ScoringModelVersionPayload = {
+	version_id: string,
+};
+
+/**  评分运行明细 DTO（运行 + 明细 + 证据关联）。 */
+export type ScoringRunDetailDto = ScoringRunDetailDto_Serialize | ScoringRunDetailDto_Deserialize;
+
+/**  评分运行明细 DTO（运行 + 明细 + 证据关联）。 */
+export type ScoringRunDetailDto_Deserialize = {
+	run: ScoringRunDto_Deserialize,
+	items: ScoringItemDto_Deserialize[],
+	links: ScoringEvidenceLinkDto_Deserialize[],
+};
+
+/**  评分运行明细 DTO（运行 + 明细 + 证据关联）。 */
+export type ScoringRunDetailDto_Serialize = {
+	run: ScoringRunDto_Serialize,
+	items: ScoringItemDto_Serialize[],
+	links: ScoringEvidenceLinkDto_Serialize[],
+};
+
+/**  评分运行 DTO。 */
+export type ScoringRunDto = ScoringRunDto_Serialize | ScoringRunDto_Deserialize;
+
+/**  评分运行 DTO。 */
+export type ScoringRunDto_Deserialize = {
+	id: string,
+	project_id: string,
+	target_type: string,
+	target_id: string,
+	target_version_id?: string | null,
+	model_version_id: string,
+	total_score?: number | null,
+	evaluation_status: string,
+	evidence_coverage?: number | null,
+	scoring_method: string,
+	scored_by?: string | null,
+	source_run_id?: string | null,
+	created_at: string,
+};
+
+/**  评分运行 DTO。 */
+export type ScoringRunDto_Serialize = {
+	id: string,
+	project_id: string,
+	target_type: string,
+	target_id: string,
+	target_version_id: string | null,
+	model_version_id: string,
+	total_score: number | null,
+	evaluation_status: string,
+	evidence_coverage: number | null,
+	scoring_method: string,
+	scored_by: string | null,
+	source_run_id: string | null,
+	created_at: string,
+};
+
 /**  文案聚合根 DTO（摘要；详情携带当前版本号与派生纯文本）。 */
 export type ScriptDto = ScriptDto_Serialize | ScriptDto_Deserialize;
 
@@ -2713,165 +2887,6 @@ export type ScriptVersionDto_Serialize = {
 	change_summary: string | null,
 	restored_from_version_id: string | null,
 	created_by: string | null,
-	created_at: string,
-};
-
-/**  评分 ↔ 证据关联 DTO。 */
-export type ScoringEvidenceLinkDto = ScoringEvidenceLinkDto_Serialize | ScoringEvidenceLinkDto_Deserialize;
-
-/**  评分 ↔ 证据关联 DTO。 */
-export type ScoringEvidenceLinkDto_Deserialize = {
-	id: string,
-	scoring_item_id: string,
-	evidence_id: string,
-	relevance_note?: string | null,
-};
-
-/**  评分 ↔ 证据关联 DTO。 */
-export type ScoringEvidenceLinkDto_Serialize = {
-	id: string,
-	scoring_item_id: string,
-	evidence_id: string,
-	relevance_note: string | null,
-};
-
-/**  评分明细 DTO。 */
-export type ScoringItemDto = ScoringItemDto_Serialize | ScoringItemDto_Deserialize;
-
-/**  评分明细 DTO。 */
-export type ScoringItemDto_Deserialize = {
-	id: string,
-	dimension_id: string,
-	score: number,
-	weight: number,
-	weighted_score?: number | null,
-	explanation?: string | null,
-	confidence_level?: string | null,
-	improvement_suggestion?: string | null,
-};
-
-/**  评分明细 DTO。 */
-export type ScoringItemDto_Serialize = {
-	id: string,
-	dimension_id: string,
-	score: number,
-	weight: number,
-	weighted_score: number | null,
-	explanation: string | null,
-	confidence_level: string | null,
-	improvement_suggestion: string | null,
-};
-
-/**  评分模型 DTO。 */
-export type ScoringModelDto = ScoringModelDto_Serialize | ScoringModelDto_Deserialize;
-
-/**  评分模型 DTO。 */
-export type ScoringModelDto_Deserialize = {
-	id: string,
-	model_code: string,
-	model_name: string,
-	model_category: string,
-	description?: string | null,
-	applicable_scope?: string | null,
-	status: string,
-	created_at: string,
-};
-
-/**  评分模型 DTO。 */
-export type ScoringModelDto_Serialize = {
-	id: string,
-	model_code: string,
-	model_name: string,
-	model_category: string,
-	description: string | null,
-	applicable_scope: string | null,
-	status: string,
-	created_at: string,
-};
-
-/**  评分模型版本 DTO。 */
-export type ScoringModelVersionDto = ScoringModelVersionDto_Serialize | ScoringModelVersionDto_Deserialize;
-
-/**  评分模型版本 DTO。 */
-export type ScoringModelVersionDto_Deserialize = {
-	id: string,
-	scoring_model_id: string,
-	version_number: number,
-	version_status: string,
-	effective_from?: string | null,
-	created_by?: string | null,
-	created_at: string,
-	dimensions: VersionDimensionDto_Deserialize[],
-};
-
-/**  评分模型版本 DTO。 */
-export type ScoringModelVersionDto_Serialize = {
-	id: string,
-	scoring_model_id: string,
-	version_number: number,
-	version_status: string,
-	effective_from: string | null,
-	created_by: string | null,
-	created_at: string,
-	dimensions: VersionDimensionDto_Serialize[],
-};
-
-/**  启用模型版本入参。 */
-export type ScoringModelVersionPayload = {
-	version_id: string,
-};
-
-/**  评分运行明细 DTO（运行 + 明细 + 证据关联）。 */
-export type ScoringRunDetailDto = ScoringRunDetailDto_Serialize | ScoringRunDetailDto_Deserialize;
-
-/**  评分运行明细 DTO（运行 + 明细 + 证据关联）。 */
-export type ScoringRunDetailDto_Deserialize = {
-	run: ScoringRunDto_Deserialize,
-	items: ScoringItemDto_Deserialize[],
-	links: ScoringEvidenceLinkDto_Deserialize[],
-};
-
-/**  评分运行明细 DTO（运行 + 明细 + 证据关联）。 */
-export type ScoringRunDetailDto_Serialize = {
-	run: ScoringRunDto_Serialize,
-	items: ScoringItemDto_Serialize[],
-	links: ScoringEvidenceLinkDto_Serialize[],
-};
-
-/**  评分运行 DTO。 */
-export type ScoringRunDto = ScoringRunDto_Serialize | ScoringRunDto_Deserialize;
-
-/**  评分运行 DTO。 */
-export type ScoringRunDto_Deserialize = {
-	id: string,
-	project_id: string,
-	target_type: string,
-	target_id: string,
-	target_version_id?: string | null,
-	model_version_id: string,
-	total_score?: number | null,
-	evaluation_status: string,
-	evidence_coverage?: number | null,
-	scoring_method: string,
-	scored_by?: string | null,
-	source_run_id?: string | null,
-	created_at: string,
-};
-
-/**  评分运行 DTO。 */
-export type ScoringRunDto_Serialize = {
-	id: string,
-	project_id: string,
-	target_type: string,
-	target_id: string,
-	target_version_id: string | null,
-	model_version_id: string,
-	total_score: number | null,
-	evaluation_status: string,
-	evidence_coverage: number | null,
-	scoring_method: string,
-	scored_by: string | null,
-	source_run_id: string | null,
 	created_at: string,
 };
 
@@ -3516,21 +3531,13 @@ export type UpdateTopicPayload_Serialize = {
 	priority: string | null,
 };
 
-/**  写回结果 DTO（生成的不可变新版本定位）。 */
-export type WritebackOutcomeDto = {
-	target_object_type: string,
-	target_object_id: string,
-	new_version_id: string,
-	new_version_number: number,
-};
-
 /**  模型版本维度配置 DTO。 */
 export type VersionDimensionDto = VersionDimensionDto_Serialize | VersionDimensionDto_Deserialize;
 
 /**  模型版本维度配置 DTO。 */
 export type VersionDimensionDto_Deserialize = {
 	dimension_id: string,
-	weight: number,
+	weight: number | null,
 	scoring_method: string,
 	evaluation_rules_json?: string | null,
 	sort_order: number,
@@ -3539,7 +3546,7 @@ export type VersionDimensionDto_Deserialize = {
 /**  模型版本维度配置 DTO。 */
 export type VersionDimensionDto_Serialize = {
 	dimension_id: string,
-	weight: number,
+	weight: number | null,
 	scoring_method: string,
 	evaluation_rules_json: string | null,
 	sort_order: number,
@@ -3552,7 +3559,7 @@ export type VersionDimensionPayload = VersionDimensionPayload_Serialize | Versio
 export type VersionDimensionPayload_Deserialize = {
 	dimension_code: string,
 	dimension_name: string,
-	weight: number,
+	weight: number | null,
 	scoring_method: string,
 	evaluation_rules_json?: string | null,
 	sort_order?: number | null,
@@ -3562,10 +3569,18 @@ export type VersionDimensionPayload_Deserialize = {
 export type VersionDimensionPayload_Serialize = {
 	dimension_code: string,
 	dimension_name: string,
-	weight: number,
+	weight: number | null,
 	scoring_method: string,
 	evaluation_rules_json: string | null,
 	sort_order: number | null,
+};
+
+/**  写回结果 DTO（生成的不可变新版本定位）。 */
+export type WritebackOutcomeDto = {
+	target_object_type: string,
+	target_object_id: string,
+	new_version_id: string,
+	new_version_number: number,
 };
 
 /* Tauri Specta runtime */
