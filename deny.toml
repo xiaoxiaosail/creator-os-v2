@@ -1,16 +1,14 @@
 # cargo-deny 配置（W1-09 / SEC-04：依赖许可证扫描）
 #
 # 检查范围：`cargo deny check licenses`（CI linux-check job）。
-# 失败策略与既有前端 `pnpm audit -P --audit-level high` 对齐：
-#   - 不在允许清单内的许可证（disallowed）→ 检查失败、阻断合并；
-#   - copyleft 与无许可证 crate：首轮接入按 warn 告警并在 W1-09 反馈中登记跟踪，
-#     不阻断；后续迭代收紧为 deny。
-# 工作区自有 crate（publish = false）视为私有，不参与许可证判定。
+# 工具：cargo-deny 0.22.3（crates.io，`cargo install --locked`，固定版本）。
+# 失败策略：未在 `allow` 清单内的许可证默认 deny（与既有 `pnpm audit -P --audit-level high`
+# 阻断口径一致或更严）；工作区自有 crate（`publish = false`）按私有忽略。
+# 后续若出现需个案放行的许可证，用 `[[licenses.exceptions]]` 逐条登记，不放宽全局清单。
 #
 # 许可证标识符见 SPDX 3.11：https://spdx.org/licenses/
 
 [licenses]
-version = 2
 confidence-threshold = 0.8
 
 # 允许的宽松许可证（含常见双许可成员）。
@@ -34,10 +32,6 @@ allow = [
   "Python-2.0",
   "OpenSSL",
 ]
-
-# 首轮接入：copyleft / 缺许可证先告警登记，后续收紧为 deny。
-copyleft = "warn"
-unlicensed = "warn"
 
 [licenses.private]
 ignore = true

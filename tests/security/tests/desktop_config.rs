@@ -29,11 +29,12 @@ fn capabilities() -> Value {
 #[test]
 fn devtools_is_explicitly_disabled_in_production_config() {
     let conf = tauri_conf();
-    let devtools = conf["app"]["security"]["devtools"].as_bool();
+    let windows = conf["app"]["windows"].as_array().expect("windows 应为数组");
+    let devtools = windows[0]["devtools"].as_bool();
     assert_eq!(
         devtools,
         Some(false),
-        "生产配置必须显式关闭 devtools/调试工具（docs/16 §6，W8 SEC-02）"
+        "生产配置必须显式关闭 devtools/调试工具（docs/16 §6，W8 SEC-02；Tauri v2 口径：窗口级 devtools 开关）"
     );
 }
 

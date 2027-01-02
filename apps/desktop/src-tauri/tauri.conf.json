@@ -17,11 +17,11 @@
         "width": 1440,
         "height": 900,
         "minWidth": 1280,
-        "minHeight": 720
+        "minHeight": 720,
+        "devtools": false
       }
     ],
     "security": {
-      "devtools": false,
       "csp": {
         "default-src": "'self'",
         "script-src": "'self'",
