@@ -1,6 +1,7 @@
 //! Application layer for Creator OS: use-case services, transaction orchestration and DTO
 //! mapping. SQL belongs to infra-* crates, never here (docs/06 §5.3).
 
+pub mod acceptance_engine;
 pub mod account_service;
 pub mod ai_review_service;
 pub mod ai_task_service;
@@ -25,6 +26,7 @@ pub mod system_service;
 pub mod topic_service;
 pub mod workflow_service;
 
+pub use acceptance_engine::AcceptanceRuleEngine;
 pub use account_service::{
     ArchiveAccountInput, CreateAccountInput, CreatorAccountService, UpdateAccountInput,
 };
