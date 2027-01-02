@@ -5,6 +5,7 @@ pub mod ai_task;
 pub mod approval;
 pub mod asset;
 pub mod backup;
+pub mod prediction;
 pub mod production;
 pub mod project;
 pub mod research;
@@ -108,6 +109,16 @@ pub fn register(builder: Builder<Wry>) -> Builder<Wry> {
         scoring::scoring_run_get,
         scoring::scoring_run_list,
         scoring::scoring_run_compare,
+        prediction::prediction_model_list,
+        prediction::prediction_model_version_create,
+        prediction::prediction_model_version_enable,
+        prediction::prediction_run_create,
+        prediction::prediction_run_execute,
+        prediction::prediction_run_get,
+        prediction::prediction_run_list,
+        prediction::prediction_run_compare,
+        prediction::prediction_error_list,
+        prediction::prediction_error_recalculate,
         script::script_list,
         script::script_get,
         script::script_create,
