@@ -17,6 +17,7 @@ use application::{
     ProjectService, ResearchEvidenceService, ResearchReportService, ResearchSourceService,
     ResearchTaskService, ScriptService, StoryboardService, TopicService,
 };
+use domain::asset::AssetRepository;
 use domain::script::ScriptVersionSource;
 use infra_sqlite::asset::{SqliteAssetRepository, SqliteStorageRootRepository};
 use infra_sqlite::audit::SqliteAuditRepository;
@@ -106,11 +107,7 @@ async fn main_chain_project_to_production_links_every_segment() {
     let audit = SqliteAuditRepository::new(pool.clone());
 
     // 仓储装配（测试专用，真实 SQLite 适配器；生产代码经 domain 端口解耦）。
-    let project_repo = SqliteProjectRepository::new(pool.clone());
-    let task_repo = SqliteProjectTaskRepository::new(pool.clone());
-    let note_repo = SqliteProjectNoteRepository::new(pool.clone());
-    let topic_repo = SqliteTopicRepository::new(pool.clone());
-    let insp_repo = SqliteInspirationRepository::new(pool.clone());
+    // 项目仓储未实现 Clone，各服务按需从连接池单独构造。
     let research_task_repo = SqliteResearchTaskRepository::new(pool.clone());
     let source_repo = SqliteResearchSourceRepository::new(pool.clone());
     let evidence_repo = SqliteResearchEvidenceRepository::new(pool.clone());
@@ -123,13 +120,21 @@ async fn main_chain_project_to_production_links_every_segment() {
     let import_repo = SqliteImportJobRepository::new(pool.clone());
     let outbox_repo = SqliteOutboxRepository::new(pool.clone());
 
-    let project_service =
-        ProjectService::new(project_repo.clone(), task_repo, note_repo, audit.clone());
-    let topic_service =
-        TopicService::new(topic_repo, insp_repo, project_repo.clone(), audit.clone());
+    let project_service = ProjectService::new(
+        SqliteProjectRepository::new(pool.clone()),
+        SqliteProjectTaskRepository::new(pool.clone()),
+        SqliteProjectNoteRepository::new(pool.clone()),
+        audit.clone(),
+    );
+    let topic_service = TopicService::new(
+        SqliteTopicRepository::new(pool.clone()),
+        SqliteInspirationRepository::new(pool.clone()),
+        SqliteProjectRepository::new(pool.clone()),
+        audit.clone(),
+    );
     let research_task_service = ResearchTaskService::new(
         research_task_repo.clone(),
-        project_repo.clone(),
+        SqliteProjectRepository::new(pool.clone()),
         audit.clone(),
     );
     let source_service = ResearchSourceService::new(
@@ -141,17 +146,20 @@ async fn main_chain_project_to_production_links_every_segment() {
         ResearchEvidenceService::new(evidence_repo, source_repo.clone(), audit.clone());
     let report_service =
         ResearchReportService::new(report_repo, research_task_repo.clone(), audit.clone());
-    let script_service =
-        ScriptService::new(script_repo.clone(), project_repo.clone(), audit.clone());
+    let script_service = ScriptService::new(
+        script_repo.clone(),
+        SqliteProjectRepository::new(pool.clone()),
+        audit.clone(),
+    );
     let storyboard_service = StoryboardService::new(
         storyboard_repo,
-        project_repo.clone(),
+        SqliteProjectRepository::new(pool.clone()),
         script_repo.clone(),
         audit.clone(),
     );
     let production_service = ProductionService::new(
         prod_repo,
-        project_repo.clone(),
+        SqliteProjectRepository::new(pool.clone()),
         asset_repo.clone(),
         audit.clone(),
     );
@@ -179,6 +187,7 @@ async fn main_chain_project_to_production_links_every_segment() {
             },
             &trace,
         )
+        .await
         .expect("create project");
     assert!(!project.id.is_empty());
 
@@ -198,6 +207,7 @@ async fn main_chain_project_to_production_links_every_segment() {
             },
             &trace,
         )
+        .await
         .expect("create topic");
     assert!(!topic.id.is_empty());
 
@@ -213,6 +223,7 @@ async fn main_chain_project_to_production_links_every_segment() {
             },
             &trace,
         )
+        .await
         .expect("create research task");
     assert_eq!(research_task.project_id, project.id);
 
@@ -233,6 +244,7 @@ async fn main_chain_project_to_production_links_every_segment() {
             },
             &trace,
         )
+        .await
         .expect("create research source");
     assert_eq!(source.research_task_id, research_task.id);
 
@@ -249,6 +261,7 @@ async fn main_chain_project_to_production_links_every_segment() {
             },
             &trace,
         )
+        .await
         .expect("create research evidence");
     assert_eq!(evidence.research_source_id, source.id);
 
@@ -261,6 +274,7 @@ async fn main_chain_project_to_production_links_every_segment() {
             },
             &trace,
         )
+        .await
         .expect("create research report");
     assert_eq!(report.research_task_id, research_task.id);
 
@@ -288,9 +302,11 @@ async fn main_chain_project_to_production_links_every_segment() {
 
     let job = import_service
         .start_import(&root_id, &source_path, None, &trace)
+        .await
         .expect("start import");
     let done = import_service
         .execute_import(&job.id, &trace)
+        .await
         .expect("execute import");
     let asset_id = done.asset_id.expect("imported asset id");
     let asset = asset_repo
@@ -316,6 +332,7 @@ async fn main_chain_project_to_production_links_every_segment() {
             },
             &trace,
         )
+        .await
         .expect("create script");
     let script_version_id = script
         .current_version_id
@@ -327,7 +344,7 @@ async fn main_chain_project_to_production_links_every_segment() {
         .create(
             CreateStoryboardInput {
                 project_id: project.id.clone(),
-                script_version_id: script_version_id,
+                script_version_id,
                 created_by: None,
                 shots: vec![application::ShotDraft {
                     shot_number: 1,
@@ -345,6 +362,7 @@ async fn main_chain_project_to_production_links_every_segment() {
             },
             &trace,
         )
+        .await
         .expect("create storyboard version");
     assert_eq!(storyboard.project_id, project.id);
     assert_eq!(
@@ -372,6 +390,7 @@ async fn main_chain_project_to_production_links_every_segment() {
             },
             &trace,
         )
+        .await
         .expect("create production record");
     assert_eq!(production.project_id, project.id);
 
