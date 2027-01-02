@@ -15,6 +15,7 @@ members = [
     "tests/security",
     "tests/contract",
     "tests/e2e",
+    "tests/performance",
 ]
 
 [workspace.lints.cargo]
