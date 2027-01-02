@@ -1,0 +1,22 @@
+[package]
+name = "creator-os-perf-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lints]
+workspace = true
+
+# W8-06 P0 性能基线测试专用包（docs/22 §7.4、PRD 17.1、docs/04 §14）。
+# 仅路径依赖既有 crate 公开 API；临时 SQLite 库 + 合成脱敏夹具，
+# 不接真实 Provider / MCP 收费 API；本包不随桌面应用打包发布。
+
+[dev-dependencies]
+shared = { path = "../../crates/shared" }
+domain = { path = "../../crates/domain" }
+application = { path = "../../crates/application" }
+infra-sqlite = { path = "../../crates/infra-sqlite" }
+infra-storage = { path = "../../crates/infra-storage" }
+sqlx = { workspace = true }
+tokio = { workspace = true }
+uuid = { workspace = true }
