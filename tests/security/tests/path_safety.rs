@@ -21,7 +21,7 @@ fn lexical_traversal_and_absolute_paths_are_rejected() {
         "a:b",
         "",
         "a/./b",
-        "a\\0b",
+        "a\0b",
         "dir/..",
     ];
     for path in unsafe_paths {
