@@ -15,11 +15,9 @@ use infra_sqlite::repository::{
 };
 use infra_sqlite::{BackupPaths, SqliteBackupOperations};
 use state::{
-    AccountHandles, AiTaskHandles, AppState, ApprovalHandles, AssetHandles, PredictionHandles,
-    ProductionHandles, ProjectHandles, ProviderHandles, ResearchHandles, ScoringHandles,
     AccountHandles, AiTaskHandles, AppState, ApprovalHandles, AssetHandles, OpsHandles,
-    PredictionHandles, ProductionHandles, ProjectHandles, ResearchHandles, ScoringHandles,
-    ScriptHandles, StoryboardHandles, TopicHandles,
+    PredictionHandles, ProductionHandles, ProjectHandles, ProviderHandles, ResearchHandles,
+    ScoringHandles, ScriptHandles, StoryboardHandles, TopicHandles,
 };
 use tauri::Manager;
 use tauri_specta::Builder;

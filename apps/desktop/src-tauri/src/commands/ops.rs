@@ -103,9 +103,9 @@ pub struct ReportDetailDto {
 /// 运营汇总 DTO。
 #[derive(Debug, Clone, serde::Serialize, Type)]
 pub struct OpsSummaryDto {
-    pub record_count: i64,
-    pub snapshot_count: i64,
-    pub observation_count: i64,
+    pub record_count: i32,
+    pub snapshot_count: i32,
+    pub observation_count: i32,
     pub latest_collected_at: Option<String>,
 }
 
@@ -379,9 +379,9 @@ pub async fn analytics_summary_get(
         .get_summary(query.project_id.as_deref(), &trace)
         .await?;
     Ok(OpsSummaryDto {
-        record_count: summary.record_count,
-        snapshot_count: summary.snapshot_count,
-        observation_count: summary.observation_count,
+        record_count: clamp_count(summary.record_count),
+        snapshot_count: clamp_count(summary.snapshot_count),
+        observation_count: clamp_count(summary.observation_count),
         latest_collected_at: summary.latest_collected_at,
     })
 }
@@ -523,4 +523,9 @@ fn report_detail_dto(detail: ReportDetail) -> ReportDetailDto {
             .map(report_version_dto)
             .collect(),
     }
+}
+
+/// 库内计数为 i64，导出给前端的 DTO 采用 i32（specta 禁止 i64/usize 导出，避免 BigInt 精度丢失），超上限饱和。
+fn clamp_count(value: i64) -> i32 {
+    i32::try_from(value).unwrap_or(i32::MAX)
 }
