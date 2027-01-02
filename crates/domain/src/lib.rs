@@ -17,6 +17,7 @@ pub mod project;
 pub mod provider;
 pub mod repository;
 pub mod research;
+pub mod route;
 pub mod scoring;
 pub mod script;
 pub mod skill;

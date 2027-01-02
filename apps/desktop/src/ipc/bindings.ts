@@ -102,6 +102,14 @@ export const commands = {
 	aiModelCreate: (payload: CreateModelPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ModelDto_Serialize>("ai_model_create", { payload }, options),
 	/** 更新模型目录条目。 */
 	aiModelUpdate: (id: string, payload: UpdateModelPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ModelDto_Serialize>("ai_model_update", { id, payload }, options),
+	/** 列出全部路由。 */
+	aiRouteList: (options?: InvokeOptions) => __TAURI_INVOKE<RouteDto_Serialize[]>("ai_route_list", undefined, options),
+	/** 新建路由。 */
+	aiRouteCreate: (payload: CreateRoutePayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<RouteDto_Serialize>("ai_route_create", { payload }, options),
+	/** 更新路由。 */
+	aiRouteUpdate: (id: string, payload: UpdateRoutePayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<RouteDto_Serialize>("ai_route_update", { id, payload }, options),
+	/** 把指定路由置为其任务用途的有效默认路由。 */
+	aiRouteSetDefault: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<RouteDto_Serialize>("ai_route_set_default", { id }, options),
 	/** 分页查询项目。 */
 	projectList: (query: ListProjectsQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PageResult<ProjectDto_Serialize>>("project_list", { query }, options),
 	/** 按 id 读取项目。 */
@@ -1654,6 +1662,35 @@ export type CreateResearchTaskPayload_Serialize = {
 	research_question: string | null,
 	objective: string | null,
 	scope: string | null,
+};
+
+/**  新建路由入参。 */
+export type CreateRoutePayload = CreateRoutePayload_Serialize | CreateRoutePayload_Deserialize;
+
+/**  新建路由入参。 */
+export type CreateRoutePayload_Deserialize = {
+	route_code: string,
+	task_type: string,
+	purpose?: string | null,
+	provider_id: string,
+	model_id: string,
+	priority: number,
+	is_default: boolean,
+	route_config_json?: string | null,
+	status?: string | null,
+};
+
+/**  新建路由入参。 */
+export type CreateRoutePayload_Serialize = {
+	route_code: string,
+	task_type: string,
+	purpose: string | null,
+	provider_id: string,
+	model_id: string,
+	priority: number,
+	is_default: boolean,
+	route_config_json: string | null,
+	status: string | null,
 };
 
 /**  创建评分模型入参。 */
@@ -3852,6 +3889,41 @@ export type ReviewResearchReportPayload = {
 	approved: boolean,
 };
 
+/**  路由 DTO。 */
+export type RouteDto = RouteDto_Serialize | RouteDto_Deserialize;
+
+/**  路由 DTO。 */
+export type RouteDto_Deserialize = {
+	id: string,
+	route_code: string,
+	task_type: string,
+	purpose: string,
+	provider_id: string,
+	model_id: string,
+	priority: number,
+	is_default: boolean,
+	route_config_json?: string | null,
+	status: string,
+	created_at: string,
+	updated_at: string,
+};
+
+/**  路由 DTO。 */
+export type RouteDto_Serialize = {
+	id: string,
+	route_code: string,
+	task_type: string,
+	purpose: string,
+	provider_id: string,
+	model_id: string,
+	priority: number,
+	is_default: boolean,
+	route_config_json: string | null,
+	status: string,
+	created_at: string,
+	updated_at: string,
+};
+
 /**  评分 ↔ 证据关联 DTO。 */
 export type ScoringEvidenceLinkDto = ScoringEvidenceLinkDto_Serialize | ScoringEvidenceLinkDto_Deserialize;
 
@@ -4734,6 +4806,31 @@ export type UpdateResearchTaskPayload_Serialize = {
 	research_question: string | null,
 	objective: string | null,
 	scope: string | null,
+};
+
+/**  更新路由入参；`None` 不改动；`Some(None)` 显式置空可空字段。 */
+export type UpdateRoutePayload = UpdateRoutePayload_Serialize | UpdateRoutePayload_Deserialize;
+
+/**  更新路由入参；`None` 不改动；`Some(None)` 显式置空可空字段。 */
+export type UpdateRoutePayload_Deserialize = {
+	purpose?: string | null,
+	provider_id?: string | null,
+	model_id?: string | null,
+	priority?: number | null,
+	is_default?: boolean | null,
+	route_config_json?: string | null,
+	status?: string | null,
+};
+
+/**  更新路由入参；`None` 不改动；`Some(None)` 显式置空可空字段。 */
+export type UpdateRoutePayload_Serialize = {
+	purpose: string | null,
+	provider_id: string | null,
+	model_id: string | null,
+	priority: number | null,
+	is_default: boolean | null,
+	route_config_json: string | null,
+	status: string | null,
 };
 
 /**  镜头更新入参；`Option<Option<T>>` 区分“未传”与“置空”；`expected_revision` 为版本级乐观锁。 */

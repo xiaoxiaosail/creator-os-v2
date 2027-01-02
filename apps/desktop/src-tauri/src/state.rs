@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use application::{
     AiReviewService, AiTaskService, ApprovalService, AssetService, ImportService, ProviderService,
-    ScriptWritebackAdapter,
+    RouteService, ScriptWritebackAdapter,
 };
 use application::{
     BackupRestoreService, ClaimEvidenceLinkService, CreatorAccountService, InspirationService,
@@ -34,9 +34,9 @@ use infra_sqlite::project::{
 };
 use infra_sqlite::repository::{
     SqliteAiApprovalRepository, SqliteAiTaskRepository, SqliteAuditLogRepository,
-    SqliteBackupRepository, SqliteMigrationRepository, SqliteNotificationRepository,
-    SqliteOutboxRepository, SqliteProviderRepository, SqliteSettingsRepository,
-    SqliteSystemLogRepository,
+    SqliteBackupRepository, SqliteMigrationRepository, SqliteModelRouteRepository,
+    SqliteNotificationRepository, SqliteOutboxRepository, SqliteProviderRepository,
+    SqliteSettingsRepository, SqliteSystemLogRepository,
 };
 use infra_sqlite::research::{
     SqliteClaimEvidenceLinkRepository, SqliteResearchClaimRepository,
@@ -805,6 +805,44 @@ pub(crate) fn resolve_provider_handles<'a>(
         .ok_or_else(|| provider_not_ready(trace))
 }
 
+/// 模型路由域已装配的服务句柄。
+pub struct RouteHandles {
+    pub route:
+        RouteService<SqliteModelRouteRepository, SqliteProviderRepository, SqliteAuditRepository>,
+}
+
+impl RouteHandles {
+    /// 由连接池组装路由域服务句柄（组合根唯一装配点）。
+    pub fn assemble(pool: Arc<SqlitePool>) -> Self {
+        let route_repo = SqliteModelRouteRepository::new(pool.as_ref().clone());
+        let provider_repo = SqliteProviderRepository::new(pool.as_ref().clone());
+        let audit_repo = SqliteAuditRepository::new(pool.as_ref().clone());
+        Self {
+            route: RouteService::new(route_repo, provider_repo, audit_repo),
+        }
+    }
+}
+
+pub(crate) fn route_not_ready(trace: &TraceId) -> AppError {
+    AppError::new(
+        ErrorCode::INTERNAL_ERROR,
+        "模型路由服务尚未初始化",
+        None,
+        trace.clone(),
+    )
+}
+
+/// 解析路由域句柄；组合根未装配时返回 `INTERNAL_ERROR` 安全错误。
+pub(crate) fn resolve_route_handles<'a>(
+    state: &'a AppState,
+    trace: &TraceId,
+) -> Result<&'a RouteHandles, AppError> {
+    state
+        .route_handles
+        .as_ref()
+        .ok_or_else(|| route_not_ready(trace))
+}
+
 /// Shared application state managed by Tauri.
 #[derive(Default)]
 pub struct AppState {
@@ -827,6 +865,7 @@ pub struct AppState {
     pub scoring_handles: Option<ScoringHandles>,
     pub prediction_handles: Option<PredictionHandles>,
     pub provider_handles: Option<ProviderHandles>,
+    pub route_handles: Option<RouteHandles>,
     pub ops_handles: Option<OpsHandles>,
 }
 
@@ -900,6 +939,7 @@ mod tests {
             scoring_handles: None,
             prediction_handles: None,
             provider_handles: None,
+            route_handles: None,
             ops_handles: None,
         };
 
@@ -1015,6 +1055,7 @@ mod tests {
             scoring_handles: None,
             prediction_handles: None,
             provider_handles: None,
+            route_handles: None,
             ops_handles: None,
         };
         let trace = TraceId::generate();
@@ -1063,6 +1104,7 @@ mod tests {
             scoring_handles: None,
             prediction_handles: None,
             provider_handles: None,
+            route_handles: None,
             ops_handles: None,
         };
         let resolved = state
@@ -1234,6 +1276,7 @@ mod tests {
             scoring_handles: None,
             prediction_handles: None,
             provider_handles: None,
+            route_handles: None,
             ops_handles: None,
         };
         let resolved = state
@@ -1331,6 +1374,7 @@ mod tests {
             scoring_handles: None,
             prediction_handles: None,
             provider_handles: None,
+            route_handles: None,
             ops_handles: None,
         };
         let resolved = state
@@ -1625,6 +1669,7 @@ mod tests {
             scoring_handles: None,
             prediction_handles: None,
             provider_handles: None,
+            route_handles: None,
             ops_handles: None,
         };
         let resolved = state
