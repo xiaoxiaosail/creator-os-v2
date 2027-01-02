@@ -23,7 +23,10 @@ fn secret_value_debug_and_display_never_expose_plaintext() {
 fn credential_reference_is_masked_to_first_four_chars() {
     let reference = CredentialReference::new(FORGED_REF).expect("valid reference");
     let masked = reference.masked();
-    assert!(masked.starts_with("crea"), "掩码应保留前 4 个字符: {masked}");
+    assert!(
+        masked.starts_with("crea"),
+        "掩码应保留前 4 个字符: {masked}"
+    );
     assert!(masked.ends_with("***"), "掩码应以 *** 结尾: {masked}");
     assert_eq!(masked, "crea***");
     // Debug / Display 均走掩码，不回显完整引用。

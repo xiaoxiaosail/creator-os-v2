@@ -26,7 +26,9 @@ fn completed_is_reached_only_through_verifying() {
         ImportStatus::Failed,
         ImportStatus::Cancelled,
     ] {
-        let err = from.transition(ImportStatus::Completed, &trace).expect_err("非法跳段");
+        let err = from
+            .transition(ImportStatus::Completed, &trace)
+            .expect_err("非法跳段");
         assert_eq!(err.code, ErrorCode::WORKFLOW_STATE_INVALID.code);
     }
 }

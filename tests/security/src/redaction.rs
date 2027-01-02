@@ -16,14 +16,15 @@ fn bearer_authorization_header_is_masked_without_leaking_token() {
     let input = format!("Authorization: Bearer {FORGED_BEARER}");
     let out = redact_str(&input);
     assert!(out.contains("<redacted>"), "Bearer 凭据应被掩码: {out}");
-    assert!(!out.contains(FORGED_BEARER), "明文令牌不得出现在输出: {out}");
+    assert!(
+        !out.contains(FORGED_BEARER),
+        "明文令牌不得出现在输出: {out}"
+    );
 }
 
 #[test]
 fn named_api_key_and_password_values_are_masked() {
-    let input = format!(
-        "x-api-key: {FORGED_XKEY}; password={FORGED_PASSWORD}; retry_count=3"
-    );
+    let input = format!("x-api-key: {FORGED_XKEY}; password={FORGED_PASSWORD}; retry_count=3");
     let out = redact_str(&input);
     assert!(!out.contains(FORGED_XKEY));
     assert!(!out.contains(FORGED_PASSWORD));
@@ -73,8 +74,7 @@ fn non_sensitive_text_is_untouched() {
 
 #[test]
 fn pem_private_key_block_body_is_masked() {
-    let input =
-        "-----BEGIN PRIVATE KEY-----\nforged-pem-body-line\n-----END PRIVATE KEY-----";
+    let input = "-----BEGIN PRIVATE KEY-----\nforged-pem-body-line\n-----END PRIVATE KEY-----";
     let out = redact_str(input);
     assert!(!out.contains("forged-pem-body-line"));
     assert!(out.contains("<redacted>"));

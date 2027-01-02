@@ -12,9 +12,7 @@ fn trace() -> TraceId {
 }
 
 fn doc_with_content(content: &str) -> String {
-    format!(
-        r#"{{ "schema_version": 1, "type": "doc", "content": [{content}] }}"#
-    )
+    format!(r#"{{ "schema_version": 1, "type": "doc", "content": [{content}] }}"#)
 }
 
 #[test]
@@ -34,9 +32,7 @@ fn safe_document_is_accepted_and_plain_text_derived() {
 #[test]
 fn script_and_iframe_markup_in_text_are_rejected() {
     for markup in ["<script>alert(1)</script>", "<iframe src=\"x\"></iframe>"] {
-        let raw = doc_with_content(&format!(
-            r#"{{ "type": "text", "text": {markup:?} }}"#
-        ));
+        let raw = doc_with_content(&format!(r#"{{ "type": "text", "text": {markup:?} }}"#));
         let err = validate_document(&raw, &trace()).expect_err("dangerous markup must be rejected");
         assert_eq!(err.code, ErrorCode::VALIDATION_FAILED.code);
     }
@@ -76,7 +72,12 @@ fn unknown_node_type_is_rejected() {
 
 #[test]
 fn safe_link_schemes_are_accepted() {
-    for href in ["https://example.com", "http://example.com", "mailto:a@example.com", "#section"] {
+    for href in [
+        "https://example.com",
+        "http://example.com",
+        "mailto:a@example.com",
+        "#section",
+    ] {
         let raw = doc_with_content(&format!(
             r#"{{ "type": "text", "marks": [{{ "type": "link", "attrs": {{ "href": {href:?} }} }}], "text": "x" }}"#
         ));

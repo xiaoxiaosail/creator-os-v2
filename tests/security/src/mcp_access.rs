@@ -93,7 +93,8 @@ fn origin_allowlist_blocks_unknown_lan_origin() {
 
 #[test]
 fn disabled_endpoint_rejects_with_503() {
-    let endpoint = McpHttpEndpoint::new(McpHttpConfig::default(), |_| McpSession::new(EmptyRegistry));
+    let endpoint =
+        McpHttpEndpoint::new(McpHttpConfig::default(), |_| McpSession::new(EmptyRegistry));
     let resp = endpoint.handle(&request("POST", Some("Bearer anything"), Vec::new()));
     assert_eq!(resp.status, 503);
 }
@@ -103,9 +104,14 @@ fn missing_and_wrong_token_are_unauthorized() {
     let endpoint = McpHttpEndpoint::new(enabled_config("ep-forged-secret"), |_| {
         McpSession::new(EmptyRegistry)
     });
-    assert_eq!(endpoint.handle(&request("POST", None, Vec::new())).status, 401);
     assert_eq!(
-        endpoint.handle(&request("POST", Some("Bearer wrong"), Vec::new())).status,
+        endpoint.handle(&request("POST", None, Vec::new())).status,
+        401
+    );
+    assert_eq!(
+        endpoint
+            .handle(&request("POST", Some("Bearer wrong"), Vec::new()))
+            .status,
         401
     );
 }
@@ -116,7 +122,8 @@ fn non_post_method_is_rejected() {
         McpSession::new(EmptyRegistry)
     });
     assert_eq!(
-        endpoint.handle(&request("GET", Some("Bearer ep-forged-secret"), Vec::new()))
+        endpoint
+            .handle(&request("GET", Some("Bearer ep-forged-secret"), Vec::new()))
             .status,
         405
     );
@@ -139,7 +146,16 @@ fn oversized_body_is_rejected() {
 #[test]
 fn frozen_catalog_has_no_shell_sql_or_path_tool() {
     let deny = [
-        "shell", "sql", "query_sql", "command", "spawn", "eval", "rm_", "path", "fs_", "system",
+        "shell",
+        "sql",
+        "query_sql",
+        "command",
+        "spawn",
+        "eval",
+        "rm_",
+        "path",
+        "fs_",
+        "system",
     ];
     for tool in FrozenCatalog::all() {
         let name = tool.name.to_lowercase();

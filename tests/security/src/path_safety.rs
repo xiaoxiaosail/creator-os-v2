@@ -31,7 +31,12 @@ fn lexical_traversal_and_absolute_paths_are_rejected() {
 
 #[test]
 fn safe_relative_paths_are_accepted() {
-    let safe = ["notes/intro.txt", "sub/dir/file.png", "README.md", "assets/2027/photo.jpg"];
+    let safe = [
+        "notes/intro.txt",
+        "sub/dir/file.png",
+        "README.md",
+        "assets/2027/photo.jpg",
+    ];
     for path in safe {
         assert!(is_safe_relative_path(path), "应接受: {path}");
     }
@@ -57,8 +62,9 @@ fn resolve_within_root_keeps_result_inside_root() {
 fn resolve_rejects_traversal_before_touching_filesystem() {
     let trace = TraceId::generate();
     let root = std::env::temp_dir().join("creator-os-w805-nope");
-    let err = LocalFsAdapter::resolve_within_root(root.to_str().unwrap_or_default(), "../x", &trace)
-        .expect_err("traversal must be rejected");
+    let err =
+        LocalFsAdapter::resolve_within_root(root.to_str().unwrap_or_default(), "../x", &trace)
+            .expect_err("traversal must be rejected");
     assert_eq!(err.code, ErrorCode::VALIDATION_FAILED.code);
 }
 
@@ -89,7 +95,8 @@ fn resolve_rejects_symlink_escape_to_outside_root() {
 #[test]
 fn missing_root_reports_storage_offline_not_path_leak() {
     let trace = TraceId::generate();
-    let missing: PathBuf = std::env::temp_dir().join(format!("creator-os-w805-missing-{}", trace.as_str()));
+    let missing: PathBuf =
+        std::env::temp_dir().join(format!("creator-os-w805-missing-{}", trace.as_str()));
     let err = LocalFsAdapter::resolve_within_root(
         missing.to_str().expect("missing str"),
         "file.txt",
