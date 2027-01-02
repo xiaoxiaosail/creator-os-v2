@@ -95,7 +95,7 @@ describe("运营分析 · 概览", () => {
   it("渲染概览标题与汇总计数来源脚注", async () => {
     renderCenter(<AnalyticsCenterPage />);
     await waitFor(() => expect(screen.getByRole("heading", { name: "运营分析" })).toBeTruthy());
-    expect(screen.getByText("运营概览计数")).toBeTruthy();
+    await waitFor(() => expect(screen.getByText("运营概览计数")).toBeTruthy());
     expect(screen.getByText(/analytics_summary_get/)).toBeTruthy();
   });
 
