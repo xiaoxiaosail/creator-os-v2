@@ -14,8 +14,8 @@ use shared::pagination::{PageResult, ValidatedPage};
 
 use crate::status::{
     AiTaskRunStatus, AiTaskStatus, ApprovalStatus, ArtifactReviewStatus, BackgroundJobStatus,
-    IdempotencyStatus, OutboxEventStatus, TaskApprovalStatus, WorkflowDefinitionStatus,
-    WorkflowRunStatus,
+    IdempotencyStatus, OutboxEventStatus, SkillStatus, TaskApprovalStatus,
+    WorkflowDefinitionStatus, WorkflowRunStatus,
 };
 
 /// 新建 AI 任务命令。
@@ -768,5 +768,83 @@ pub trait WorkflowDefinitionRepository {
     fn seed_if_missing(
         &self,
         seeds: &[SeedWorkflowDefinition],
+    ) -> impl Future<Output = Result<(), AppError>> + Send;
+}
+
+// ---------------------------------------------------------------------------
+// W3-07：Skills 域端口。
+// 口径：docs/11 §2.1–2.4、docs/04 V1.2.5 `skills` 表；版本更新创建新行，不覆盖历史。
+// ---------------------------------------------------------------------------
+
+/// 待播种的内置 Skill（P0 基线 v1.0.0）。
+#[derive(Debug, Clone)]
+pub struct SeedSkill {
+    pub skill_code: String,
+    pub skill_name: String,
+    pub skill_version: String,
+    pub description: String,
+    pub applicable_task_types_json: String,
+    pub applicable_scope_json: Option<String>,
+    pub content: String,
+    pub content_hash: String,
+    pub input_schema_json: Option<String>,
+    pub output_schema_json: Option<String>,
+    pub required_resources_json: String,
+    pub allowed_tools_json: String,
+    pub changelog: Option<String>,
+    pub created_by: Option<String>,
+}
+
+/// Skill 持久化记录（历史版本只读；docs/11 §2.1）。
+#[derive(Debug, Clone, Serialize)]
+pub struct SkillRecord {
+    pub id: String,
+    pub skill_code: String,
+    pub skill_name: String,
+    pub skill_version: String,
+    pub status: SkillStatus,
+    pub description: Option<String>,
+    pub applicable_task_types_json: Option<String>,
+    pub applicable_scope_json: Option<String>,
+    pub content: String,
+    pub content_hash: String,
+    pub input_schema_json: Option<String>,
+    pub output_schema_json: Option<String>,
+    pub required_resources_json: Option<String>,
+    pub allowed_tools_json: Option<String>,
+    pub changelog: Option<String>,
+    pub created_by: Option<String>,
+    pub created_at: String,
+}
+
+/// Skill 仓储端口（docs/11 §2.4、§5.1）。
+pub trait SkillRepository {
+    /// 列出全部 Skill 版本记录（仓储按编码、版本排序返回）。
+    fn list(&self) -> impl Future<Output = Result<Vec<SkillRecord>, AppError>> + Send;
+
+    /// 按编码 + 可选版本读取；`version` 为空时返回当前 `enabled` 版本；不存在返回 `Ok(None)`。
+    fn find_by_code(
+        &self,
+        code: &str,
+        version: Option<&str>,
+    ) -> impl Future<Output = Result<Option<SkillRecord>, AppError>> + Send;
+
+    /// 按编码读取任意状态的最新版本（启停等管理操作用；不存在返回 `Ok(None)`）。
+    fn find_any_by_code(
+        &self,
+        code: &str,
+    ) -> impl Future<Output = Result<Option<SkillRecord>, AppError>> + Send;
+
+    /// 按 `(skill_code, skill_version)` 幂等播种缺失的内置 Skill；已存在不覆盖。
+    fn seed_if_missing(
+        &self,
+        seeds: &[SeedSkill],
+    ) -> impl Future<Output = Result<(), AppError>> + Send;
+
+    /// 更新状态（调用方须先通过状态机校验合法转移）。
+    fn update_status(
+        &self,
+        id: &str,
+        status: SkillStatus,
     ) -> impl Future<Output = Result<(), AppError>> + Send;
 }

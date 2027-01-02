@@ -19,6 +19,7 @@ pub mod research_service;
 pub mod rich_text;
 pub mod script_service;
 pub mod script_writeback;
+pub mod skill_service;
 pub mod storyboard_service;
 pub mod system_service;
 pub mod topic_service;
@@ -63,6 +64,7 @@ pub use script_service::{
     AddScriptVersionInput, CreateScriptInput, RestoreScriptVersionInput, ScriptService,
 };
 pub use script_writeback::ScriptWritebackAdapter;
+pub use skill_service::SkillService;
 pub use storyboard_service::{
     AddShotInput, CreateStoryboardInput, LinkAssetInput, NewStoryboardVersionInput,
     ReorderShotsInput, ShotAssetInput, ShotDraft, StoryboardService, UpdateShotInput,
