@@ -16,6 +16,7 @@ import { AssetCenterPage } from "../pages/assets/AssetCenterPage";
 import { AiWorkbenchPage } from "../pages/ai-workspace/AiWorkbenchPage";
 import { ProjectWorkspacePage } from "../pages/project-workspace/ProjectWorkspacePage";
 import { StagePlaceholderPage } from "../pages/project-workspace/StagePlaceholderPage";
+import { ScriptStagePage } from "../pages/project-workspace/stages/script/ScriptStagePage";
 import { SettingsLayout } from "../pages/system/SettingsLayout";
 import { SettingsPage } from "../pages/system/SettingsPage";
 import { StoragePage } from "../pages/system/StoragePage";
@@ -209,7 +210,7 @@ export function AppRoutes() {
             <Route
               key={stage.slug}
               path={stage.slug}
-              element={<StagePlaceholderPage stage={stage.slug} />}
+              element={stage.slug === "script" ? <ScriptStagePage /> : <StagePlaceholderPage stage={stage.slug} />}
             />
           ))}
           {/* docs/18 §3.1：`/scripts` 为 `/script` 文案阶段的别名，重定向到此。 */}
