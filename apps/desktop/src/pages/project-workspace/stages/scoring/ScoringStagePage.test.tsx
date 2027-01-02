@@ -83,7 +83,9 @@ function renderStage(element: ReactElement) {
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
         <MemoryRouter initialEntries={["/projects/p1/scoring"]}>
-          <Route path="/projects/:projectId/*" element={element} />
+          <Routes>
+            <Route path="/projects/:projectId/*" element={element} />
+          </Routes>
         </MemoryRouter>
       </ToastProvider>
     </QueryClientProvider>,

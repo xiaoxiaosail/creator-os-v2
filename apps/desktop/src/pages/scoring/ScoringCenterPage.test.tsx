@@ -64,7 +64,9 @@ function renderCenter(element: ReactElement) {
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
         <MemoryRouter initialEntries={["/scoring"]}>
-          <Route path="/scoring" element={element} />
+          <Routes>
+            <Route path="/scoring" element={element} />
+          </Routes>
         </MemoryRouter>
       </ToastProvider>
     </QueryClientProvider>,
