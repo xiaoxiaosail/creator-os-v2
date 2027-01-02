@@ -28,6 +28,7 @@ import { ResearchStagePage } from "../pages/project-workspace/stages/research/Re
 import { AssetsStagePage } from "../pages/project-workspace/stages/assets/AssetsStagePage";
 import { ScriptStagePage } from "../pages/project-workspace/stages/script/ScriptStagePage";
 import { StoryboardStagePage } from "../pages/project-workspace/stages/storyboard/StoryboardStagePage";
+import { ProductionStagePage } from "../pages/project-workspace/stages/production/ProductionStagePage";
 import { SettingsLayout } from "../pages/system/SettingsLayout";
 import { SettingsPage } from "../pages/system/SettingsPage";
 import { StoragePage } from "../pages/system/StoragePage";
@@ -231,6 +232,8 @@ const routeTree = (
               <AssetsStagePage />
             ) : stage.slug === "storyboard" ? (
               <StoryboardStagePage />
+            ) : stage.slug === "production" ? (
+              <ProductionStagePage />
             ) : (
               <StagePlaceholderPage stage={stage.slug} />
             )
