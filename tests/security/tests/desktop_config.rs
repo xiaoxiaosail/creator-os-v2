@@ -41,14 +41,13 @@ fn devtools_is_explicitly_disabled_in_production_config() {
 fn csp_is_configured_and_script_directives_are_strict() {
     let conf = tauri_conf();
     let csp = &conf["app"]["security"]["csp"];
-    assert!(csp.is_object(), "CSP 必须显式配置，不得为 null（W8 SEC-01）");
+    assert!(
+        csp.is_object(),
+        "CSP 必须显式配置，不得为 null（W8 SEC-01）"
+    );
 
-    let directive = |name: &str| -> String {
-        csp[name]
-            .as_str()
-            .unwrap_or_default()
-            .to_ascii_lowercase()
-    };
+    let directive =
+        |name: &str| -> String { csp[name].as_str().unwrap_or_default().to_ascii_lowercase() };
 
     assert!(
         directive("default-src").contains("'self'"),
@@ -65,7 +64,11 @@ fn csp_is_configured_and_script_directives_are_strict() {
         "script-src 不得放宽 unsafe-inline"
     );
 
-    assert_eq!(directive("object-src"), "'none'", "object-src 必须为 'none'");
+    assert_eq!(
+        directive("object-src"),
+        "'none'",
+        "object-src 必须为 'none'"
+    );
     assert_eq!(directive("frame-src"), "'none'", "frame-src 必须为 'none'");
     assert!(
         directive("connect-src").contains("ipc:"),
@@ -92,10 +95,7 @@ fn capabilities_are_minimal_and_scoped_to_main_window() {
         "不得使用 core:default 宽默认权限集（W8 SEC-02）"
     );
 
-    const ALLOWED: [&str; 2] = [
-        "core:event:allow-listen",
-        "core:event:allow-unlisten",
-    ];
+    const ALLOWED: [&str; 2] = ["core:event:allow-listen", "core:event:allow-unlisten"];
     for id in &granted {
         assert!(
             ALLOWED.contains(id),
