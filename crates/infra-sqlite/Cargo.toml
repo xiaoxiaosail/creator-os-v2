@@ -29,3 +29,4 @@ uuid = { workspace = true }
 application = { path = "../application" }
 infra-ai = { path = "../infra-ai" }
 infra-storage = { path = "../infra-storage" }
+infra-security = { path = "../infra-security" }

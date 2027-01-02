@@ -11,6 +11,7 @@ use domain::asset::AssetAuditPort;
 use domain::prediction::PredictionAuditPort;
 use domain::production::ProductionAuditPort;
 use domain::project::ProjectAuditPort;
+use domain::provider::ProviderAuditPort;
 use domain::repository::ApprovalAuditPort;
 use domain::research::ResearchAuditPort;
 use domain::scoring::ScoringAuditPort;
@@ -44,6 +45,12 @@ impl AccountAuditPort for SqliteAuditRepository {
 }
 
 impl ApprovalAuditPort for SqliteAuditRepository {
+    async fn record(&self, entry: AuditEntry) -> Result<(), AppError> {
+        self.insert(entry).await
+    }
+}
+
+impl ProviderAuditPort for SqliteAuditRepository {
     async fn record(&self, entry: AuditEntry) -> Result<(), AppError> {
         self.insert(entry).await
     }

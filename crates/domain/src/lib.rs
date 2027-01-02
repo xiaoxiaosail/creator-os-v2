@@ -12,6 +12,7 @@ pub mod port;
 pub mod prediction;
 pub mod production;
 pub mod project;
+pub mod provider;
 pub mod repository;
 pub mod research;
 pub mod scoring;

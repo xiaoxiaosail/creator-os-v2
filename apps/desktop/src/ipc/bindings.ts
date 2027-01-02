@@ -82,6 +82,26 @@ export const commands = {
 	aiApprovalDecide: (payload: DecideApprovalPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ApprovalDto_Serialize>("ai_approval_decide", { payload }, options),
 	/** 取消审批：任务取消 / 发起者撤回 / 关联任务进入终态未执行（docs/09 §5.4）。 */
 	aiApprovalCancel: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ApprovalDto_Serialize>("ai_approval_cancel", { id }, options),
+	/** 列出全部 Provider。 */
+	aiProviderList: (options?: InvokeOptions) => __TAURI_INVOKE<ProviderDto_Serialize[]>("ai_provider_list", undefined, options),
+	/** 新建 Provider。 */
+	aiProviderCreate: (payload: CreateProviderPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ProviderDto_Serialize>("ai_provider_create", { payload }, options),
+	/** 更新 Provider。 */
+	aiProviderUpdate: (id: string, payload: UpdateProviderPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ProviderDto_Serialize>("ai_provider_update", { id, payload }, options),
+	/** 连接测试（健康检查）。 */
+	aiProviderTest: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<HealthCheckDto_Serialize>("ai_provider_test", { id }, options),
+	/** 列出某 Provider 下的凭据引用（掩码状态）。 */
+	aiCredentialStatus: (providerId: string, options?: InvokeOptions) => __TAURI_INVOKE<CredentialDto_Serialize[]>("ai_credential_status", { providerId }, options),
+	/** 写入（或覆盖）凭据：密钥经安全存储端口单向写入，库内只留引用元数据。 */
+	aiCredentialSet: (payload: SetCredentialPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CredentialDto_Serialize>("ai_credential_set", { payload }, options),
+	/** 删除凭据引用（未被 Provider 设为默认凭据时允许）。 */
+	aiCredentialDelete: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("ai_credential_delete", { id }, options),
+	/** 列出某 Provider 下的模型目录。 */
+	aiModelList: (providerId: string, options?: InvokeOptions) => __TAURI_INVOKE<ModelDto_Serialize[]>("ai_model_list", { providerId }, options),
+	/** 新建模型目录条目。 */
+	aiModelCreate: (payload: CreateModelPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ModelDto_Serialize>("ai_model_create", { payload }, options),
+	/** 更新模型目录条目。 */
+	aiModelUpdate: (id: string, payload: UpdateModelPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ModelDto_Serialize>("ai_model_update", { id, payload }, options),
 	/** 分页查询项目。 */
 	projectList: (query: ListProjectsQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PageResult<ProjectDto_Serialize>>("project_list", { query }, options),
 	/** 按 id 读取项目。 */
@@ -1166,6 +1186,45 @@ export type CreateInspirationPayload_Serialize = {
 	captured_at: string | null,
 };
 
+/**  新建模型目录入参。 */
+export type CreateModelPayload = CreateModelPayload_Serialize | CreateModelPayload_Deserialize;
+
+/**  新建模型目录入参。 */
+export type CreateModelPayload_Deserialize = {
+	provider_id: string,
+	model_code: string,
+	model_name: string,
+	model_type: string,
+	supported_capabilities_json?: string | null,
+	context_window?: number | null,
+	max_output_tokens?: number | null,
+	input_price_per_million?: number | null,
+	output_price_per_million?: number | null,
+	cached_input_price_per_million?: number | null,
+	currency_code?: string | null,
+	pricing_unit?: string | null,
+	model_metadata_json?: string | null,
+	status: string,
+};
+
+/**  新建模型目录入参。 */
+export type CreateModelPayload_Serialize = {
+	provider_id: string,
+	model_code: string,
+	model_name: string,
+	model_type: string,
+	supported_capabilities_json: string | null,
+	context_window: number | null,
+	max_output_tokens: number | null,
+	input_price_per_million: number | null,
+	output_price_per_million: number | null,
+	cached_input_price_per_million: number | null,
+	currency_code: string | null,
+	pricing_unit: string | null,
+	model_metadata_json: string | null,
+	status: string,
+};
+
 /**  创建模型版本入参。 */
 export type CreateModelVersionPayload = CreateModelVersionPayload_Serialize | CreateModelVersionPayload_Deserialize;
 
@@ -1316,6 +1375,29 @@ export type CreateProjectPayload_Serialize = {
 	primary_goal: string | null,
 	target_audience: string | null,
 	planned_publish_at: string | null,
+};
+
+/**  新建 Provider 入参。 */
+export type CreateProviderPayload = CreateProviderPayload_Serialize | CreateProviderPayload_Deserialize;
+
+/**  新建 Provider 入参。 */
+export type CreateProviderPayload_Deserialize = {
+	provider_code: string,
+	provider_name: string,
+	provider_type: string,
+	api_base_url: string,
+	protocol_type: string,
+	default_credential_ref_id?: string | null,
+};
+
+/**  新建 Provider 入参。 */
+export type CreateProviderPayload_Serialize = {
+	provider_code: string,
+	provider_name: string,
+	provider_type: string,
+	api_base_url: string,
+	protocol_type: string,
+	default_credential_ref_id: string | null,
 };
 
 /**  创建研究主张入参。 */
@@ -1611,6 +1693,37 @@ export type CreateTopicPayload_Serialize = {
 	priority: string | null,
 };
 
+/**  凭据引用 DTO（`secure_storage_ref` 仅返回掩码形式）。 */
+export type CredentialDto = CredentialDto_Serialize | CredentialDto_Deserialize;
+
+/**  凭据引用 DTO（`secure_storage_ref` 仅返回掩码形式）。 */
+export type CredentialDto_Deserialize = {
+	id: string,
+	provider_id: string,
+	credential_name: string,
+	secure_storage_type: string,
+	secure_storage_ref: string,
+	credential_status: string,
+	last_verified_at?: string | null,
+	last_error_code?: string | null,
+	created_at: string,
+	updated_at: string,
+};
+
+/**  凭据引用 DTO（`secure_storage_ref` 仅返回掩码形式）。 */
+export type CredentialDto_Serialize = {
+	id: string,
+	provider_id: string,
+	credential_name: string,
+	secure_storage_type: string,
+	secure_storage_ref: string,
+	credential_status: string,
+	last_verified_at: string | null,
+	last_error_code: string | null,
+	created_at: string,
+	updated_at: string,
+};
+
 /**
  *  Read-only database status summary (docs/17 §5.5 `database_status_get`).
  * 
@@ -1769,6 +1882,25 @@ export type GetPredictionRunPayload = {
 /**  按 ID 读取命令入参。 */
 export type GetRunPayload = {
 	run_id: string,
+};
+
+/**  连接测试结果 DTO（不含密钥、认证头与完整堆栈）。 */
+export type HealthCheckDto = HealthCheckDto_Serialize | HealthCheckDto_Deserialize;
+
+/**  连接测试结果 DTO（不含密钥、认证头与完整堆栈）。 */
+export type HealthCheckDto_Deserialize = {
+	success: boolean,
+	latency_ms?: number | null,
+	error_code?: string | null,
+	safe_detail?: string | null,
+};
+
+/**  连接测试结果 DTO（不含密钥、认证头与完整堆栈）。 */
+export type HealthCheckDto_Serialize = {
+	success: boolean,
+	latency_ms: number | null,
+	error_code: string | null,
+	safe_detail: string | null,
 };
 
 /**
@@ -2349,6 +2481,53 @@ export type MigrationEntry = {
 	database_engine: string,
 };
 
+/**  模型目录条目 DTO。 */
+export type ModelDto = ModelDto_Serialize | ModelDto_Deserialize;
+
+/**  模型目录条目 DTO。 */
+export type ModelDto_Deserialize = {
+	id: string,
+	provider_id: string,
+	model_code: string,
+	model_name: string,
+	model_type: string,
+	supported_capabilities_json?: string | null,
+	context_window?: number | null,
+	max_output_tokens?: number | null,
+	input_price_per_million?: number | null,
+	output_price_per_million?: number | null,
+	cached_input_price_per_million?: number | null,
+	currency_code?: string | null,
+	pricing_unit?: string | null,
+	pricing_updated_at?: string | null,
+	model_metadata_json?: string | null,
+	status: string,
+	created_at: string,
+	updated_at: string,
+};
+
+/**  模型目录条目 DTO。 */
+export type ModelDto_Serialize = {
+	id: string,
+	provider_id: string,
+	model_code: string,
+	model_name: string,
+	model_type: string,
+	supported_capabilities_json: string | null,
+	context_window: number | null,
+	max_output_tokens: number | null,
+	input_price_per_million: number | null,
+	output_price_per_million: number | null,
+	cached_input_price_per_million: number | null,
+	currency_code: string | null,
+	pricing_unit: string | null,
+	pricing_updated_at: string | null,
+	model_metadata_json: string | null,
+	status: string,
+	created_at: string,
+	updated_at: string,
+};
+
 /**  追加制作版本入参（可选基于历史版本恢复）。 */
 export type NewProductionVersionPayload = NewProductionVersionPayload_Serialize | NewProductionVersionPayload_Deserialize;
 
@@ -2884,6 +3063,37 @@ export type ProjectTaskDto_Serialize = {
 	priority: string | null,
 	due_at: string | null,
 	assigned_to: string | null,
+	created_at: string,
+	updated_at: string,
+};
+
+/**  Provider DTO（不含密钥与完整凭据引用）。 */
+export type ProviderDto = ProviderDto_Serialize | ProviderDto_Deserialize;
+
+/**  Provider DTO（不含密钥与完整凭据引用）。 */
+export type ProviderDto_Deserialize = {
+	id: string,
+	provider_code: string,
+	provider_name: string,
+	provider_type: string,
+	api_base_url: string,
+	protocol_type: string,
+	status: string,
+	default_credential_ref_id?: string | null,
+	created_at: string,
+	updated_at: string,
+};
+
+/**  Provider DTO（不含密钥与完整凭据引用）。 */
+export type ProviderDto_Serialize = {
+	id: string,
+	provider_code: string,
+	provider_name: string,
+	provider_type: string,
+	api_base_url: string,
+	protocol_type: string,
+	status: string,
+	default_credential_ref_id: string | null,
 	created_at: string,
 	updated_at: string,
 };
@@ -3522,6 +3732,25 @@ export type ScriptVersionDto_Serialize = {
 	created_at: string,
 };
 
+/**  写入凭据入参；`secret` 只在内存单向传递，不回读、不落库。 */
+export type SetCredentialPayload = SetCredentialPayload_Serialize | SetCredentialPayload_Deserialize;
+
+/**  写入凭据入参；`secret` 只在内存单向传递，不回读、不落库。 */
+export type SetCredentialPayload_Deserialize = {
+	provider_id: string,
+	credential_name: string,
+	secure_storage_type?: string | null,
+	secret: string,
+};
+
+/**  写入凭据入参；`secret` 只在内存单向传递，不回读、不落库。 */
+export type SetCredentialPayload_Serialize = {
+	provider_id: string,
+	credential_name: string,
+	secure_storage_type: string | null,
+	secret: string,
+};
+
 /**  One stored system setting entry (`system_settings`). */
 export type SettingEntry = {
 	/**  Setting key, dot-separated namespace. */
@@ -3955,6 +4184,41 @@ export type UpdateInspirationPayload_Serialize = {
 	captured_at: string | null,
 };
 
+/**  更新模型目录入参。 */
+export type UpdateModelPayload = UpdateModelPayload_Serialize | UpdateModelPayload_Deserialize;
+
+/**  更新模型目录入参。 */
+export type UpdateModelPayload_Deserialize = {
+	model_name?: string | null,
+	model_type?: string | null,
+	supported_capabilities_json?: string | null,
+	context_window?: number | null,
+	max_output_tokens?: number | null,
+	input_price_per_million?: number | null,
+	output_price_per_million?: number | null,
+	cached_input_price_per_million?: number | null,
+	currency_code?: string | null,
+	pricing_unit?: string | null,
+	model_metadata_json?: string | null,
+	status?: string | null,
+};
+
+/**  更新模型目录入参。 */
+export type UpdateModelPayload_Serialize = {
+	model_name: string | null,
+	model_type: string | null,
+	supported_capabilities_json: string | null,
+	context_window: number | null,
+	max_output_tokens: number | null,
+	input_price_per_million: number | null,
+	output_price_per_million: number | null,
+	cached_input_price_per_million: number | null,
+	currency_code: string | null,
+	pricing_unit: string | null,
+	model_metadata_json: string | null,
+	status: string | null,
+};
+
 /**  制作记录更新入参；`Option<Option<T>>` 区分“未传”与“置空”。 */
 export type UpdateProductionRecordPayload = UpdateProductionRecordPayload_Serialize | UpdateProductionRecordPayload_Deserialize;
 
@@ -4013,6 +4277,27 @@ export type UpdateProjectPayload_Serialize = {
 	primary_goal: string | null,
 	target_audience: string | null,
 	planned_publish_at: string | null,
+};
+
+/**  更新 Provider 入参。 */
+export type UpdateProviderPayload = UpdateProviderPayload_Serialize | UpdateProviderPayload_Deserialize;
+
+/**  更新 Provider 入参。 */
+export type UpdateProviderPayload_Deserialize = {
+	provider_name?: string | null,
+	api_base_url?: string | null,
+	protocol_type?: string | null,
+	status?: string | null,
+	default_credential_ref_id?: string | null,
+};
+
+/**  更新 Provider 入参。 */
+export type UpdateProviderPayload_Serialize = {
+	provider_name: string | null,
+	api_base_url: string | null,
+	protocol_type: string | null,
+	status: string | null,
+	default_credential_ref_id: string | null,
 };
 
 /**  编辑研究资料入参。 */
