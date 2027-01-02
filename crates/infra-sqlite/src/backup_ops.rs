@@ -35,6 +35,8 @@ use shared::system::is_sensitive_setting_key;
 use shared::time;
 use shared::trace::TraceId;
 
+use crate::permissions;
+
 /// Live data paths owned by this adapter (composition root resolves them).
 #[derive(Debug, Clone)]
 pub struct BackupPaths {
@@ -148,6 +150,9 @@ impl SqliteBackupOperations {
             .await
             .map_err(|_| map_sqlx(ErrorCode::BACKUP_FAILED))?;
 
+        // SEC-03：快照文件落地后显式 0600（Unix）。
+        permissions::lock_down_file(&snapshot).map_err(map_io(ErrorCode::BACKUP_FAILED))?;
+
         let integrity = integrity_check(&snapshot).await?;
         let (checksum, size) = hash_file(&snapshot)?;
         Ok(DbSnapshotEntry {
@@ -169,9 +174,11 @@ impl SqliteBackupOperations {
             let relative = relative_posix(&file, &self.paths.assets_root)?;
             let backup_copy = dir.join("assets").join(&relative);
             if let Some(parent) = backup_copy.parent() {
-                std::fs::create_dir_all(parent).map_err(map_io(ErrorCode::BACKUP_FAILED))?;
+                permissions::prepare_dir(parent).map_err(map_io(ErrorCode::BACKUP_FAILED))?;
             }
             std::fs::copy(&file, &backup_copy).map_err(map_io(ErrorCode::BACKUP_FAILED))?;
+            // SEC-03：备份资产副本显式 0600（Unix）。
+            permissions::lock_down_file(&backup_copy).map_err(map_io(ErrorCode::BACKUP_FAILED))?;
             let (checksum, size) = hash_file(&backup_copy)?;
             entries.push(AssetBackupEntry {
                 relative_path: relative,
@@ -194,7 +201,9 @@ impl BackupOperationsPort for SqliteBackupOperations {
     ) -> Result<PhysicalBackup, AppError> {
         self.reject_if_restart_required()?;
         let dir = self.backup_dir(backup_id);
-        std::fs::create_dir_all(dir.join("assets")).map_err(map_io(ErrorCode::BACKUP_FAILED))?;
+        // SEC-03：应用创建的备份目录在 Unix 下显式 0700。
+        permissions::prepare_dir(&dir).map_err(map_io(ErrorCode::BACKUP_FAILED))?;
+        permissions::prepare_dir(&dir.join("assets")).map_err(map_io(ErrorCode::BACKUP_FAILED))?;
 
         let reason = reason
             .map(str::trim)
@@ -234,6 +243,9 @@ impl BackupOperationsPort for SqliteBackupOperations {
         let manifest_bytes = serde_json::to_vec_pretty(&manifest)
             .map_err(|_| AppError::from_code(ErrorCode::INTERNAL_ERROR, TraceId::generate()))?;
         std::fs::write(self.manifest_path(backup_id), &manifest_bytes)
+            .map_err(map_io(ErrorCode::BACKUP_FAILED))?;
+        // SEC-03：manifest 落地后显式 0600（Unix）。
+        permissions::lock_down_file(&self.manifest_path(backup_id))
             .map_err(map_io(ErrorCode::BACKUP_FAILED))?;
         let manifest_checksum = hex_encode(Sha256::digest(&manifest_bytes));
 
@@ -350,6 +362,8 @@ impl BackupOperationsPort for SqliteBackupOperations {
             }
             let staging = dir.join("staging-restore.db");
             std::fs::copy(&snapshot, &staging).map_err(map_io(ErrorCode::RESTORE_FAILED))?;
+            // SEC-03：恢复暂存文件显式 0600（Unix）。
+            permissions::lock_down_file(&staging).map_err(map_io(ErrorCode::RESTORE_FAILED))?;
             let staging_integrity = integrity_check(&staging).await?;
             if staging_integrity != "ok" {
                 return Err(AppError::new(
@@ -367,9 +381,12 @@ impl BackupOperationsPort for SqliteBackupOperations {
             self.pool.close().await;
 
             if let Some(parent) = self.paths.database_file.parent() {
-                std::fs::create_dir_all(parent).map_err(map_io(ErrorCode::RESTORE_FAILED))?;
+                permissions::prepare_dir(parent).map_err(map_io(ErrorCode::RESTORE_FAILED))?;
             }
             std::fs::copy(&snapshot, &self.paths.database_file)
+                .map_err(map_io(ErrorCode::RESTORE_FAILED))?;
+            // SEC-03：恢复落地的数据库文件显式 0600（Unix）。
+            permissions::lock_down_file(&self.paths.database_file)
                 .map_err(map_io(ErrorCode::RESTORE_FAILED))?;
             remove_stale_wal_shm(&self.paths.database_file);
         }
@@ -387,9 +404,11 @@ impl BackupOperationsPort for SqliteBackupOperations {
             }
             let target = join_checked(&self.paths.assets_root, &asset.relative_path)?;
             if let Some(parent) = target.parent() {
-                std::fs::create_dir_all(parent).map_err(map_io(ErrorCode::RESTORE_FAILED))?;
+                permissions::prepare_dir(parent).map_err(map_io(ErrorCode::RESTORE_FAILED))?;
             }
             std::fs::copy(&source, &target).map_err(map_io(ErrorCode::RESTORE_FAILED))?;
+            // SEC-03：恢复落地的资产副本显式 0600（Unix）。
+            permissions::lock_down_file(&target).map_err(map_io(ErrorCode::RESTORE_FAILED))?;
             restored_assets += 1;
         }
 

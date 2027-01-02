@@ -10,6 +10,7 @@ use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
 use sqlx::SqlitePool;
 
 use crate::error::SqliteError;
+use crate::permissions;
 
 /// 连接初始参数。
 ///
@@ -47,8 +48,13 @@ pub async fn connect_with_config<P: AsRef<Path>>(
     path: P,
     config: ConnectConfig,
 ) -> Result<SqlitePool, SqliteError> {
+    let path = path.as_ref();
+
+    // SEC-03（docs/16 §3.1）：应用创建的父目录在 Unix 下显式 0700，不依赖 umask。
+    permissions::ensure_parent_locked(path)?;
+
     let options = SqliteConnectOptions::new()
-        .filename(path.as_ref())
+        .filename(path)
         .create_if_missing(true)
         .journal_mode(SqliteJournalMode::Wal)
         .foreign_keys(true)
@@ -58,6 +64,9 @@ pub async fn connect_with_config<P: AsRef<Path>>(
         .max_connections(config.max_connections)
         .connect_with(options)
         .await?;
+
+    // SEC-03：数据库文件创建/打开后显式 0600；已存在的 WAL/SHM 伴生文件一并收紧。
+    permissions::lock_down_database_file(path)?;
 
     ensure_fts5(&pool).await?;
     Ok(pool)
