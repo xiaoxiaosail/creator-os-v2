@@ -131,7 +131,7 @@ describe("评分阶段 · 列表与详情", () => {
     fireEvent.click(screen.getByText("86.5"));
 
     await waitFor(() => expect(mocks.scoringRunGet).toHaveBeenCalledWith({ run_id: "run1" }));
-    expect(screen.getByText("dim-hook")).toBeTruthy();
+    await waitFor(() => expect(screen.getAllByText("dim-hook").length).toBeGreaterThan(0));
     expect(screen.getByText("理由：开场吸引力强")).toBeTruthy();
     expect(screen.getByText("证据 ev1")).toBeTruthy();
     expect(screen.getByText("改进建议：补充受众价值说明")).toBeTruthy();
@@ -147,9 +147,9 @@ describe("评分阶段 · 人工复评", () => {
 
     await waitFor(() => screen.getByText("86.5"));
     fireEvent.click(screen.getByText("86.5"));
-    await waitFor(() => screen.getByText("dim-hook"));
+    await waitFor(() => expect(screen.getAllByText("dim-hook").length).toBeGreaterThan(0));
 
-    fireEvent.click(screen.getByRole("button", { name: "人工复评" }));
+    fireEvent.click(await screen.findByRole("button", { name: "人工复评" }));
     await waitFor(() => screen.getByText("创建人工复评"));
     fireEvent.click(screen.getByRole("button", { name: "创建人工复评" }));
 
@@ -175,7 +175,7 @@ describe("评分阶段 · 对比", () => {
 
     await waitFor(() => screen.getByText("72"));
     fireEvent.click(screen.getByLabelText("选择对比评分 A"));
-    fireEvent.click(screen.getByRole("option", { name: /选题 ·/ }));
+    fireEvent.click(screen.getAllByRole("option", { name: /选题 ·/ })[0]);
     fireEvent.click(screen.getByLabelText("选择对比评分 B"));
     fireEvent.click(screen.getAllByRole("option", { name: /选题 ·/ })[1]);
     fireEvent.click(screen.getByRole("button", { name: "对比所选" }));

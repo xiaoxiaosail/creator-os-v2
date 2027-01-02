@@ -122,13 +122,13 @@ describe("评分中心 · 评分记录", () => {
     fireEvent.click(screen.getByRole("tab", { name: "评分记录" }));
     await waitFor(() => screen.getByLabelText("按项目筛选评分记录"));
     fireEvent.click(screen.getByLabelText("按项目筛选评分记录"));
-    fireEvent.click(screen.getByRole("option", { name: "项目甲" }));
+    fireEvent.click(await screen.findByRole("option", { name: "项目甲" }));
 
     await waitFor(() => expect(mocks.scoringRunList).toHaveBeenCalledWith({
       project_id: "p1",
       target_type: null,
       target_id: null,
     }));
-    expect(screen.getByText("86.5")).toBeTruthy();
+    await waitFor(() => expect(screen.getByText("86.5")).toBeTruthy());
   });
 });
