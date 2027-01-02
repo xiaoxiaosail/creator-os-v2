@@ -41,10 +41,23 @@ const KEYWORD_SEARCH_THRESHOLD_MS: f64 = 2_000.0;
 
 #[derive(Debug, Clone, Copy)]
 struct PerfStat {
-    runs: u32,
     median_ms: f64,
     mean_ms: f64,
     max_ms: f64,
+}
+
+/// 断言 p50 不超阈值，并回读 mean / max 作为观测值输出。
+fn assert_below(stat: PerfStat, threshold_ms: f64, label: &str) {
+    assert!(
+        stat.median_ms <= threshold_ms,
+        "{label} p50 {:.2}ms 超阈值 {}ms",
+        stat.median_ms,
+        threshold_ms
+    );
+    eprintln!(
+        "[perf {label}] mean={:.2}ms max={:.2}ms 观测记录",
+        stat.mean_ms, stat.max_ms
+    );
 }
 
 fn temp_path(label: &str) -> PathBuf {
@@ -174,7 +187,6 @@ where
         "[perf {label}] runs={runs} p50={median:.2}ms mean={mean:.2}ms max={max:.2}ms threshold={threshold_ms}ms"
     );
     PerfStat {
-        runs,
         median_ms: median,
         mean_ms: mean,
         max_ms: max,
@@ -241,12 +253,7 @@ async fn perf_project_list_at_1000_projects() {
     )
     .await;
 
-    assert!(
-        stat.median_ms <= LIST_QUERY_THRESHOLD_MS,
-        "项目列表 p50 {:.2}ms 超常规查询阈值 {}ms",
-        stat.median_ms,
-        LIST_QUERY_THRESHOLD_MS
-    );
+    assert_below(stat, LIST_QUERY_THRESHOLD_MS, "项目列表");
 }
 
 #[tokio::test]
@@ -308,18 +315,8 @@ async fn perf_asset_list_and_keyword_search_at_10000_assets() {
     )
     .await;
 
-    assert!(
-        list_stat.median_ms <= LIST_QUERY_THRESHOLD_MS,
-        "素材列表 p50 {:.2}ms 超常规查询阈值 {}ms",
-        list_stat.median_ms,
-        LIST_QUERY_THRESHOLD_MS
-    );
-    assert!(
-        keyword_stat.median_ms <= KEYWORD_SEARCH_THRESHOLD_MS,
-        "素材关键词搜索 p50 {:.2}ms 超搜索阈值 {}ms",
-        keyword_stat.median_ms,
-        KEYWORD_SEARCH_THRESHOLD_MS
-    );
+    assert_below(list_stat, LIST_QUERY_THRESHOLD_MS, "素材列表");
+    assert_below(keyword_stat, KEYWORD_SEARCH_THRESHOLD_MS, "素材关键词搜索");
 }
 
 /// 100,000 表现观测基线：后端观测表 / 服务在当前 main 尚未落地，记 BLOCKED，
