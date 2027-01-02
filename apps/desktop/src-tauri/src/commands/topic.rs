@@ -6,8 +6,8 @@
 
 use application::{
     ArchiveInspirationInput, ArchiveTopicInput, ConvertInspirationInput,
-    ConvertTopicToProjectInput, CreateInspirationInput, CreateTopicInput, UpdateInspirationInput,
-    UpdateTopicInput,
+    ConvertTopicToProjectInput, CreateInspirationInput, CreateTopicInput, LinkTopicProjectInput,
+    UnlinkTopicProjectInput, UpdateInspirationInput, UpdateTopicInput,
 };
 use domain::project::ContentProject;
 use domain::topic::TopicStatus;
@@ -59,6 +59,15 @@ pub struct ConvertedProjectDto {
     pub platform_id: String,
     pub content_type: Option<String>,
     pub target_audience: Option<String>,
+}
+
+/// 选题 ↔ 项目关联 DTO（W0 裁决 W0-2027-01-02-04 §一）。
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct TopicProjectLinkDto {
+    pub id: String,
+    pub topic_id: String,
+    pub project_id: String,
+    pub relation_type: String,
 }
 
 // ---------------------------------------------------------------------------
@@ -152,6 +161,21 @@ pub struct ConvertTopicToProjectPayload {
     pub platform_id: String,
 }
 
+/// 选题关联到项目入参。
+#[derive(Debug, Deserialize, Type)]
+pub struct LinkTopicProjectPayload {
+    pub topic_id: String,
+    pub project_id: String,
+    pub relation_type: Option<String>,
+}
+
+/// 移除选题-项目关联入参。
+#[derive(Debug, Deserialize, Type)]
+pub struct UnlinkTopicProjectPayload {
+    pub topic_id: String,
+    pub project_id: String,
+}
+
 // ---------------------------------------------------------------------------
 // 查询入参
 // ---------------------------------------------------------------------------
@@ -172,6 +196,7 @@ pub struct ListTopicsQuery {
     pub topic_status: Option<String>,
     pub priority: Option<String>,
     pub content_type: Option<String>,
+    pub project_id: Option<String>,
     pub page: Option<u32>,
     pub page_size: Option<u32>,
     pub sort_by: Option<String>,
@@ -398,6 +423,7 @@ pub async fn topic_list(
                 topic_status: status,
                 priority: query.priority,
                 content_type: query.content_type,
+                project_id: query.project_id,
             },
             &page,
         )
@@ -503,4 +529,42 @@ pub async fn topic_convert_to_project(
     };
     let project = handles.topic.convert_to_project(input, &trace).await?;
     Ok(project_dto(&project))
+}
+
+/// 选题关联到项目。
+#[tauri::command]
+pub async fn topic_link_project(
+    state: tauri::State<'_, crate::state::AppState>,
+    payload: LinkTopicProjectPayload,
+) -> Result<TopicProjectLinkDto, AppError> {
+    let trace = TraceId::generate();
+    let handles = resolve_topic_handles(&state, &trace)?;
+    let input = LinkTopicProjectInput {
+        topic_id: payload.topic_id,
+        project_id: payload.project_id,
+        relation_type: payload.relation_type,
+    };
+    let link = handles.topic.link_project(input, &trace).await?;
+    Ok(TopicProjectLinkDto {
+        id: link.id,
+        topic_id: link.topic_id,
+        project_id: link.project_id,
+        relation_type: link.relation_type,
+    })
+}
+
+/// 移除选题-项目关联。
+#[tauri::command]
+pub async fn topic_unlink_project(
+    state: tauri::State<'_, crate::state::AppState>,
+    payload: UnlinkTopicProjectPayload,
+) -> Result<(), AppError> {
+    let trace = TraceId::generate();
+    let handles = resolve_topic_handles(&state, &trace)?;
+    let input = UnlinkTopicProjectInput {
+        topic_id: payload.topic_id,
+        project_id: payload.project_id,
+    };
+    handles.topic.unlink_project(input, &trace).await?;
+    Ok(())
 }

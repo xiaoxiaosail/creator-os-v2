@@ -294,8 +294,18 @@ pub struct AssetHash {
     pub created_at: String,
 }
 
+/// 项目 ↔ 素材关联（docs/04 §5.4 project_assets）。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ProjectAssetLink {
+    pub id: String,
+    pub project_id: String,
+    pub asset_id: String,
+    pub usage_type: String,
+    pub description: Option<String>,
+    pub created_at: String,
+}
+
 /// 素材被引用计数（删除前引用检查；docs/02 ASSET-002、docs/06 §7.3、§16.3）。
-///
 /// P0 口径：统计本内容域已落地的关联表——项目关联 `project_assets`、镜头关联
 /// `shot_assets`。研究资料 `document_asset_id` 为研究域软引用（无外键约束），
 /// 不在本卡跨模块查表；其他域引用随对应卡落地后接入。
@@ -449,6 +459,17 @@ pub trait AssetRepository {
         &self,
         asset_id: &str,
     ) -> impl std::future::Future<Output = Result<bool, AppError>> + Send;
+    /// 建立项目 ↔ 素材关联（W0 裁决 W0-2027-01-02-04 §二）。
+    fn add_project_link(
+        &self,
+        link: &ProjectAssetLink,
+    ) -> impl std::future::Future<Output = Result<(), AppError>> + Send;
+    /// 移除项目 ↔ 素材关联；返回受影响行数（0 表示关联不存在）。
+    fn remove_project_link(
+        &self,
+        project_id: &str,
+        asset_id: &str,
+    ) -> impl std::future::Future<Output = Result<u64, AppError>> + Send;
     /// 重新定位物理位置：更新存储根与相对路径，并写入本次探测可用性。
     fn relocate_location(
         &self,

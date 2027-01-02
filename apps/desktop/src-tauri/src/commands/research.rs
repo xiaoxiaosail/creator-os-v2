@@ -5,9 +5,10 @@
 //! 已落地，本卡不暴露未在冻结清单中的命令。
 
 use application::{
-    CreateResearchEvidenceInput, CreateResearchReportInput, CreateResearchSourceInput,
-    CreateResearchTaskInput, ReviewResearchReportInput, TopicResearchLinkInput,
-    UpdateResearchSourceInput, UpdateResearchTaskInput,
+    CreateClaimEvidenceLinkInput, CreateResearchClaimInput, CreateResearchEvidenceInput,
+    CreateResearchReportInput, CreateResearchSourceInput, CreateResearchTaskInput,
+    RestoreReportVersionInput, ReviewResearchReportInput, TopicResearchLinkInput,
+    UnlinkClaimEvidenceInput, UpdateResearchSourceInput, UpdateResearchTaskInput,
 };
 use domain::research::{
     EvidenceGrade, ResearchEvidenceListQuery, ResearchReportListQuery, ResearchSourceListQuery,
@@ -96,6 +97,41 @@ pub struct TopicResearchLinkDto {
     pub research_task_id: Option<String>,
     pub research_report_id: Option<String>,
     pub relation_type: String,
+    pub created_at: String,
+}
+
+/// 研究主张 DTO（W0 裁决 W0-2027-01-02-04 §三）。
+#[derive(Debug, Clone, serde::Serialize, Type)]
+pub struct ResearchClaimDto {
+    pub id: String,
+    pub research_task_id: String,
+    pub claim_text: String,
+    pub confidence_level: Option<String>,
+    pub verification_status: String,
+    pub limitations: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+/// 主张-证据关联 DTO。
+#[derive(Debug, Clone, serde::Serialize, Type)]
+pub struct ClaimEvidenceLinkDto {
+    pub id: String,
+    pub claim_id: String,
+    pub evidence_id: String,
+    pub support_type: String,
+    pub relevance_note: Option<String>,
+}
+
+/// 研究报告历史版本 DTO（只读；恢复只生成新版本，不覆盖历史版本）。
+#[derive(Debug, Clone, serde::Serialize, Type)]
+pub struct ResearchReportVersionDto {
+    pub id: String,
+    pub report_id: String,
+    pub version_number: i32,
+    pub content: String,
+    pub restored_from_version_id: Option<String>,
+    pub created_by: Option<String>,
     pub created_at: String,
 }
 
@@ -191,6 +227,39 @@ pub struct TopicLinkResearchPayload {
     pub research_task_id: Option<String>,
     pub research_report_id: Option<String>,
     pub relation_type: Option<String>,
+}
+
+/// 创建研究主张入参。
+#[derive(Debug, Deserialize, Type)]
+pub struct CreateResearchClaimPayload {
+    pub research_task_id: String,
+    pub claim_text: String,
+    pub confidence_level: Option<String>,
+    pub limitations: Option<String>,
+}
+
+/// 主张-证据关联入参。
+#[derive(Debug, Deserialize, Type)]
+pub struct CreateClaimEvidenceLinkPayload {
+    pub claim_id: String,
+    pub evidence_id: String,
+    pub support_type: String,
+    pub relevance_note: Option<String>,
+}
+
+/// 移除主张-证据关联入参。
+#[derive(Debug, Deserialize, Type)]
+pub struct RemoveClaimEvidenceLinkPayload {
+    pub claim_id: String,
+    pub evidence_id: String,
+}
+
+/// 报告版本恢复入参（生成新版本，不覆盖历史版本）。
+#[derive(Debug, Deserialize, Type)]
+pub struct RestoreReportVersionPayload {
+    pub id: String,
+    pub source_version_id: String,
+    pub created_by: Option<String>,
 }
 
 // ---------------------------------------------------------------------------
@@ -310,6 +379,43 @@ fn report_dto(
         content,
         created_at: report.created_at,
         updated_at: report.updated_at,
+    }
+}
+
+fn claim_dto(claim: domain::research::ResearchClaim) -> ResearchClaimDto {
+    ResearchClaimDto {
+        id: claim.id,
+        research_task_id: claim.research_task_id,
+        claim_text: claim.claim_text,
+        confidence_level: claim.confidence_level,
+        verification_status: claim.verification_status.as_str().to_owned(),
+        limitations: claim.limitations,
+        created_at: claim.created_at,
+        updated_at: claim.updated_at,
+    }
+}
+
+fn claim_link_dto(link: domain::research::ClaimEvidenceLink) -> ClaimEvidenceLinkDto {
+    ClaimEvidenceLinkDto {
+        id: link.id,
+        claim_id: link.claim_id,
+        evidence_id: link.evidence_id,
+        support_type: link.support_type.as_str().to_owned(),
+        relevance_note: link.relevance_note,
+    }
+}
+
+fn report_version_dto(
+    version: domain::research::ResearchReportVersion,
+) -> ResearchReportVersionDto {
+    ResearchReportVersionDto {
+        id: version.id,
+        report_id: version.report_id,
+        version_number: i32::try_from(version.version_number).unwrap_or(i32::MAX),
+        content: version.content,
+        restored_from_version_id: version.restored_from_version_id,
+        created_by: version.created_by,
+        created_at: version.created_at,
     }
 }
 
@@ -767,4 +873,124 @@ pub async fn topic_link_research(
         relation_type: link.relation_type,
         created_at: link.created_at,
     })
+}
+
+// ---------------------------------------------------------------------------
+// 研究主张命令（W0 裁决 W0-2027-01-02-04 §三）
+// ---------------------------------------------------------------------------
+
+/// 按研究任务列出主张。
+#[tauri::command]
+pub async fn research_claim_list(
+    state: tauri::State<'_, crate::state::AppState>,
+    research_task_id: String,
+) -> Result<Vec<ResearchClaimDto>, AppError> {
+    let trace = TraceId::generate();
+    let handles = resolve_research_handles(&state, &trace)?;
+    let claims = handles
+        .claim
+        .list_by_task(&research_task_id, &trace)
+        .await?;
+    Ok(claims.into_iter().map(claim_dto).collect())
+}
+
+/// 创建研究主张。
+#[tauri::command]
+pub async fn research_claim_create(
+    state: tauri::State<'_, crate::state::AppState>,
+    payload: CreateResearchClaimPayload,
+) -> Result<ResearchClaimDto, AppError> {
+    let trace = TraceId::generate();
+    let handles = resolve_research_handles(&state, &trace)?;
+    let input = CreateResearchClaimInput {
+        research_task_id: payload.research_task_id,
+        claim_text: payload.claim_text,
+        confidence_level: payload.confidence_level,
+        limitations: payload.limitations,
+    };
+    let claim = handles.claim.create(input, &trace).await?;
+    Ok(claim_dto(claim))
+}
+
+/// 主张-证据关联。
+#[tauri::command]
+pub async fn research_claim_evidence_link_add(
+    state: tauri::State<'_, crate::state::AppState>,
+    payload: CreateClaimEvidenceLinkPayload,
+) -> Result<ClaimEvidenceLinkDto, AppError> {
+    let trace = TraceId::generate();
+    let handles = resolve_research_handles(&state, &trace)?;
+    let input = CreateClaimEvidenceLinkInput {
+        claim_id: payload.claim_id,
+        evidence_id: payload.evidence_id,
+        support_type: payload.support_type,
+        relevance_note: payload.relevance_note,
+    };
+    let link = handles.link.add(input, &trace).await?;
+    Ok(claim_link_dto(link))
+}
+
+/// 移除主张-证据关联。
+#[tauri::command]
+pub async fn research_claim_evidence_link_remove(
+    state: tauri::State<'_, crate::state::AppState>,
+    payload: RemoveClaimEvidenceLinkPayload,
+) -> Result<(), AppError> {
+    let trace = TraceId::generate();
+    let handles = resolve_research_handles(&state, &trace)?;
+    let input = UnlinkClaimEvidenceInput {
+        claim_id: payload.claim_id,
+        evidence_id: payload.evidence_id,
+    };
+    handles.link.unlink(input, &trace).await?;
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// 研究报告历史版本命令（只读 + 恢复为新版本）
+// ---------------------------------------------------------------------------
+
+/// 列出报告全部历史版本。
+#[tauri::command]
+pub async fn research_report_version_list(
+    state: tauri::State<'_, crate::state::AppState>,
+    report_id: String,
+) -> Result<Vec<ResearchReportVersionDto>, AppError> {
+    let trace = TraceId::generate();
+    let handles = resolve_research_handles(&state, &trace)?;
+    let versions = handles.report.list_versions(&report_id).await?;
+    Ok(versions.into_iter().map(report_version_dto).collect())
+}
+
+/// 按版本 id 读取历史版本。
+#[tauri::command]
+pub async fn research_report_version_get(
+    state: tauri::State<'_, crate::state::AppState>,
+    version_id: String,
+) -> Result<ResearchReportVersionDto, AppError> {
+    let trace = TraceId::generate();
+    let handles = resolve_research_handles(&state, &trace)?;
+    let version = handles
+        .report
+        .find_version(&version_id, &trace)
+        .await?
+        .ok_or_else(|| AppError::from_code(ErrorCode::NOT_FOUND, trace.clone()))?;
+    Ok(report_version_dto(version))
+}
+
+/// 从历史版本恢复（生成新版本，不覆盖历史版本）。
+#[tauri::command]
+pub async fn research_report_version_restore(
+    state: tauri::State<'_, crate::state::AppState>,
+    payload: RestoreReportVersionPayload,
+) -> Result<ResearchReportVersionDto, AppError> {
+    let trace = TraceId::generate();
+    let handles = resolve_research_handles(&state, &trace)?;
+    let input = RestoreReportVersionInput {
+        id: payload.id,
+        source_version_id: payload.source_version_id,
+        created_by: payload.created_by,
+    };
+    let restored = handles.report.restore_version(input, &trace).await?;
+    Ok(report_version_dto(restored))
 }

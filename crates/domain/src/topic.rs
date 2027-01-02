@@ -167,6 +167,8 @@ pub struct TopicListQuery {
     pub topic_status: Option<TopicStatus>,
     pub priority: Option<String>,
     pub content_type: Option<String>,
+    /// 按项目过滤（经 `topic_projects` 关联 EXISTS 子查询；W0 裁决 W0-2027-01-02-04 §一）。
+    pub project_id: Option<String>,
 }
 
 /// 灵感仓储端口。
@@ -213,6 +215,8 @@ pub trait TopicRepository: Send + Sync {
     async fn add_source(&self, source: &TopicSource) -> Result<(), AppError>;
     async fn list_project_links(&self, topic_id: &str) -> Result<Vec<TopicProjectLink>, AppError>;
     async fn add_project_link(&self, link: &TopicProjectLink) -> Result<(), AppError>;
+    /// 移除选题-项目关联；返回受影响行数（0 表示关联不存在）。
+    async fn remove_project_link(&self, topic_id: &str, project_id: &str) -> Result<u64, AppError>;
     async fn list_evaluations(&self, topic_id: &str) -> Result<Vec<TopicEvaluation>, AppError>;
     async fn add_evaluation(&self, evaluation: &TopicEvaluation) -> Result<(), AppError>;
     async fn list_inspiration_links(

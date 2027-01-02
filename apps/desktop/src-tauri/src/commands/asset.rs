@@ -3,7 +3,10 @@
 //! 命令层只做：反序列化 → 取调用上下文 → 调 application 服务 → 转 DTO；
 //! 业务规则与错误码由服务层返回，错误统一走 `AppError` 信封。
 
-use application::{parse_media_type, parse_storage_status, parse_storage_type};
+use application::{
+    parse_media_type, parse_storage_status, parse_storage_type, ProjectAssetInput,
+    RemoveProjectAssetInput,
+};
 use domain::asset::AssetListQuery;
 use domain::asset_import::{ImportJob, ImportListQuery, ImportStatus};
 use serde::{Deserialize, Serialize};
@@ -174,6 +177,17 @@ impl From<domain::asset::AssetReferences> for AssetReferencesDto {
     }
 }
 
+/// 项目 ↔ 素材关联 DTO（W0 裁决 W0-2027-01-02-04 §二）。
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct ProjectAssetDto {
+    pub id: String,
+    pub project_id: String,
+    pub asset_id: String,
+    pub usage_type: String,
+    pub description: Option<String>,
+    pub created_at: String,
+}
+
 // ---------------------------------------------------------------------------
 // 入参
 // ---------------------------------------------------------------------------
@@ -214,6 +228,22 @@ pub struct IdPayload {
 
 #[derive(Debug, Deserialize, Type)]
 pub struct AssetIdPayload {
+    pub asset_id: String,
+}
+
+/// 项目 ↔ 素材关联入参。
+#[derive(Debug, Deserialize, Type)]
+pub struct ProjectAssetPayload {
+    pub project_id: String,
+    pub asset_id: String,
+    pub usage_type: Option<String>,
+    pub description: Option<String>,
+}
+
+/// 移除项目 ↔ 素材关联入参。
+#[derive(Debug, Deserialize, Type)]
+pub struct RemoveProjectAssetPayload {
+    pub project_id: String,
     pub asset_id: String,
 }
 
@@ -577,6 +607,47 @@ pub async fn asset_delete(
         .asset
         .delete_asset(&payload.asset_id, &trace)
         .await?;
+    Ok(())
+}
+
+/// 把素材关联到项目（`project_asset_add`；重复关联由唯一约束返回冲突码）。
+#[tauri::command]
+pub async fn project_asset_add(
+    state: tauri::State<'_, crate::state::AppState>,
+    payload: ProjectAssetPayload,
+) -> Result<ProjectAssetDto, AppError> {
+    let trace = TraceId::generate();
+    let handles = handles(&state, &trace)?;
+    let input = ProjectAssetInput {
+        project_id: payload.project_id,
+        asset_id: payload.asset_id,
+        usage_type: payload.usage_type,
+        description: payload.description,
+    };
+    let link = handles.asset.add_project_asset(input, &trace).await?;
+    Ok(ProjectAssetDto {
+        id: link.id,
+        project_id: link.project_id,
+        asset_id: link.asset_id,
+        usage_type: link.usage_type,
+        description: link.description,
+        created_at: link.created_at,
+    })
+}
+
+/// 移出项目关联（`project_asset_remove`；素材仍被镜头引用时拒绝，关联不存在返回未找到）。
+#[tauri::command]
+pub async fn project_asset_remove(
+    state: tauri::State<'_, crate::state::AppState>,
+    payload: RemoveProjectAssetPayload,
+) -> Result<(), AppError> {
+    let trace = TraceId::generate();
+    let handles = handles(&state, &trace)?;
+    let input = RemoveProjectAssetInput {
+        project_id: payload.project_id,
+        asset_id: payload.asset_id,
+    };
+    handles.asset.remove_project_asset(input, &trace).await?;
     Ok(())
 }
 

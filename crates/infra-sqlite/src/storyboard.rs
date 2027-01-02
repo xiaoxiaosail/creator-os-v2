@@ -15,7 +15,7 @@ use shared::error::AppError;
 use crate::account::map_sqlx;
 
 const VERSION_COLUMNS: &str = "
-    id, project_id, script_version_id, version_number, total_duration_ms,
+    id, project_id, script_version_id, version_number, revision, total_duration_ms,
     storyboard_status, restored_from_version_id, created_by, created_at
 ";
 
@@ -43,14 +43,15 @@ impl StoryboardRepository for SqliteStoryboardRepository {
     async fn create_version(&self, version: &StoryboardVersion) -> Result<(), AppError> {
         sqlx::query(
             "INSERT INTO storyboard_versions
-                (id, project_id, script_version_id, version_number, total_duration_ms,
+                (id, project_id, script_version_id, version_number, revision, total_duration_ms,
                  storyboard_status, restored_from_version_id, created_by, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(&version.id)
         .bind(&version.project_id)
         .bind(&version.script_version_id)
         .bind(version.version_number)
+        .bind(version.revision)
         .bind(version.total_duration_ms)
         .bind(version.storyboard_status.as_str())
         .bind(&version.restored_from_version_id)
@@ -230,6 +231,25 @@ impl StoryboardRepository for SqliteStoryboardRepository {
         Ok(result.rows_affected())
     }
 
+    async fn bump_revision(
+        &self,
+        version_id: &str,
+        expected_revision: i64,
+    ) -> Result<u64, AppError> {
+        let result = sqlx::query(
+            "UPDATE storyboard_versions
+             SET revision = revision + 1
+             WHERE id = ? AND revision = ?",
+        )
+        .bind(version_id)
+        .bind(expected_revision)
+        .execute(&self.pool)
+        .await
+        .map_err(map_sqlx)?;
+
+        Ok(result.rows_affected())
+    }
+
     async fn add_asset(&self, link: &ShotAsset) -> Result<(), AppError> {
         sqlx::query(
             "INSERT INTO shot_assets
@@ -281,6 +301,7 @@ fn row_to_version(row: &SqliteRow) -> Result<StoryboardVersion, AppError> {
         project_id: row.try_get("project_id").map_err(map_sqlx)?,
         script_version_id: row.try_get("script_version_id").map_err(map_sqlx)?,
         version_number: row.try_get("version_number").map_err(map_sqlx)?,
+        revision: row.try_get("revision").map_err(map_sqlx)?,
         total_duration_ms: row.try_get("total_duration_ms").map_err(map_sqlx)?,
         storyboard_status: StoryboardStatus::from_code(&status),
         restored_from_version_id: row.try_get("restored_from_version_id").map_err(map_sqlx)?,

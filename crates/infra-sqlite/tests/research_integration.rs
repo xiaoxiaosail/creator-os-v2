@@ -13,7 +13,7 @@ use application::{
     CreateResearchEvidenceInput, CreateResearchReportInput, CreateResearchSourceInput,
     CreateResearchTaskInput, ResearchClaimService, ResearchEvidenceService, ResearchLinkService,
     ResearchReportService, ResearchSourceService, ResearchTaskService, RestoreReportVersionInput,
-    TopicResearchLinkInput,
+    TopicResearchLinkInput, UnlinkClaimEvidenceInput,
 };
 use domain::research::{
     EvidenceGrade, ResearchEvidenceListQuery, ResearchReportListQuery, ResearchSourceListQuery,
@@ -30,6 +30,7 @@ use infra_sqlite::research::{
     SqliteTopicResearchLinkRepository,
 };
 use infra_sqlite::topic::SqliteTopicRepository;
+use shared::error::ErrorCode;
 use shared::pagination::{PageRequest, ValidatedPage};
 use shared::trace::TraceId;
 
@@ -277,6 +278,37 @@ async fn task_source_evidence_claim_link_roundtrip() {
     assert_eq!(linked[0].id, link.id);
     assert_eq!(linked[0].evidence_id, evidence_b.id);
 
+    // 移除主张-证据关联；再次移除返回 NOT_FOUND。
+    link_service
+        .unlink(
+            UnlinkClaimEvidenceInput {
+                claim_id: claim.id.clone(),
+                evidence_id: evidence_b.id.clone(),
+            },
+            &trace,
+        )
+        .await
+        .expect("unlink claim and evidence");
+    let linked_after = link_service
+        .list_by_claim(&claim.id)
+        .await
+        .expect("list links after unlink");
+    assert!(linked_after.is_empty());
+    let missing = link_service
+        .unlink(
+            UnlinkClaimEvidenceInput {
+                claim_id: claim.id.clone(),
+                evidence_id: evidence_b.id.clone(),
+            },
+            &trace,
+        )
+        .await;
+    assert!(missing.is_err());
+    assert_eq!(
+        missing.expect_err("second unlink must fail").code,
+        ErrorCode::NOT_FOUND.code
+    );
+
     // AI 来源不得标记为 A 级证据（docs/15 §3.2）。
     let ai_source = source_service
         .create(
@@ -428,6 +460,20 @@ async fn report_version_create_and_restore_as_new_version() {
     assert_eq!(versions_after.len(), 2);
     assert_eq!(versions_after[0].id, versions[0].id);
     assert_eq!(versions_after[1].id, restored.id);
+
+    // 版本只读回读：历史版本与新版本均可按 id 读取，历史版本内容未被覆盖。
+    let first = report_service
+        .find_version(&versions[0].id, &trace)
+        .await
+        .expect("find version 1")
+        .expect("version 1 present");
+    assert_eq!(first.content, "第一版正文");
+    let restored_read = report_service
+        .find_version(&restored.id, &trace)
+        .await
+        .expect("find restored version")
+        .expect("restored version present");
+    assert_eq!(restored_read.version_number, 2);
 
     let report_page = report_service
         .list(&ResearchReportListQuery::default(), &validated_page(&trace))

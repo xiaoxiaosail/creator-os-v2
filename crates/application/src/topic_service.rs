@@ -110,6 +110,24 @@ pub struct ConvertTopicToProjectInput {
     pub platform_id: String,
 }
 
+/// 选题 ↔ 项目关联入参（W0 裁决 W0-2027-01-02-04 §一）。
+#[derive(Debug, Clone)]
+pub struct LinkTopicProjectInput {
+    pub topic_id: String,
+    pub project_id: String,
+    pub relation_type: Option<String>,
+}
+
+/// 移除选题 ↔ 项目关联入参。
+#[derive(Debug, Clone)]
+pub struct UnlinkTopicProjectInput {
+    pub topic_id: String,
+    pub project_id: String,
+}
+
+/// 手动关联缺省关系类型（沿用研究关联表既有默认值 `linked`，非新造业务枚举）。
+const DEFAULT_PROJECT_RELATION_TYPE: &str = "linked";
+
 // ---------------------------------------------------------------------------
 // 灵感服务
 // ---------------------------------------------------------------------------
@@ -688,6 +706,77 @@ where
         Ok(project)
     }
 
+    /// 选题关联到项目（选题与项目均必须存在；重复关联由唯一约束映射 `CONFLICT`）。
+    pub async fn link_project(
+        &self,
+        input: LinkTopicProjectInput,
+        trace: &TraceId,
+    ) -> Result<TopicProjectLink, AppError> {
+        let topic_id = require_text("topic_id", &input.topic_id, NAME_MAX, trace)?;
+        let project_id = require_text("project_id", &input.project_id, NAME_MAX, trace)?;
+        self.topics
+            .find_by_id(&topic_id)
+            .await?
+            .ok_or_else(|| AppError::from_code(ErrorCode::NOT_FOUND, trace.clone()))?;
+        self.projects
+            .find_by_id(&project_id)
+            .await?
+            .ok_or_else(|| AppError::from_code(ErrorCode::NOT_FOUND, trace.clone()))?;
+
+        let relation_type = optional_text("relation_type", input.relation_type, trace)?
+            .unwrap_or_else(|| DEFAULT_PROJECT_RELATION_TYPE.to_owned());
+        let link = TopicProjectLink {
+            id: new_uuid(),
+            topic_id,
+            project_id,
+            relation_type,
+        };
+        self.topics.add_project_link(&link).await?;
+
+        self.record(
+            "topic.link_project",
+            &link.id,
+            None,
+            Some(topic_project_link_snapshot(&link)),
+            trace,
+        )
+        .await?;
+
+        Ok(link)
+    }
+
+    /// 移除选题-项目关联；关联不存在返回 `NOT_FOUND`。
+    pub async fn unlink_project(
+        &self,
+        input: UnlinkTopicProjectInput,
+        trace: &TraceId,
+    ) -> Result<(), AppError> {
+        let topic_id = require_text("topic_id", &input.topic_id, NAME_MAX, trace)?;
+        let project_id = require_text("project_id", &input.project_id, NAME_MAX, trace)?;
+        self.topics
+            .find_by_id(&topic_id)
+            .await?
+            .ok_or_else(|| AppError::from_code(ErrorCode::NOT_FOUND, trace.clone()))?;
+
+        let affected = self
+            .topics
+            .remove_project_link(&topic_id, &project_id)
+            .await?;
+        if affected == 0 {
+            return Err(AppError::from_code(ErrorCode::NOT_FOUND, trace.clone()));
+        }
+
+        self.record(
+            "topic.unlink_project",
+            &topic_id,
+            Some(json!({ "project_id": project_id })),
+            None,
+            trace,
+        )
+        .await?;
+        Ok(())
+    }
+
     async fn record(
         &self,
         action: &str,
@@ -753,6 +842,15 @@ fn project_snapshot(project: &ContentProject) -> Value {
         "platform_id": project.platform_id,
         "content_type": project.content_type,
         "target_audience": project.target_audience,
+    })
+}
+
+fn topic_project_link_snapshot(link: &TopicProjectLink) -> Value {
+    json!({
+        "id": link.id,
+        "topic_id": link.topic_id,
+        "project_id": link.project_id,
+        "relation_type": link.relation_type,
     })
 }
 

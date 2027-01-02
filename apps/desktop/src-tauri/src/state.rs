@@ -171,8 +171,7 @@ pub struct ResearchHandles {
         SqliteResearchTaskRepository,
         SqliteAuditRepository,
     >,
-    /// 主张服务；仓储 / 服务已落地，对应 IPC 命令不在本卡冻结清单。
-    #[allow(dead_code)]
+    /// 主张服务。
     pub claim: ResearchClaimService<
         SqliteResearchClaimRepository,
         SqliteResearchTaskRepository,
@@ -183,8 +182,7 @@ pub struct ResearchHandles {
         SqliteResearchSourceRepository,
         SqliteAuditRepository,
     >,
-    /// 主张-证据关联服务；仓储 / 服务已落地，对应 IPC 命令不在本卡冻结清单。
-    #[allow(dead_code)]
+    /// 主张-证据关联服务。
     pub link: ClaimEvidenceLinkService<
         SqliteClaimEvidenceLinkRepository,
         SqliteResearchClaimRepository,

@@ -47,8 +47,8 @@ export function updateShot(payload: Parameters<typeof commands.storyboardShotUpd
   return commands.storyboardShotUpdate(payload);
 }
 
-export function deleteShot(id: string) {
-  return commands.storyboardShotDelete(id);
+export function deleteShot(payload: Parameters<typeof commands.storyboardShotDelete>[0]) {
+  return commands.storyboardShotDelete(payload);
 }
 
 export function reorderShots(payload: Parameters<typeof commands.storyboardShotReorder>[0]) {

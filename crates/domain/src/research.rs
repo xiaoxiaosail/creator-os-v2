@@ -426,6 +426,8 @@ pub trait ClaimEvidenceLinkRepository: Send + Sync {
     async fn list_by_claim(&self, claim_id: &str) -> Result<Vec<ClaimEvidenceLink>, AppError>;
     async fn list_by_evidence(&self, evidence_id: &str)
         -> Result<Vec<ClaimEvidenceLink>, AppError>;
+    /// 移除主张-证据关联；返回受影响行数（0 表示关联不存在）。
+    async fn remove_link(&self, claim_id: &str, evidence_id: &str) -> Result<u64, AppError>;
 }
 
 /// 研究报告仓储端口（含不可变版本）。

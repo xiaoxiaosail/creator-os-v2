@@ -8,7 +8,7 @@ use sqlx::{AssertSqlSafe, Row, SqlitePool, Transaction};
 
 use domain::asset::{
     Asset, AssetListQuery, AssetLocation, AssetMediaType, AssetReferences, AssetRepository,
-    AssetStorageStatus, AssetTagRepository, LocationAvailability, StorageRoot,
+    AssetStorageStatus, AssetTagRepository, LocationAvailability, ProjectAssetLink, StorageRoot,
     StorageRootRepository, StorageRootStatus, StorageType, Tag, TagStatus,
 };
 use shared::error::{AppError, ErrorCode};
@@ -518,6 +518,37 @@ impl AssetRepository for SqliteAssetRepository {
             .await
             .map_err(map_sqlx)?;
         Ok(row.is_some())
+    }
+
+    async fn add_project_link(&self, link: &ProjectAssetLink) -> Result<(), AppError> {
+        sqlx::query(
+            "INSERT INTO project_assets
+                (id, project_id, asset_id, usage_type, description, created_at)
+             VALUES (?, ?, ?, ?, ?, ?)",
+        )
+        .bind(&link.id)
+        .bind(&link.project_id)
+        .bind(&link.asset_id)
+        .bind(&link.usage_type)
+        .bind(&link.description)
+        .bind(&link.created_at)
+        .execute(&self.pool)
+        .await
+        .map_err(map_sqlx)?;
+
+        Ok(())
+    }
+
+    async fn remove_project_link(&self, project_id: &str, asset_id: &str) -> Result<u64, AppError> {
+        let result =
+            sqlx::query("DELETE FROM project_assets WHERE project_id = ? AND asset_id = ?")
+                .bind(project_id)
+                .bind(asset_id)
+                .execute(&self.pool)
+                .await
+                .map_err(map_sqlx)?;
+
+        Ok(result.rows_affected())
     }
 
     async fn relocate_location(

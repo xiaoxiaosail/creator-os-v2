@@ -7,8 +7,8 @@
 use domain::asset::{
     is_safe_relative_path, Asset, AssetAuditPort, AssetListQuery, AssetLocation, AssetMediaType,
     AssetReferences, AssetRepository, AssetStorageStatus, AssetTagRepository, LocationAvailability,
-    StorageProbePort, StorageRoot, StorageRootRepository, StorageRootStatus, StorageType, Tag,
-    TagStatus,
+    ProjectAssetLink, StorageProbePort, StorageRoot, StorageRootRepository, StorageRootStatus,
+    StorageType, Tag, TagStatus,
 };
 use serde_json::json;
 use shared::audit::{ActorType, AuditEntry, OperationStatus};
@@ -20,6 +20,25 @@ use shared::trace::TraceId;
 
 const NAME_MAX: usize = 200;
 const PATH_MAX: usize = 1024;
+
+/// 项目 ↔ 素材关联入参（W0 裁决 W0-2027-01-02-04 §二）。
+#[derive(Debug, Clone)]
+pub struct ProjectAssetInput {
+    pub project_id: String,
+    pub asset_id: String,
+    pub usage_type: Option<String>,
+    pub description: Option<String>,
+}
+
+/// 项目 ↔ 素材移除入参（仅项目 + 素材定位）。
+#[derive(Debug, Clone)]
+pub struct RemoveProjectAssetInput {
+    pub project_id: String,
+    pub asset_id: String,
+}
+
+/// `project_assets.usage_type` 缺省值（落地表既有默认 `reference`）。
+const DEFAULT_USAGE_TYPE: &str = "reference";
 
 /// 存储根与素材用例服务。
 pub struct AssetService<R, S, T, P, A>
@@ -682,6 +701,92 @@ where
         .await?;
         Ok(())
     }
+
+    /// 建立项目 ↔ 素材关联（素材必须存在；重复关联由唯一约束映射 `CONFLICT`）。
+    pub async fn add_project_asset(
+        &self,
+        input: ProjectAssetInput,
+        trace: &TraceId,
+    ) -> Result<ProjectAssetLink, AppError> {
+        let project_id = require_text("project_id", &input.project_id, NAME_MAX, trace)?;
+        let asset_id = require_text("asset_id", &input.asset_id, NAME_MAX, trace)?;
+        let asset = self
+            .assets
+            .find_by_id(&asset_id)
+            .await?
+            .ok_or_else(|| AppError::from_code(ErrorCode::NOT_FOUND, trace.clone()))?;
+
+        let usage_type = optional_text("usage_type", input.usage_type, trace)?
+            .unwrap_or_else(|| DEFAULT_USAGE_TYPE.to_owned());
+        let description = optional_text("description", input.description, trace)?;
+        let now = current_timestamp_iso();
+        let link = ProjectAssetLink {
+            id: new_uuid(),
+            project_id,
+            asset_id: asset.id.clone(),
+            usage_type,
+            description,
+            created_at: now,
+        };
+        self.assets.add_project_link(&link).await?;
+
+        self.audit(
+            "project_asset.add",
+            "project_asset",
+            &link.id,
+            json!({
+                "project_id": link.project_id,
+                "asset_id": link.asset_id,
+                "usage_type": link.usage_type,
+            }),
+            trace,
+        )
+        .await?;
+        Ok(link)
+    }
+
+    /// 移除项目 ↔ 素材关联；素材仍被镜头引用时拒绝（`CONFLICT`）；关联不存在返回 `NOT_FOUND`。
+    pub async fn remove_project_asset(
+        &self,
+        input: RemoveProjectAssetInput,
+        trace: &TraceId,
+    ) -> Result<(), AppError> {
+        let project_id = require_text("project_id", &input.project_id, NAME_MAX, trace)?;
+        let asset_id = require_text("asset_id", &input.asset_id, NAME_MAX, trace)?;
+        let asset = self
+            .assets
+            .find_by_id(&asset_id)
+            .await?
+            .ok_or_else(|| AppError::from_code(ErrorCode::NOT_FOUND, trace.clone()))?;
+
+        let references = self.assets.reference_summary(&asset_id).await?;
+        if references.shot_count > 0 {
+            return Err(AppError::new(
+                ErrorCode::CONFLICT,
+                "素材已被镜头引用，不能移出项目",
+                Some(json!({ "references": references })),
+                trace.clone(),
+            ));
+        }
+
+        let affected = self
+            .assets
+            .remove_project_link(&project_id, &asset_id)
+            .await?;
+        if affected == 0 {
+            return Err(AppError::from_code(ErrorCode::NOT_FOUND, trace.clone()));
+        }
+
+        self.audit(
+            "project_asset.remove",
+            "project_asset",
+            &asset.id,
+            json!({ "project_id": project_id }),
+            trace,
+        )
+        .await?;
+        Ok(())
+    }
 }
 
 /// 去空白后非空才保留，否则落库为空（适配 `Option::and_then`）。
@@ -691,6 +796,45 @@ fn trimmed_nonempty(value: String) -> Option<String> {
         None
     } else {
         Some(v)
+    }
+}
+
+fn require_text(field: &str, value: &str, max: usize, trace: &TraceId) -> Result<String, AppError> {
+    let trimmed = value.trim().to_owned();
+    if trimmed.is_empty() {
+        return Err(AppError::new(
+            ErrorCode::VALIDATION_FAILED,
+            "不能为空",
+            Some(json!({ "field": field })),
+            trace.clone(),
+        ));
+    }
+    if trimmed.chars().count() > max {
+        return Err(AppError::new(
+            ErrorCode::VALIDATION_FAILED,
+            format!("长度不能超过 {max} 字符"),
+            Some(json!({ "field": field })),
+            trace.clone(),
+        ));
+    }
+    Ok(trimmed)
+}
+
+fn optional_text(
+    field: &str,
+    value: Option<String>,
+    trace: &TraceId,
+) -> Result<Option<String>, AppError> {
+    match value {
+        Some(raw) => {
+            let trimmed = raw.trim().to_owned();
+            if trimmed.is_empty() {
+                Ok(None)
+            } else {
+                require_text(field, &trimmed, NAME_MAX, trace).map(Some)
+            }
+        }
+        None => Ok(None),
     }
 }
 

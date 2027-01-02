@@ -119,6 +119,13 @@ pub struct CreateClaimEvidenceLinkInput {
     pub relevance_note: Option<String>,
 }
 
+/// 移除主张-证据关联入参。
+#[derive(Debug, Clone)]
+pub struct UnlinkClaimEvidenceInput {
+    pub claim_id: String,
+    pub evidence_id: String,
+}
+
 /// 创建研究报告入参（同时写入首个版本）。
 #[derive(Debug, Clone)]
 pub struct CreateResearchReportInput {
@@ -794,6 +801,39 @@ where
     /// 按主张列出关联证据。
     pub async fn list_by_claim(&self, claim_id: &str) -> Result<Vec<ClaimEvidenceLink>, AppError> {
         self.links.list_by_claim(claim_id).await
+    }
+
+    /// 移除主张-证据关联；关联不存在返回 `NOT_FOUND`。
+    pub async fn unlink(
+        &self,
+        input: UnlinkClaimEvidenceInput,
+        trace: &TraceId,
+    ) -> Result<(), AppError> {
+        let claim_id = require_text("claim_id", &input.claim_id, NAME_MAX, trace)?;
+        let evidence_id = require_text("evidence_id", &input.evidence_id, NAME_MAX, trace)?;
+        self.claims
+            .find_by_id(&claim_id)
+            .await?
+            .ok_or_else(|| AppError::from_code(ErrorCode::NOT_FOUND, trace.clone()))?;
+        self.evidence
+            .find_by_id(&evidence_id)
+            .await?
+            .ok_or_else(|| AppError::from_code(ErrorCode::NOT_FOUND, trace.clone()))?;
+
+        let affected = self.links.remove_link(&claim_id, &evidence_id).await?;
+        if affected == 0 {
+            return Err(AppError::from_code(ErrorCode::NOT_FOUND, trace.clone()));
+        }
+
+        self.record(
+            "claim_evidence_link.remove",
+            &claim_id,
+            Some(json!({ "evidence_id": evidence_id })),
+            None,
+            trace,
+        )
+        .await?;
+        Ok(())
     }
 
     async fn record(

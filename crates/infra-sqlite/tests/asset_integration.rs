@@ -6,7 +6,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-use application::AssetService;
+use application::{AssetService, ProjectAssetInput, RemoveProjectAssetInput};
 use domain::asset::{
     Asset, AssetListQuery, AssetLocation, AssetMediaType, AssetRepository, AssetStorageStatus,
     LocationAvailability, StorageProbePort, StorageProbeResult, StorageRoot, StorageRootStatus,
@@ -399,6 +399,123 @@ async fn offline_status_does_not_drop_records() {
             .expect("locations")
             .len(),
         1
+    );
+
+    drop(pool);
+}
+
+#[tokio::test]
+async fn project_asset_link_add_remove_and_filter() {
+    let (pool, service, _reachable) = setup().await;
+    let trace = trace();
+
+    sqlx::query(
+        "INSERT INTO platforms (id, platform_code, platform_name, platform_type, status)
+         VALUES (?, ?, ?, 'video', 'active')",
+    )
+    .bind("plat-1")
+    .bind("douyin")
+    .bind("抖音")
+    .execute(&pool)
+    .await
+    .expect("seed platform");
+    sqlx::query(
+        "INSERT INTO creator_accounts (id, name, platform_id, status) VALUES (?, ?, ?, 'active')",
+    )
+    .bind("acc-1")
+    .bind("我的账号")
+    .bind("plat-1")
+    .execute(&pool)
+    .await
+    .expect("seed account");
+    sqlx::query(
+        "INSERT INTO content_projects (id, project_code, project_name, creator_account_id, platform_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+    )
+    .bind("proj-1")
+    .bind("P-1")
+    .bind("项目一")
+    .bind("acc-1")
+    .bind("plat-1")
+    .execute(&pool)
+    .await
+    .expect("seed project");
+
+    let asset = seed_asset(&pool, Some("sha-a")).await;
+
+    let link = service
+        .add_project_asset(
+            ProjectAssetInput {
+                project_id: "proj-1".to_owned(),
+                asset_id: asset.id.clone(),
+                usage_type: None,
+                description: None,
+            },
+            &trace,
+        )
+        .await
+        .expect("add asset to project");
+    assert_eq!(link.project_id, "proj-1");
+    assert_eq!(link.asset_id, asset.id);
+    assert_eq!(link.usage_type, "reference");
+
+    let filtered = service
+        .list_assets(
+            &AssetListQuery {
+                keyword: None,
+                media_type: None,
+                storage_status: None,
+                tag_id: None,
+                project_id: Some("proj-1".to_owned()),
+            },
+            &page(),
+            &trace,
+        )
+        .await
+        .expect("list by project");
+    assert_eq!(filtered.total, 1);
+    assert_eq!(filtered.items[0].id, asset.id);
+
+    service
+        .remove_project_asset(
+            RemoveProjectAssetInput {
+                project_id: "proj-1".to_owned(),
+                asset_id: asset.id.clone(),
+            },
+            &trace,
+        )
+        .await
+        .expect("remove asset from project");
+
+    let filtered_after = service
+        .list_assets(
+            &AssetListQuery {
+                keyword: None,
+                media_type: None,
+                storage_status: None,
+                tag_id: None,
+                project_id: Some("proj-1".to_owned()),
+            },
+            &page(),
+            &trace,
+        )
+        .await
+        .expect("list by project after remove");
+    assert_eq!(filtered_after.total, 0);
+
+    let missing = service
+        .remove_project_asset(
+            RemoveProjectAssetInput {
+                project_id: "proj-1".to_owned(),
+                asset_id: asset.id.clone(),
+            },
+            &trace,
+        )
+        .await;
+    assert!(missing.is_err());
+    assert_eq!(
+        missing.expect_err("second remove must fail").code,
+        ErrorCode::NOT_FOUND.code
     );
 
     drop(pool);

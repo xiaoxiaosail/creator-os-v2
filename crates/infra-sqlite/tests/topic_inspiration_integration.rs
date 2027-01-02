@@ -10,11 +10,11 @@ use uuid::Uuid;
 
 use application::{
     ConvertInspirationInput, ConvertTopicToProjectInput, CreateInspirationInput,
-    InspirationService, TopicService,
+    InspirationService, LinkTopicProjectInput, TopicService, UnlinkTopicProjectInput,
 };
 use domain::project::ProjectRepository;
 use domain::topic::{
-    InspirationRepository, InspirationTopicLink, TopicEvaluation, TopicProjectLink,
+    InspirationRepository, InspirationTopicLink, TopicEvaluation, TopicListQuery, TopicProjectLink,
     TopicRepository, TopicSource,
 };
 use infra_sqlite::audit::SqliteAuditRepository;
@@ -22,6 +22,8 @@ use infra_sqlite::connection::connect;
 use infra_sqlite::migrations::MigrationRunner;
 use infra_sqlite::project::SqliteProjectRepository;
 use infra_sqlite::topic::{SqliteInspirationRepository, SqliteTopicRepository};
+use shared::error::ErrorCode;
+use shared::pagination::{PageRequest, ValidatedPage};
 use shared::trace::TraceId;
 
 fn temp_db_path() -> PathBuf {
@@ -434,6 +436,122 @@ async fn inspiration_link_repository_roundtrip() {
         .expect("list inspiration links");
     assert_eq!(links.len(), 1);
     assert_eq!(links[0].inspiration_id, "insp-1");
+
+    drop(pool);
+    cleanup(&path);
+}
+
+#[tokio::test]
+async fn topic_project_link_add_remove_and_filter() {
+    let path = temp_db_path();
+    let pool = apply_all(&path).await;
+    seed_platform_and_account(&pool).await;
+
+    sqlx::query(
+        "INSERT INTO content_projects (id, project_code, project_name, creator_account_id, platform_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+    )
+    .bind("proj-1")
+    .bind("P-1")
+    .bind("项目一")
+    .bind("acc-1")
+    .bind("plat-1")
+    .execute(&pool)
+    .await
+    .expect("seed project");
+    sqlx::query(
+        "INSERT INTO topics (id, title, created_at, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+    )
+    .bind("topic-1")
+    .bind("选题一")
+    .execute(&pool)
+    .await
+    .expect("seed topic");
+
+    let topic_repo = SqliteTopicRepository::new(pool.clone());
+    let inspiration_repo = SqliteInspirationRepository::new(pool.clone());
+    let project_repo = SqliteProjectRepository::new(pool.clone());
+    let audit_repo = SqliteAuditRepository::new(pool.clone());
+    let service = TopicService::new(topic_repo, inspiration_repo, project_repo, audit_repo);
+    let trace = TraceId::generate();
+    let page: ValidatedPage = PageRequest {
+        page: None,
+        page_size: None,
+        sort_by: None,
+        sort_order: None,
+    }
+    .validated(&trace)
+    .expect("valid page");
+
+    let link = service
+        .link_project(
+            LinkTopicProjectInput {
+                topic_id: "topic-1".to_owned(),
+                project_id: "proj-1".to_owned(),
+                relation_type: None,
+            },
+            &trace,
+        )
+        .await
+        .expect("link topic to project");
+    assert_eq!(link.topic_id, "topic-1");
+    assert_eq!(link.project_id, "proj-1");
+    assert_eq!(link.relation_type, "linked");
+
+    let filtered = service
+        .list(
+            &TopicListQuery {
+                topic_status: None,
+                priority: None,
+                content_type: None,
+                project_id: Some("proj-1".to_owned()),
+            },
+            &page,
+        )
+        .await
+        .expect("list by project");
+    assert_eq!(filtered.total, 1);
+    assert_eq!(filtered.items[0].id, "topic-1");
+
+    service
+        .unlink_project(
+            UnlinkTopicProjectInput {
+                topic_id: "topic-1".to_owned(),
+                project_id: "proj-1".to_owned(),
+            },
+            &trace,
+        )
+        .await
+        .expect("unlink topic from project");
+
+    let filtered_after = service
+        .list(
+            &TopicListQuery {
+                topic_status: None,
+                priority: None,
+                content_type: None,
+                project_id: Some("proj-1".to_owned()),
+            },
+            &page,
+        )
+        .await
+        .expect("list by project after unlink");
+    assert_eq!(filtered_after.total, 0);
+
+    let missing = service
+        .unlink_project(
+            UnlinkTopicProjectInput {
+                topic_id: "topic-1".to_owned(),
+                project_id: "proj-1".to_owned(),
+            },
+            &trace,
+        )
+        .await;
+    assert!(missing.is_err());
+    assert_eq!(
+        missing.expect_err("second unlink must fail").code,
+        ErrorCode::NOT_FOUND.code
+    );
 
     drop(pool);
     cleanup(&path);

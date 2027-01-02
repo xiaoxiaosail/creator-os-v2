@@ -128,6 +128,10 @@ export const commands = {
 	topicArchive: (payload: ArchiveTopicPayload, options?: InvokeOptions) => __TAURI_INVOKE<TopicDto_Serialize>("topic_archive", { payload }, options),
 	/** 选题转项目（保留选题记录与关联）。 */
 	topicConvertToProject: (payload: ConvertTopicToProjectPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ConvertedProjectDto_Serialize>("topic_convert_to_project", { payload }, options),
+	/** 选题关联到项目。 */
+	topicLinkProject: (payload: LinkTopicProjectPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TopicProjectLinkDto>("topic_link_project", { payload }, options),
+	/** 移除选题-项目关联。 */
+	topicUnlinkProject: (payload: UnlinkTopicProjectPayload, options?: InvokeOptions) => __TAURI_INVOKE<null>("topic_unlink_project", { payload }, options),
 	/** 分页查询研究任务。 */
 	researchTaskList: (query: ListResearchTasksQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PageResult<ResearchTaskDto_Serialize>>("research_task_list", { query }, options),
 	/** 按 id 读取研究任务。 */
@@ -156,6 +160,20 @@ export const commands = {
 	researchReportCreate: (payload: CreateResearchReportPayload, options?: InvokeOptions) => __TAURI_INVOKE<ResearchReportDto_Serialize>("research_report_create", { payload }, options),
 	/** 报告审核。 */
 	researchReportReview: (payload: ReviewResearchReportPayload, options?: InvokeOptions) => __TAURI_INVOKE<ResearchReportDto_Serialize>("research_report_review", { payload }, options),
+	/** 按研究任务列出主张。 */
+	researchClaimList: (researchTaskId: string, options?: InvokeOptions) => __TAURI_INVOKE<ResearchClaimDto_Serialize[]>("research_claim_list", { researchTaskId }, options),
+	/** 创建研究主张。 */
+	researchClaimCreate: (payload: CreateResearchClaimPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ResearchClaimDto_Serialize>("research_claim_create", { payload }, options),
+	/** 主张-证据关联。 */
+	researchClaimEvidenceLinkAdd: (payload: CreateClaimEvidenceLinkPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ClaimEvidenceLinkDto_Serialize>("research_claim_evidence_link_add", { payload }, options),
+	/** 移除主张-证据关联。 */
+	researchClaimEvidenceLinkRemove: (payload: RemoveClaimEvidenceLinkPayload, options?: InvokeOptions) => __TAURI_INVOKE<null>("research_claim_evidence_link_remove", { payload }, options),
+	/** 列出报告全部历史版本。 */
+	researchReportVersionList: (reportId: string, options?: InvokeOptions) => __TAURI_INVOKE<ResearchReportVersionDto_Serialize[]>("research_report_version_list", { reportId }, options),
+	/** 按版本 id 读取历史版本。 */
+	researchReportVersionGet: (versionId: string, options?: InvokeOptions) => __TAURI_INVOKE<ResearchReportVersionDto_Serialize>("research_report_version_get", { versionId }, options),
+	/** 从历史版本恢复（生成新版本，不覆盖历史版本）。 */
+	researchReportVersionRestore: (payload: RestoreReportVersionPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ResearchReportVersionDto_Serialize>("research_report_version_restore", { payload }, options),
 	/** 关联选题与研究任务 / 报告（docs/17 §5.2）。 */
 	topicLinkResearch: (payload: TopicLinkResearchPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TopicResearchLinkDto_Serialize>("topic_link_research", { payload }, options),
 	/** 列出全部评分模型。 */
@@ -207,7 +225,7 @@ export const commands = {
 	/** 更新镜头可变字段。 */
 	storyboardShotUpdate: (payload: UpdateShotPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<StoryboardShotDto_Serialize>("storyboard_shot_update", { payload }, options),
 	/** 删除镜头。 */
-	storyboardShotDelete: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("storyboard_shot_delete", { id }, options),
+	storyboardShotDelete: (payload: DeleteShotPayload, options?: InvokeOptions) => __TAURI_INVOKE<null>("storyboard_shot_delete", { payload }, options),
 	/** 按给定顺序重排镜头编号。 */
 	storyboardShotReorder: (payload: ReorderShotsPayload, options?: InvokeOptions) => __TAURI_INVOKE<null>("storyboard_shot_reorder", { payload }, options),
 	/** 建立镜头-素材关联。 */
@@ -258,6 +276,10 @@ export const commands = {
 	assetReferences: (payload: AssetIdPayload, options?: InvokeOptions) => __TAURI_INVOKE<AssetReferencesDto>("asset_references", { payload }, options),
 	/** 永久删除素材（`asset_delete`；存在项目 / 镜头引用时拒绝）。 */
 	assetDelete: (payload: AssetIdPayload, options?: InvokeOptions) => __TAURI_INVOKE<null>("asset_delete", { payload }, options),
+	/** 把素材关联到项目（`project_asset_add`；重复关联由唯一约束返回冲突码）。 */
+	projectAssetAdd: (payload: ProjectAssetPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ProjectAssetDto_Serialize>("project_asset_add", { payload }, options),
+	/** 移出项目关联（`project_asset_remove`；素材仍被镜头引用时拒绝，关联不存在返回未找到）。 */
+	projectAssetRemove: (payload: RemoveProjectAssetPayload, options?: InvokeOptions) => __TAURI_INVOKE<null>("project_asset_remove", { payload }, options),
 	/** 重新定位物理位置（`asset_relocate`）。 */
 	assetRelocate: (payload: RelocateLocationPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<AssetLocationDto_Serialize>("asset_relocate", { payload }, options),
 	/** 启动文件导入（`asset_import_start`）：预检 → 复制 → 校验 → 完成；P0 同步执行并返回最终任务记录。 */
@@ -841,6 +863,27 @@ export type BootstrapPayload = {
 	background_checks_deferred: boolean,
 };
 
+/**  主张-证据关联 DTO。 */
+export type ClaimEvidenceLinkDto = ClaimEvidenceLinkDto_Serialize | ClaimEvidenceLinkDto_Deserialize;
+
+/**  主张-证据关联 DTO。 */
+export type ClaimEvidenceLinkDto_Deserialize = {
+	id: string,
+	claim_id: string,
+	evidence_id: string,
+	support_type: string,
+	relevance_note?: string | null,
+};
+
+/**  主张-证据关联 DTO。 */
+export type ClaimEvidenceLinkDto_Serialize = {
+	id: string,
+	claim_id: string,
+	evidence_id: string,
+	support_type: string,
+	relevance_note: string | null,
+};
+
 /**  两次评分比较结果 DTO。 */
 export type CompareRunsDto = CompareRunsDto_Serialize | CompareRunsDto_Deserialize;
 
@@ -1042,6 +1085,25 @@ export type CreateAiTaskPayload_Serialize = {
 	created_by: string | null,
 };
 
+/**  主张-证据关联入参。 */
+export type CreateClaimEvidenceLinkPayload = CreateClaimEvidenceLinkPayload_Serialize | CreateClaimEvidenceLinkPayload_Deserialize;
+
+/**  主张-证据关联入参。 */
+export type CreateClaimEvidenceLinkPayload_Deserialize = {
+	claim_id: string,
+	evidence_id: string,
+	support_type: string,
+	relevance_note?: string | null,
+};
+
+/**  主张-证据关联入参。 */
+export type CreateClaimEvidenceLinkPayload_Serialize = {
+	claim_id: string,
+	evidence_id: string,
+	support_type: string,
+	relevance_note: string | null,
+};
+
 /**  创建灵感入参。 */
 export type CreateInspirationPayload = CreateInspirationPayload_Serialize | CreateInspirationPayload_Deserialize;
 
@@ -1159,6 +1221,25 @@ export type CreateProjectPayload_Serialize = {
 	primary_goal: string | null,
 	target_audience: string | null,
 	planned_publish_at: string | null,
+};
+
+/**  创建研究主张入参。 */
+export type CreateResearchClaimPayload = CreateResearchClaimPayload_Serialize | CreateResearchClaimPayload_Deserialize;
+
+/**  创建研究主张入参。 */
+export type CreateResearchClaimPayload_Deserialize = {
+	research_task_id: string,
+	claim_text: string,
+	confidence_level?: string | null,
+	limitations?: string | null,
+};
+
+/**  创建研究主张入参。 */
+export type CreateResearchClaimPayload_Serialize = {
+	research_task_id: string,
+	claim_text: string,
+	confidence_level: string | null,
+	limitations: string | null,
 };
 
 /**  创建研究证据入参。 */
@@ -1472,6 +1553,12 @@ export type DecideApprovalPayload_Serialize = {
 	comment: string | null,
 };
 
+/**  镜头删除入参（携带版本级乐观锁期望版本号）。 */
+export type DeleteShotPayload = {
+	id: string,
+	expected_revision: number,
+};
+
 /**  执行评分明细入参。 */
 export type ExecuteItemPayload = ExecuteItemPayload_Serialize | ExecuteItemPayload_Deserialize;
 
@@ -1666,6 +1753,23 @@ export type LinkAssetPayload_Serialize = {
 	shot_id: string,
 	asset_id: string,
 	usage_type: string | null,
+};
+
+/**  选题关联到项目入参。 */
+export type LinkTopicProjectPayload = LinkTopicProjectPayload_Serialize | LinkTopicProjectPayload_Deserialize;
+
+/**  选题关联到项目入参。 */
+export type LinkTopicProjectPayload_Deserialize = {
+	topic_id: string,
+	project_id: string,
+	relation_type?: string | null,
+};
+
+/**  选题关联到项目入参。 */
+export type LinkTopicProjectPayload_Serialize = {
+	topic_id: string,
+	project_id: string,
+	relation_type: string | null,
 };
 
 /**  账号列表查询入参。 */
@@ -2023,6 +2127,7 @@ export type ListTopicsQuery_Deserialize = {
 	topic_status?: string | null,
 	priority?: string | null,
 	content_type?: string | null,
+	project_id?: string | null,
 	page?: number | null,
 	page_size?: number | null,
 	sort_by?: string | null,
@@ -2034,6 +2139,7 @@ export type ListTopicsQuery_Serialize = {
 	topic_status: string | null,
 	priority: string | null,
 	content_type: string | null,
+	project_id: string | null,
 	page: number | null,
 	page_size: number | null,
 	sort_by: string | null,
@@ -2260,6 +2366,48 @@ export type ProductionVersionDto_Serialize = {
 	created_at: string,
 };
 
+/**  项目 ↔ 素材关联 DTO（W0 裁决 W0-2027-01-02-04 §二）。 */
+export type ProjectAssetDto = ProjectAssetDto_Serialize | ProjectAssetDto_Deserialize;
+
+/**  项目 ↔ 素材关联 DTO（W0 裁决 W0-2027-01-02-04 §二）。 */
+export type ProjectAssetDto_Deserialize = {
+	id: string,
+	project_id: string,
+	asset_id: string,
+	usage_type: string,
+	description?: string | null,
+	created_at: string,
+};
+
+/**  项目 ↔ 素材关联 DTO（W0 裁决 W0-2027-01-02-04 §二）。 */
+export type ProjectAssetDto_Serialize = {
+	id: string,
+	project_id: string,
+	asset_id: string,
+	usage_type: string,
+	description: string | null,
+	created_at: string,
+};
+
+/**  项目 ↔ 素材关联入参。 */
+export type ProjectAssetPayload = ProjectAssetPayload_Serialize | ProjectAssetPayload_Deserialize;
+
+/**  项目 ↔ 素材关联入参。 */
+export type ProjectAssetPayload_Deserialize = {
+	project_id: string,
+	asset_id: string,
+	usage_type?: string | null,
+	description?: string | null,
+};
+
+/**  项目 ↔ 素材关联入参。 */
+export type ProjectAssetPayload_Serialize = {
+	project_id: string,
+	asset_id: string,
+	usage_type: string | null,
+	description: string | null,
+};
+
 /**  项目 DTO（不暴露软删除时间戳）。 */
 export type ProjectDto = ProjectDto_Serialize | ProjectDto_Deserialize;
 
@@ -2371,10 +2519,50 @@ export type RelocateLocationPayload_Serialize = {
 	relative_path: string,
 };
 
-/**  镜头重排入参。 */
+/**  移除主张-证据关联入参。 */
+export type RemoveClaimEvidenceLinkPayload = {
+	claim_id: string,
+	evidence_id: string,
+};
+
+/**  移除项目 ↔ 素材关联入参。 */
+export type RemoveProjectAssetPayload = {
+	project_id: string,
+	asset_id: string,
+};
+
+/**  镜头重排入参（携带版本级乐观锁期望版本号）。 */
 export type ReorderShotsPayload = {
 	storyboard_version_id: string,
+	expected_revision: number,
 	shot_ids: string[],
+};
+
+/**  研究主张 DTO（W0 裁决 W0-2027-01-02-04 §三）。 */
+export type ResearchClaimDto = ResearchClaimDto_Serialize | ResearchClaimDto_Deserialize;
+
+/**  研究主张 DTO（W0 裁决 W0-2027-01-02-04 §三）。 */
+export type ResearchClaimDto_Deserialize = {
+	id: string,
+	research_task_id: string,
+	claim_text: string,
+	confidence_level?: string | null,
+	verification_status: string,
+	limitations?: string | null,
+	created_at: string,
+	updated_at: string,
+};
+
+/**  研究主张 DTO（W0 裁决 W0-2027-01-02-04 §三）。 */
+export type ResearchClaimDto_Serialize = {
+	id: string,
+	research_task_id: string,
+	claim_text: string,
+	confidence_level: string | null,
+	verification_status: string,
+	limitations: string | null,
+	created_at: string,
+	updated_at: string,
 };
 
 /**  研究证据 DTO。 */
@@ -2435,6 +2623,31 @@ export type ResearchReportDto_Serialize = {
 	content: string | null,
 	created_at: string,
 	updated_at: string,
+};
+
+/**  研究报告历史版本 DTO（只读；恢复只生成新版本，不覆盖历史版本）。 */
+export type ResearchReportVersionDto = ResearchReportVersionDto_Serialize | ResearchReportVersionDto_Deserialize;
+
+/**  研究报告历史版本 DTO（只读；恢复只生成新版本，不覆盖历史版本）。 */
+export type ResearchReportVersionDto_Deserialize = {
+	id: string,
+	report_id: string,
+	version_number: number,
+	content: string,
+	restored_from_version_id?: string | null,
+	created_by?: string | null,
+	created_at: string,
+};
+
+/**  研究报告历史版本 DTO（只读；恢复只生成新版本，不覆盖历史版本）。 */
+export type ResearchReportVersionDto_Serialize = {
+	id: string,
+	report_id: string,
+	version_number: number,
+	content: string,
+	restored_from_version_id: string | null,
+	created_by: string | null,
+	created_at: string,
 };
 
 /**  研究资料 DTO。 */
@@ -2583,6 +2796,23 @@ export type RestorePreviewResult_Serialize = {
 	objects: RestoreObject_Serialize[],
 	risks: string[],
 	manifest_present: boolean,
+};
+
+/**  报告版本恢复入参（生成新版本，不覆盖历史版本）。 */
+export type RestoreReportVersionPayload = RestoreReportVersionPayload_Serialize | RestoreReportVersionPayload_Deserialize;
+
+/**  报告版本恢复入参（生成新版本，不覆盖历史版本）。 */
+export type RestoreReportVersionPayload_Deserialize = {
+	id: string,
+	source_version_id: string,
+	created_by?: string | null,
+};
+
+/**  报告版本恢复入参（生成新版本，不覆盖历史版本）。 */
+export type RestoreReportVersionPayload_Serialize = {
+	id: string,
+	source_version_id: string,
+	created_by: string | null,
 };
 
 /**  恢复为新版本入参。 */
@@ -3066,6 +3296,7 @@ export type StoryboardVersionDto_Deserialize = {
 	project_id: string,
 	script_version_id: string,
 	version_number: number,
+	revision: number,
 	total_duration_ms?: number | null,
 	storyboard_status: string,
 	restored_from_version_id?: string | null,
@@ -3080,6 +3311,7 @@ export type StoryboardVersionDto_Serialize = {
 	project_id: string,
 	script_version_id: string,
 	version_number: number,
+	revision: number,
 	total_duration_ms: number | null,
 	storyboard_status: string,
 	restored_from_version_id: string | null,
@@ -3198,6 +3430,14 @@ export type TopicLinkResearchPayload_Serialize = {
 	relation_type: string | null,
 };
 
+/**  选题 ↔ 项目关联 DTO（W0 裁决 W0-2027-01-02-04 §一）。 */
+export type TopicProjectLinkDto = {
+	id: string,
+	topic_id: string,
+	project_id: string,
+	relation_type: string,
+};
+
 /**  选题 ↔ 研究关联 DTO。 */
 export type TopicResearchLinkDto = TopicResearchLinkDto_Serialize | TopicResearchLinkDto_Deserialize;
 
@@ -3219,6 +3459,12 @@ export type TopicResearchLinkDto_Serialize = {
 	research_report_id: string | null,
 	relation_type: string,
 	created_at: string,
+};
+
+/**  移除选题-项目关联入参。 */
+export type UnlinkTopicProjectPayload = {
+	topic_id: string,
+	project_id: string,
 };
 
 /**  编辑账号入参。 */
@@ -3406,12 +3652,13 @@ export type UpdateResearchTaskPayload_Serialize = {
 	scope: string | null,
 };
 
-/**  镜头更新入参；`Option<Option<T>>` 区分“未传”与“置空”。 */
+/**  镜头更新入参；`Option<Option<T>>` 区分“未传”与“置空”；`expected_revision` 为版本级乐观锁。 */
 export type UpdateShotPayload = UpdateShotPayload_Serialize | UpdateShotPayload_Deserialize;
 
-/**  镜头更新入参；`Option<Option<T>>` 区分“未传”与“置空”。 */
+/**  镜头更新入参；`Option<Option<T>>` 区分“未传”与“置空”；`expected_revision` 为版本级乐观锁。 */
 export type UpdateShotPayload_Deserialize = {
 	id: string,
+	expected_revision: number,
 	duration_ms?: number | null,
 	shot_size?: string | null,
 	camera_movement?: string | null,
@@ -3423,9 +3670,10 @@ export type UpdateShotPayload_Deserialize = {
 	production_notes?: string | null,
 };
 
-/**  镜头更新入参；`Option<Option<T>>` 区分“未传”与“置空”。 */
+/**  镜头更新入参；`Option<Option<T>>` 区分“未传”与“置空”；`expected_revision` 为版本级乐观锁。 */
 export type UpdateShotPayload_Serialize = {
 	id: string,
+	expected_revision: number,
 	duration_ms: number | null,
 	shot_size: string | null,
 	camera_movement: string | null,
