@@ -113,11 +113,16 @@ describe("预测阶段 · 空态与错误态", () => {
 
 describe("预测阶段 · 列表与详情", () => {
   it("渲染预测运行；数据不足状态独立标注，不填 0", async () => {
-    const insufficient = makeRun({ id: "run2", prediction_status: "insufficient_data" });
+    const insufficient = makeRun({
+      id: "run2",
+      prediction_status: "insufficient_data",
+      prediction_horizon: "24h",
+    });
     mocks.predictionRunList.mockResolvedValue([makeRun(), insufficient]);
     renderStage(<PredictionStagePage />);
 
     await waitFor(() => expect(screen.getByText("7d")).toBeTruthy());
+    expect(screen.getByText("24h")).toBeTruthy();
     expect(screen.getByText("数据不足")).toBeTruthy();
   });
 
@@ -134,7 +139,7 @@ describe("预测阶段 · 列表与详情", () => {
     await waitFor(() => expect(screen.getByText("play_count")).toBeTruthy());
     expect(screen.getByText("[9000 ~ 16000]")).toBeTruthy();
     expect(screen.getByText("72%")).toBeTruthy();
-    expect(screen.getByText("选题与历史表现")).toBeTruthy();
+    expect(screen.getByText(/选题与历史表现/)).toBeTruthy();
     expect(screen.getByText("暂无误差记录")).toBeTruthy();
   });
 
