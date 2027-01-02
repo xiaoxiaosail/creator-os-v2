@@ -18,6 +18,7 @@ pub mod production_service;
 pub mod project_service;
 pub mod research_service;
 pub mod rich_text;
+pub mod scoring_service;
 pub mod script_service;
 pub mod script_writeback;
 pub mod skill_service;
@@ -61,6 +62,11 @@ pub use research_service::{
     ResearchReportService, ResearchSourceService, ResearchTaskService, RestoreReportVersionInput,
     ReviewResearchReportInput, TopicResearchLinkInput, UpdateResearchSourceInput,
     UpdateResearchTaskInput,
+};
+pub use scoring_service::{
+    CreateExperimentInput, CreateModelVersionInput, CreateScoringModelInput, CreateScoringRunInput,
+    ExecuteItemInput, ExecuteScoringRunInput, ScoringRunDetail, ScoringService,
+    ScoringVersionDetail, VersionDimensionInput,
 };
 pub use script_service::{
     AddScriptVersionInput, CreateScriptInput, RestoreScriptVersionInput, ScriptService,

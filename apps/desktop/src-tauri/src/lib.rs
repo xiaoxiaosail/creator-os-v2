@@ -16,7 +16,8 @@ use infra_sqlite::repository::{
 use infra_sqlite::{BackupPaths, SqliteBackupOperations};
 use state::{
     AccountHandles, AiTaskHandles, AppState, ApprovalHandles, AssetHandles, ProductionHandles,
-    ProjectHandles, ResearchHandles, ScriptHandles, StoryboardHandles, TopicHandles,
+    ProjectHandles, ResearchHandles, ScoringHandles, ScriptHandles, StoryboardHandles,
+    TopicHandles,
 };
 use tauri::Manager;
 use tauri_specta::Builder;
@@ -81,7 +82,9 @@ pub fn run() {
             // 制作域句柄：同上装配路径。
             let production_handles = ProductionHandles::assemble(pool.clone());
             // AI 任务域句柄：同上装配路径。
-            let ai_task_handles = AiTaskHandles::assemble(pool);
+            let ai_task_handles = AiTaskHandles::assemble(pool.clone());
+            // 评分域句柄：同上装配路径。
+            let scoring_handles = ScoringHandles::assemble(pool.clone());
             app.manage(AppState {
                 service: Some(service),
                 backup_service: Some(backup_service),
@@ -96,6 +99,7 @@ pub fn run() {
                 storyboard_handles: Some(storyboard_handles),
                 production_handles: Some(production_handles),
                 ai_task_handles: Some(ai_task_handles),
+                scoring_handles: Some(scoring_handles),
             });
             Ok(())
         })

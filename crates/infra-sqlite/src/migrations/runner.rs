@@ -30,11 +30,16 @@ pub const W2_MAX_VERSION: i64 = 199;
 pub const W3_MIN_VERSION: i64 = 200;
 pub const W3_MAX_VERSION: i64 = 299;
 
-/// 判断迁移编号是否落在已分配号段内（W1 0001–0099、W2 0100–0199、W3 0200–0299）。
+/// W6 迁移号段（docs/22 附录 D：W6 0300–0399）。
+pub const W6_MIN_VERSION: i64 = 300;
+pub const W6_MAX_VERSION: i64 = 399;
+
+/// 判断迁移编号是否落在已分配号段内（W1 0001–0099、W2 0100–0199、W3 0200–0299、W6 0300–0399）。
 pub fn is_allocated_version(version: i64) -> bool {
     (W1_MIN_VERSION..=W1_MAX_VERSION).contains(&version)
         || (W2_MIN_VERSION..=W2_MAX_VERSION).contains(&version)
         || (W3_MIN_VERSION..=W3_MAX_VERSION).contains(&version)
+        || (W6_MIN_VERSION..=W6_MAX_VERSION).contains(&version)
 }
 
 /// 一条已执行迁移的摘要。

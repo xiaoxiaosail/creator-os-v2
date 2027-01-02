@@ -8,6 +8,7 @@ pub mod backup;
 pub mod production;
 pub mod project;
 pub mod research;
+pub mod scoring;
 pub mod script;
 pub mod storyboard;
 pub mod system;
@@ -89,6 +90,15 @@ pub fn register(builder: Builder<Wry>) -> Builder<Wry> {
         research::research_report_create,
         research::research_report_review,
         research::topic_link_research,
+        scoring::scoring_model_list,
+        scoring::scoring_model_create,
+        scoring::scoring_model_version_create,
+        scoring::scoring_model_version_enable,
+        scoring::scoring_run_create,
+        scoring::scoring_run_execute,
+        scoring::scoring_run_get,
+        scoring::scoring_run_list,
+        scoring::scoring_run_compare,
         script::script_list,
         script::script_get,
         script::script_create,

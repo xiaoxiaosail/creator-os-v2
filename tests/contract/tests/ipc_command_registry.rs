@@ -93,6 +93,16 @@ const REQUIRED_COMMANDS: &[&str] = &[
     "production_record_list",
     "production_record_create",
     "production_version_create",
+    // 5.4 评分（W6-01 落地的 docs/17 冻结命令）
+    "scoring_model_list",
+    "scoring_model_create",
+    "scoring_model_version_create",
+    "scoring_model_version_enable",
+    "scoring_run_create",
+    "scoring_run_execute",
+    "scoring_run_get",
+    "scoring_run_list",
+    "scoring_run_compare",
 ];
 
 fn registered_commands() -> BTreeSet<String> {

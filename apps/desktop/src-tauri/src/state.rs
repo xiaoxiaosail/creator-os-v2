@@ -15,7 +15,8 @@ use application::{
     BackupRestoreService, ClaimEvidenceLinkService, CreatorAccountService, InspirationService,
     PlatformService, ProductionService, ProjectService, ResearchClaimService,
     ResearchEvidenceService, ResearchLinkService, ResearchReportService, ResearchSourceService,
-    ResearchTaskService, ScriptService, StoryboardService, SystemService, TopicService,
+    ResearchTaskService, ScoringService, ScriptService, StoryboardService, SystemService,
+    TopicService,
 };
 use infra_ai::ContextBuilder;
 use infra_sqlite::account::{SqliteCreatorAccountRepository, SqlitePlatformRepository};
@@ -39,6 +40,7 @@ use infra_sqlite::research::{
     SqliteResearchSourceRepository, SqliteResearchTaskRepository,
     SqliteTopicResearchLinkRepository,
 };
+use infra_sqlite::scoring::{SqliteScoringModelRepository, SqliteScoringRunRepository};
 use infra_sqlite::script::SqliteScriptRepository;
 use infra_sqlite::storyboard::SqliteStoryboardRepository;
 use infra_sqlite::topic::{SqliteInspirationRepository, SqliteTopicRepository};
@@ -269,6 +271,36 @@ pub(crate) fn research_not_ready(trace: &TraceId) -> AppError {
     )
 }
 
+/// 评分域已装配的服务句柄（仓储 + 审计适配器已绑定连接池）。
+pub struct ScoringHandles {
+    pub service: ScoringService<
+        SqliteScoringModelRepository,
+        SqliteScoringRunRepository,
+        SqliteAuditRepository,
+    >,
+}
+
+impl ScoringHandles {
+    /// 由连接池组装评分域服务句柄（组合根唯一装配点）。
+    pub fn assemble(pool: Arc<SqlitePool>) -> Self {
+        let model_repo = SqliteScoringModelRepository::new(pool.as_ref().clone());
+        let run_repo = SqliteScoringRunRepository::new(pool.as_ref().clone());
+        let audit_repo = SqliteAuditRepository::new(pool.as_ref().clone());
+        Self {
+            service: ScoringService::new(model_repo, run_repo, audit_repo),
+        }
+    }
+}
+
+pub(crate) fn scoring_not_ready(trace: &TraceId) -> AppError {
+    AppError::new(
+        ErrorCode::INTERNAL_ERROR,
+        "评分服务尚未初始化",
+        None,
+        trace.clone(),
+    )
+}
+
 /// 文案域已装配的服务句柄（仓储 + 审计适配器已绑定连接池）。
 pub struct ScriptHandles {
     pub script:
@@ -454,6 +486,17 @@ pub(crate) fn resolve_research_handles<'a>(
         .research_handles
         .as_ref()
         .ok_or_else(|| research_not_ready(trace))
+}
+
+/// 解析评分域句柄；组合根未装配时返回 `INTERNAL_ERROR` 安全错误。
+pub(crate) fn resolve_scoring_handles<'a>(
+    state: &'a AppState,
+    trace: &TraceId,
+) -> Result<&'a ScoringHandles, AppError> {
+    state
+        .scoring_handles
+        .as_ref()
+        .ok_or_else(|| scoring_not_ready(trace))
 }
 
 /// Concrete system service type shared by the system commands.
@@ -655,6 +698,7 @@ pub struct AppState {
     pub ai_task_handles: Option<AiTaskHandles>,
     pub storyboard_handles: Option<StoryboardHandles>,
     pub production_handles: Option<ProductionHandles>,
+    pub scoring_handles: Option<ScoringHandles>,
 }
 
 #[cfg(test)]
@@ -724,6 +768,7 @@ mod tests {
             ai_task_handles: None,
             storyboard_handles: None,
             production_handles: None,
+            scoring_handles: None,
         };
 
         // 句柄解析（与命令层 `resolve_handles` 同一取值路径）。
@@ -835,6 +880,7 @@ mod tests {
             ai_task_handles: None,
             storyboard_handles: None,
             production_handles: None,
+            scoring_handles: None,
         };
         let trace = TraceId::generate();
         match resolve_handles(&state, &trace) {
@@ -879,6 +925,7 @@ mod tests {
             ai_task_handles: None,
             storyboard_handles: None,
             production_handles: None,
+            scoring_handles: None,
         };
         let resolved = state
             .project_handles
@@ -1046,6 +1093,7 @@ mod tests {
             ai_task_handles: None,
             storyboard_handles: None,
             production_handles: None,
+            scoring_handles: None,
         };
         let resolved = state
             .topic_handles
@@ -1139,6 +1187,7 @@ mod tests {
             ai_task_handles: None,
             storyboard_handles: None,
             production_handles: None,
+            scoring_handles: None,
         };
         let resolved = state
             .research_handles
@@ -1429,6 +1478,7 @@ mod tests {
             ai_task_handles: None,
             storyboard_handles: None,
             production_handles: None,
+            scoring_handles: None,
         };
         let resolved = state
             .script_handles

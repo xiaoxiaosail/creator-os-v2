@@ -13,6 +13,7 @@ pub mod production;
 pub mod project;
 pub mod repository;
 pub mod research;
+pub mod scoring;
 pub mod script;
 pub mod skill;
 pub mod status;
