@@ -11,6 +11,7 @@ pub mod production;
 pub mod project;
 pub mod provider;
 pub mod research;
+pub mod route;
 pub mod scoring;
 pub mod script;
 pub mod storyboard;
@@ -65,6 +66,10 @@ pub fn register(builder: Builder<Wry>) -> Builder<Wry> {
         provider::ai_model_list,
         provider::ai_model_create,
         provider::ai_model_update,
+        route::ai_route_list,
+        route::ai_route_create,
+        route::ai_route_update,
+        route::ai_route_set_default,
         project::project_list,
         project::project_get,
         project::project_create,

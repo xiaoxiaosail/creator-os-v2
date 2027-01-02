@@ -21,6 +21,7 @@ pub mod project_service;
 pub mod provider_service;
 pub mod research_service;
 pub mod rich_text;
+pub mod route_service;
 pub mod scoring_service;
 pub mod script_service;
 pub mod script_writeback;
@@ -84,6 +85,7 @@ pub use research_service::{
     ReviewResearchReportInput, TopicResearchLinkInput, UnlinkClaimEvidenceInput,
     UpdateResearchSourceInput, UpdateResearchTaskInput,
 };
+pub use route_service::{CreateRouteInput, ResolveRouteInput, RouteService, UpdateRouteInput};
 pub use scoring_service::{
     CreateExperimentInput, CreateModelVersionInput, CreateScoringModelInput, CreateScoringRunInput,
     ExecuteItemInput, ExecuteScoringRunInput, ScoringRunDetail, ScoringService,

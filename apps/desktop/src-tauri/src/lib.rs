@@ -17,7 +17,7 @@ use infra_sqlite::{BackupPaths, SqliteBackupOperations};
 use state::{
     AccountHandles, AiTaskHandles, AppState, ApprovalHandles, AssetHandles, OpsHandles,
     PredictionHandles, ProductionHandles, ProjectHandles, ProviderHandles, ResearchHandles,
-    ScoringHandles, ScriptHandles, StoryboardHandles, TopicHandles,
+    RouteHandles, ScoringHandles, ScriptHandles, StoryboardHandles, TopicHandles,
 };
 use tauri::Manager;
 use tauri_specta::Builder;
@@ -89,6 +89,8 @@ pub fn run() {
             let prediction_handles = PredictionHandles::assemble(pool.clone());
             // Provider / 模型目录 / 凭据引用域句柄：同上装配路径。
             let provider_handles = ProviderHandles::assemble(pool.clone());
+            // 模型路由域句柄：同上装配路径。
+            let route_handles = RouteHandles::assemble(pool.clone());
             // 发布 / 运营域句柄：同上装配路径。
             let ops_handles = OpsHandles::assemble(pool.clone());
             app.manage(AppState {
@@ -108,6 +110,7 @@ pub fn run() {
                 scoring_handles: Some(scoring_handles),
                 prediction_handles: Some(prediction_handles),
                 provider_handles: Some(provider_handles),
+                route_handles: Some(route_handles),
                 ops_handles: Some(ops_handles),
             });
             Ok(())
