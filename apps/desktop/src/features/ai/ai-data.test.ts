@@ -4,6 +4,7 @@ import {
   APPROVAL_TERMINAL_STATUSES,
   canCancelApproval,
   canReviewApproval,
+  canReviewTask,
   connectionLabel,
   fallbackText,
   isApprovalTerminal,
@@ -11,6 +12,8 @@ import {
   approvalGroupLabel,
   approvalStatusDefinition,
   taskStatusDefinition,
+  taskTypeLabel,
+  artifactReviewStatusDefinition,
 } from "./ai-data";
 
 describe("ai-data 展示映射（W4-09）", () => {
@@ -70,5 +73,30 @@ describe("ai-data 展示映射（W4-09）", () => {
     expect(fallbackText("  有内容 ")).toBe("有内容");
     expect(fallbackText(null)).toBe("—");
     expect(fallbackText("")).toBe("—");
+  });
+});
+
+describe("ai-data 任务类型与产出物审核映射（W5-12）", () => {
+  it("任务类型：已知类型中文映射，未注册码保留原文，空值回退 —", () => {
+    expect(taskTypeLabel("deep_research")).toBe("选题研究");
+    expect(taskTypeLabel("copywriting")).toBe("文案创作");
+    expect(taskTypeLabel("content_scoring")).toBe("内容评分");
+    expect(taskTypeLabel("unknown_type")).toBe("unknown_type");
+    expect(taskTypeLabel(null)).toBe("—");
+  });
+
+  it("产物评审状态：pending / accepted / partial_accepted / rejected 映射，未注册回退中性", () => {
+    expect(artifactReviewStatusDefinition("pending").label).toBe("待审核");
+    expect(artifactReviewStatusDefinition("partial_accepted").label).toBe("部分接受");
+    expect(artifactReviewStatusDefinition("rejected").variant).toBe("danger");
+    expect(artifactReviewStatusDefinition("unknown").label).toBe("unknown");
+    expect(artifactReviewStatusDefinition(null).label).toBe("—");
+  });
+
+  it("任务可受理审核：仅 pending_review；其他状态不展示受理入口", () => {
+    expect(canReviewTask("pending_review")).toBe(true);
+    expect(canReviewTask("accepted")).toBe(false);
+    expect(canReviewTask("rejected")).toBe(false);
+    expect(canReviewTask(null)).toBe(false);
   });
 });
