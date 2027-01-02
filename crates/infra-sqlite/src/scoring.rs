@@ -104,7 +104,7 @@ impl ScoringModelRepository for SqliteScoringModelRepository {
             .fetch_optional(&self.pool)
             .await
             .map_err(map_sqlx)?;
-        row.map(row_to_model).transpose()
+        row.map(|r| row_to_model(&r)).transpose()
     }
 
     async fn list_models(&self) -> Result<Vec<ScoringModelRecord>, AppError> {
@@ -154,7 +154,7 @@ impl ScoringModelRepository for SqliteScoringModelRepository {
             .fetch_optional(&self.pool)
             .await
             .map_err(map_sqlx)?;
-        row.map(row_to_version).transpose()
+        row.map(|r| row_to_version(&r)).transpose()
     }
 
     async fn list_versions(
@@ -192,7 +192,7 @@ impl ScoringModelRepository for SqliteScoringModelRepository {
             .fetch_optional(&self.pool)
             .await
             .map_err(map_sqlx)?;
-        row.map(row_to_dimension).transpose()
+        row.map(|r| row_to_dimension(&r)).transpose()
     }
 
     async fn create_dimension(
@@ -323,7 +323,7 @@ impl ScoringRunRepository for SqliteScoringRunRepository {
             .fetch_optional(&self.pool)
             .await
             .map_err(map_sqlx)?;
-        row.map(row_to_run).transpose()
+        row.map(|r| row_to_run(&r)).transpose()
     }
 
     async fn list_runs(

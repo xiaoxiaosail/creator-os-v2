@@ -630,7 +630,7 @@ where
         let now = current_timestamp_iso();
         let new_experiment = NewScoringExperiment {
             id: new_uuid(),
-            model_version_id: version.id,
+            model_version_id: version.id.clone(),
             experiment_name,
             hypothesis: optional_text(input.hypothesis, trace)?,
             test_method: optional_text(input.test_method, trace)?,
