@@ -311,6 +311,7 @@ async fn main_chain_project_to_production_links_every_segment() {
     let asset_id = done.asset_id.expect("imported asset id");
     let asset = asset_repo
         .find_by_id(&asset_id)
+        .await
         .expect("read imported asset")
         .expect("imported asset record exists");
     assert!(!asset.id.is_empty());
