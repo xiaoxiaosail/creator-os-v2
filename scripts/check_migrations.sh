@@ -55,8 +55,8 @@ for file in "${files[@]}"; do
   fi
 
   version=$((10#${BASH_REMATCH[1]}))
-  if ! (( (version >= 1 && version <= 99) || (version >= 100 && version <= 199) || (version >= 200 && version <= 299) )); then
-    echo "::error::migration version $version outside allocated segments 0001–0099 (W1) / 0100–0199 (W2) / 0200–0299 (W3): $base"
+  if ! (( (version >= 1 && version <= 99) || (version >= 100 && version <= 199) || (version >= 200 && version <= 299) || (version >= 300 && version <= 399) )); then
+    echo "::error::migration version $version outside allocated segments 0001–0099 (W1) / 0100–0199 (W2) / 0200–0299 (W3) / 0300–0399 (W6): $base"
     exit 1
   fi
   if (( version <= prev )); then
