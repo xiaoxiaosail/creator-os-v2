@@ -33,7 +33,7 @@ import {
   type PredictionRunDto,
   type RecalculateErrorPayload_Deserialize,
 } from "../../ipc/bindings";
-import { queryDetailKey, queryListKey } from "../../shared/hooks";
+import { queryDetailKey, queryListKey, querySubResourceKey } from "../../shared/hooks";
 
 type BadgeVariant = "neutral" | "primary" | "success" | "warning" | "danger" | "info";
 

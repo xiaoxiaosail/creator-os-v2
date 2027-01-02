@@ -9,8 +9,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ToastProvider } from "../../../../../shared/ui";
-import type { PredictionRunDetailDto, PredictionRunDto } from "../../../../../features/prediction/prediction-data";
+import { ToastProvider } from "../../../../shared/ui";
+import type { PredictionRunDetailDto, PredictionRunDto } from "../../../../features/prediction/prediction-data";
 import { PredictionStagePage } from "./PredictionStagePage";
 
 const mocks = vi.hoisted(() => ({
@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
   predictionRunCompare: vi.fn(),
 }));
 
-vi.mock("../../../../../ipc/bindings", () => ({ commands: mocks }));
+vi.mock("../../../../ipc/bindings", () => ({ commands: mocks }));
 
 const NOW = "2027-01-02T08:00:00Z";
 
