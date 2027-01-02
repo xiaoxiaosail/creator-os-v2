@@ -82,7 +82,7 @@ pub fn run() {
             // 制作域句柄：同上装配路径。
             let production_handles = ProductionHandles::assemble(pool.clone());
             // AI 任务域句柄：同上装配路径。
-            let ai_task_handles = AiTaskHandles::assemble(pool);
+            let ai_task_handles = AiTaskHandles::assemble(pool.clone());
             // 评分域句柄：同上装配路径。
             let scoring_handles = ScoringHandles::assemble(pool.clone());
             app.manage(AppState {

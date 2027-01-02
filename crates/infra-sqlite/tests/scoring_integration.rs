@@ -155,7 +155,7 @@ async fn weight_sum_mismatch_is_rejected() {
         .await;
 
     let err: AppError = result.expect_err("权重和不等于 1 应被拒绝");
-    assert_eq!(err.code, ErrorCode::VALIDATION_FAILED);
+    assert_eq!(err.code.as_str(), ErrorCode::VALIDATION_FAILED.code);
     cleanup(&path);
 }
 

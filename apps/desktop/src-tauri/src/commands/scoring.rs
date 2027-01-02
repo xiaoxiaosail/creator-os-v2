@@ -9,8 +9,7 @@
 
 use application::{
     CreateModelVersionInput, CreateScoringModelInput, CreateScoringRunInput, ExecuteItemInput,
-    ExecuteScoringRunInput, ScoringRunDetail, ScoringService, ScoringVersionDetail,
-    VersionDimensionInput,
+    ExecuteScoringRunInput, ScoringRunDetail, ScoringVersionDetail, VersionDimensionInput,
 };
 use domain::scoring::{ScoringModelRecord, ScoringRunRecord};
 use serde::Deserialize;
