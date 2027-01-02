@@ -102,10 +102,16 @@ fn registered_commands() -> BTreeSet<String> {
         let Some((module, name)) = trimmed.split_once("::") else {
             continue;
         };
-        if !module.chars().all(|ch| ch.is_ascii_lowercase() || ch == '_') {
+        if !module
+            .chars()
+            .all(|ch| ch.is_ascii_lowercase() || ch == '_')
+        {
             continue;
         }
-        if !name.chars().all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '_') {
+        if !name
+            .chars()
+            .all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '_')
+        {
             continue;
         }
         names.insert(name.to_owned());

@@ -13,10 +13,9 @@ use std::path::{Path, PathBuf};
 use application::{
     CreateProductionInput, CreateProjectInput, CreateResearchEvidenceInput,
     CreateResearchReportInput, CreateResearchSourceInput, CreateResearchTaskInput,
-    CreateScriptInput, CreateStoryboardInput, CreateTopicInput, ImportService,
-    ProductionService, ProjectService, ResearchEvidenceService, ResearchReportService,
-    ResearchSourceService, ResearchTaskService, ScriptService, StoryboardService,
-    TopicService,
+    CreateScriptInput, CreateStoryboardInput, CreateTopicInput, ImportService, ProductionService,
+    ProjectService, ResearchEvidenceService, ResearchReportService, ResearchSourceService,
+    ResearchTaskService, ScriptService, StoryboardService, TopicService,
 };
 use domain::script::ScriptVersionSource;
 use infra_sqlite::asset::{SqliteAssetRepository, SqliteStorageRootRepository};
@@ -28,11 +27,11 @@ use infra_sqlite::production::SqliteProductionRepository;
 use infra_sqlite::project::{
     SqliteProjectNoteRepository, SqliteProjectRepository, SqliteProjectTaskRepository,
 };
+use infra_sqlite::repository::outbox::SqliteOutboxRepository;
 use infra_sqlite::research::{
     SqliteResearchEvidenceRepository, SqliteResearchReportRepository,
     SqliteResearchSourceRepository, SqliteResearchTaskRepository,
 };
-use infra_sqlite::repository::outbox::SqliteOutboxRepository;
 use infra_sqlite::script::SqliteScriptRepository;
 use infra_sqlite::storyboard::SqliteStoryboardRepository;
 use infra_sqlite::topic::{SqliteInspirationRepository, SqliteTopicRepository};
@@ -124,36 +123,26 @@ async fn main_chain_project_to_production_links_every_segment() {
     let import_repo = SqliteImportJobRepository::new(pool.clone());
     let outbox_repo = SqliteOutboxRepository::new(pool.clone());
 
-    let project_service = ProjectService::new(
-        project_repo.clone(),
-        task_repo,
-        note_repo,
-        audit.clone(),
-    );
-    let topic_service = TopicService::new(
-        topic_repo,
-        insp_repo,
+    let project_service =
+        ProjectService::new(project_repo.clone(), task_repo, note_repo, audit.clone());
+    let topic_service =
+        TopicService::new(topic_repo, insp_repo, project_repo.clone(), audit.clone());
+    let research_task_service = ResearchTaskService::new(
+        research_task_repo.clone(),
         project_repo.clone(),
         audit.clone(),
     );
-    let research_task_service =
-        ResearchTaskService::new(research_task_repo.clone(), project_repo.clone(), audit.clone());
     let source_service = ResearchSourceService::new(
         source_repo.clone(),
         research_task_repo.clone(),
         audit.clone(),
     );
-    let evidence_service = ResearchEvidenceService::new(
-        evidence_repo,
-        source_repo.clone(),
-        audit.clone(),
-    );
-    let report_service = ResearchReportService::new(
-        report_repo,
-        research_task_repo.clone(),
-        audit.clone(),
-    );
-    let script_service = ScriptService::new(script_repo.clone(), project_repo.clone(), audit.clone());
+    let evidence_service =
+        ResearchEvidenceService::new(evidence_repo, source_repo.clone(), audit.clone());
+    let report_service =
+        ResearchReportService::new(report_repo, research_task_repo.clone(), audit.clone());
+    let script_service =
+        ScriptService::new(script_repo.clone(), project_repo.clone(), audit.clone());
     let storyboard_service = StoryboardService::new(
         storyboard_repo,
         project_repo.clone(),
@@ -328,7 +317,9 @@ async fn main_chain_project_to_production_links_every_segment() {
             &trace,
         )
         .expect("create script");
-    let script_version_id = script.current_version_id.expect("script current version id");
+    let script_version_id = script
+        .current_version_id
+        .expect("script current version id");
     assert_eq!(script.project_id, project.id);
 
     // 6. 分镜版本（绑定真实文案版本）。
@@ -356,7 +347,10 @@ async fn main_chain_project_to_production_links_every_segment() {
         )
         .expect("create storyboard version");
     assert_eq!(storyboard.project_id, project.id);
-    assert_eq!(storyboard.script_version_id, script.current_version_id.as_deref().unwrap());
+    assert_eq!(
+        storyboard.script_version_id,
+        script.current_version_id.as_deref().unwrap()
+    );
 
     // 7. 制作记录。
     let production = production_service

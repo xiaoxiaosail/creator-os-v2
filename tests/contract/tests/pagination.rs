@@ -57,7 +57,9 @@ fn page_size_out_of_range_rejected() {
         sort_by: None,
         sort_order: None,
     };
-    let err = req.validated(&trace).expect_err("page_size over cap rejected");
+    let err = req
+        .validated(&trace)
+        .expect_err("page_size over cap rejected");
     assert_eq!(err.code, ErrorCode::VALIDATION_FAILED.code);
 }
 

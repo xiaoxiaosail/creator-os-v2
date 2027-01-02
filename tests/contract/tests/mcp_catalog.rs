@@ -116,6 +116,10 @@ fn output_schema_requires_data_payload() {
             .get("required")
             .and_then(Value::as_array)
             .expect("output_schema.required");
-        assert!(required.iter().any(|v| v == "data"), "工具 `{}` 输出缺少 data", tool.name);
+        assert!(
+            required.iter().any(|v| v == "data"),
+            "工具 `{}` 输出缺少 data",
+            tool.name
+        );
     }
 }
